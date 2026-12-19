@@ -6,6 +6,7 @@
 #include "fh2/video_settings.h"
 #include "shared/logging.h"
 #include "fh2/patch_engine.h"
+#include "fh2/photo_scan.h"
 #include "fh2/settings.h"
 #include "shared/support.h"
 
@@ -92,6 +93,7 @@ int runtime_initialize(unsigned char *game_image, const wchar_t *executable_path
 #endif
     if (initialized && options.enabled) {
         log_enabled_features(settings_directory, &options);
+        photo_scan_install(game_image);
         addons_layout_log();
     }
     return initialized;

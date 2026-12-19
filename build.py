@@ -48,6 +48,7 @@ COMMON_SOURCES = [
     "shared/video_options_text.c",
     "fh2/video_options_xaml.c",
     "fh2/photo_sampling.c",
+    "fh2/photo_scan.c",
     "fh2/sun_shadows.c",
     "fh2/livery.c",
     "fh2/media_overrides.c",
