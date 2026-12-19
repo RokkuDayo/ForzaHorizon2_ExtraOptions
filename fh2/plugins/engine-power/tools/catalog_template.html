@@ -1,0 +1,389 @@
+<title>FH2 Engine Power</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap">
+<style>
+/* Layout: a dyno sheet. A sticky control bar over one dense, sortable table;
+   a row opens into its per-setup breakdown. Colour is kept for the three
+   kinds of induction, so the eye can tell them apart down the column. */
+:root {
+  --bg: #f1f5f6; --surface: #ffffff; --ink: #14212b; --muted: #556672; --line: #d3dce1;
+  --accent: #0a6a86; --accent-ink: #ffffff; --row-hover: #e9f1f4; --best: #e3f0f4; --focus: #0a6a86;
+  --na: #566672; --turbo: #b3450e; --charger: #6a3fb0;
+  --font-display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1418; --surface: #151e24; --ink: #e5edf2; --muted: #93a4b1; --line: #26333c;
+    --accent: #4cc2dd; --accent-ink: #06222b; --row-hover: #1c2830; --best: #1a2e37; --focus: #4cc2dd;
+    --na: #97a7b3; --turbo: #f0955a; --charger: #b79cf0; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1418; --surface: #151e24; --ink: #e5edf2; --muted: #93a4b1; --line: #26333c;
+  --accent: #4cc2dd; --accent-ink: #06222b; --row-hover: #1c2830; --best: #1a2e37; --focus: #4cc2dd;
+  --na: #97a7b3; --turbo: #f0955a; --charger: #b79cf0; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.5 var(--font-body);
+  padding-block: 0 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+body::before {
+  content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px);
+  z-index: 10; background: var(--bg);
+}
+.wrap { max-width: 1180px; margin-inline: auto; }
+.top { padding-block: 28px 14px; }
+h1 {
+  margin: 0; font: 600 clamp(2.2rem, 6vw, 3.4rem)/0.95 var(--font-display);
+  letter-spacing: 0.01em; text-transform: uppercase; text-wrap: balance;
+}
+.lede { margin: 10px 0 0; max-width: 64ch; color: var(--muted); }
+.leaders { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.leaders button {
+  display: grid; gap: 1px; text-align: left; min-width: 0; max-width: 100%;
+  padding: 7px 12px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer;
+  background: var(--surface); color: var(--ink); font: inherit;
+}
+.leaders button:hover { border-color: var(--accent); }
+.leaders .k { font: 600 .72rem/1.2 var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.leaders .v { font: 600 1.25rem/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
+.leaders .m { font: 400 .74rem/1.2 var(--font-data); color: var(--muted); overflow-wrap: anywhere; }
+.controls {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg);
+  display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end;
+  padding-block: 10px; border-bottom: 1px solid var(--line);
+}
+.controls label { display: grid; gap: 3px; min-width: 0; font: 600 .7rem/1.2 var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.controls .search { flex: 1 1 260px; }
+.controls .check { display: flex; align-items: center; gap: 8px; align-self: center; text-transform: none; letter-spacing: 0; font: 500 .9rem var(--font-body); color: var(--ink); }
+input[type="search"], input[type="number"], select {
+  min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--surface); color: var(--ink); font: 400 .95rem var(--font-body);
+}
+input[type="number"] { width: 6.5rem; }
+input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible, tr.row:focus-visible {
+  outline: 2px solid var(--focus); outline-offset: 2px;
+}
+.reset { padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--ink); font: 500 .9rem var(--font-body); cursor: pointer; }
+.reset:hover { border-color: var(--accent); }
+#count { margin-left: auto; align-self: center; color: var(--muted); font: 400 .85rem var(--font-data); }
+.tablewrap { overflow-x: auto; margin-top: 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { width: 100%; min-width: 620px; border-collapse: collapse; }
+th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: baseline; }
+tbody tr:last-child td { border-bottom: 0; }
+th { white-space: nowrap; }
+th button { all: unset; cursor: pointer; font: 600 .7rem/1.2 var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+th[aria-sort] button { color: var(--ink); }
+th[aria-sort="ascending"] button::after { content: " \2191"; }
+th[aria-sort="descending"] button::after { content: " \2193"; }
+th button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+td.num, th.num { text-align: right; }
+td.num { font: 400 .9rem var(--font-data); font-variant-numeric: tabular-nums; }
+.hp b { font: 600 1.35rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.at { color: var(--muted); font-size: .78rem; }
+tr.row { cursor: pointer; }
+tr.row:hover { background: var(--row-hover); }
+tr.row.open { background: var(--best); }
+.media { display: block; font: 500 .85rem var(--font-data); overflow-wrap: anywhere; }
+.name { display: block; color: var(--muted); font-size: .85rem; }
+.phone-only { display: none; }
+.chip { display: inline-block; padding: 1px 9px; border: 1px solid currentColor; border-radius: 999px; font-size: .78rem; white-space: nowrap; }
+.chip.na { color: var(--na); } .chip.turbo { color: var(--turbo); } .chip.charger { color: var(--charger); }
+tr.detail td { padding: 0; background: var(--best); }
+.detailbox { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 18px 28px; padding: 14px 16px 18px; }
+.detailbox table { min-width: 0; background: var(--surface); border: 1px solid var(--line); }
+.detailbox th, .detailbox td { padding: 6px 10px; font-size: .85rem; }
+.detailbox tr.best td:first-child { font-weight: 600; }
+dl.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0; font-size: .88rem; }
+dl.facts dt { color: var(--muted); } dl.facts dd { margin: 0; overflow-wrap: anywhere; }
+.empty { padding: 28px 16px; color: var(--muted); text-align: center; }
+.about { margin-top: 22px; max-width: 74ch; color: var(--muted); }
+.about summary { cursor: pointer; color: var(--ink); font-weight: 600; }
+.about p { margin: .6em 0 0; }
+.foot { margin-top: 18px; color: var(--muted); font: 400 .78rem var(--font-data); overflow-wrap: anywhere; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 720px) {
+  .c-nm, .c-na, .c-swap, .c-layout, .c-setup { display: none; }
+  .phone-only { display: block; }
+  .controls { position: static; }
+  .detailbox { grid-template-columns: minmax(0, 1fr); }
+  table { min-width: 0; }
+  th, td { padding: 9px 8px; }
+}
+</style>
+<!--page-->
+<div class="wrap">
+  <header class="top">
+    <h1>FH2 Engine Power</h1>
+    <p class="lede" id="lede">Loading engines…</p>
+    <div class="leaders" id="leaders" aria-label="Strongest engine of each layout"></div>
+  </header>
+
+  <section class="controls" aria-label="Search and filters">
+    <label class="search">Search<input id="q" type="search" placeholder="w12, veyron, 918, flat-6, turbo…" autocomplete="off" spellcheck="false"></label>
+    <label>Layout<select id="layout"></select></label>
+    <label>Setup<select id="setup">
+      <option value="">Any</option><option value="na">No forced induction</option>
+      <option value="turbo">Turbo</option><option value="charger">Supercharger</option></select></label>
+    <label>Min hp<input id="minhp" type="number" min="0" step="50" inputmode="numeric" placeholder="0"></label>
+    <label class="check"><input id="swap" type="checkbox"> In the swap list</label>
+    <button class="reset" id="reset" type="button">Reset</button>
+    <output id="count" aria-live="polite"></output>
+  </section>
+
+  <div class="tablewrap">
+    <table id="t">
+      <thead><tr>
+        <th data-k="rank" class="num"><button type="button">#</button></th>
+        <th data-k="engine"><button type="button">Engine</button></th>
+        <th data-k="layout" class="c-layout"><button type="button">Layout</button></th>
+        <th data-k="setup" class="c-setup"><button type="button">Best setup</button></th>
+        <th data-k="hp" class="num"><button type="button">Power, hp</button></th>
+        <th data-k="nm" class="num c-nm"><button type="button">Torque, N·m</button></th>
+        <th data-k="na" class="num c-na"><button type="button">No boost, hp</button></th>
+        <th data-k="swap" class="num c-swap"><button type="button">Swap #</button></th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <details class="about">
+    <summary>How these numbers are made</summary>
+    <p>Each engine is given the highest-level part in every upgrade slot and its power is worked out from the
+      game's own tables: the torque curve of the best camshaft, the torque scale of each part (the gains add
+      up), and the boost of the turbo or supercharger with its intercooler. "Best setup" is the induction
+      option that gives the most power; "No boost" is the same engine without a turbo or supercharger
+      fitted. Power is read at the peak of a curve sampled every 50 rpm from 1,000 rpm up to the redline.</p>
+    <p>These are estimates, not readings from the game. <span id="limitnote"></span> Hybrid assist and
+      restrictor plates are not modelled.</p>
+    <p><b>Swap #</b> is the place in the engine swap list when the Engine Power plugin is installed and
+      <code>AllEngineSwaps=1</code> (1 is the strongest engine). It is blank for engines the swap list does not offer.</p>
+  </details>
+  <p class="foot" id="foot"></p>
+</div>
+
+<script type="application/json" id="engine-meta">__META__</script>
+<script type="application/json" id="engine-data">__DATA__</script>
+<script>
+(function () {
+  'use strict';
+  var SETUPS = [
+    ['No forced induction', 'na'], ['Single turbo', 'turbo'], ['Twin turbo', 'turbo'], ['Quad turbo', 'turbo'],
+    ['Centrifugal supercharger (CSC)', 'charger'], ['Displacement supercharger (DSC)', 'charger']
+  ];
+  var FAMILIES = ['V', 'W', 'Inline', 'Flat', 'Rotary'];
+  var DESC_FIRST = { hp: 1, nm: 1, na: 1 };
+  var nf = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+  var engines = [], meta = {}, opened = {};
+  var state = { q: '', layout: '', setup: '', minhp: 0, swap: false, sort: 'rank', dir: 1 };
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function num(v) { return v == null ? '—' : nf.format(v); }
+  function kind(e) { return e.hp == null ? '' : SETUPS[e.opt || 0][1]; }
+  function setupName(e) { return e.hp == null ? '' : SETUPS[e.opt || 0][0]; }
+
+  function readJson(id) {
+    var node = $(id), text = node ? node.textContent.trim() : '';
+    return text && text.indexOf('__') !== 0 ? JSON.parse(text) : null;
+  }
+  function load() {
+    var inline = readJson('engine-data');
+    if (inline) return Promise.resolve(inline);
+    return fetch('engines.json').then(function (r) {
+      if (!r.ok) throw new Error('engines.json: HTTP ' + r.status);
+      return r.json();
+    });
+  }
+
+  function sortValue(e, key) {
+    switch (key) {
+      case 'rank': return e.rank;
+      case 'engine': return e.media.toLowerCase();
+      case 'layout': return e.label;
+      case 'setup': return e.hp == null ? null : (e.opt || 0);
+      case 'hp': return e.hp;
+      case 'nm': return e.nm;
+      case 'na': return e.naHp;
+      case 'swap': return e.swap;
+    }
+  }
+  function compare(a, b) {
+    var x = sortValue(a, state.sort), y = sortValue(b, state.sort);
+    if (x == null && y == null) return a.id - b.id;
+    if (x == null) return 1;
+    if (y == null) return -1;
+    if (x < y) return -state.dir;
+    if (x > y) return state.dir;
+    return a.id - b.id;
+  }
+  function visible() {
+    var tokens = state.q.toLowerCase().split(/\s+/).filter(Boolean);
+    return engines.filter(function (e) {
+      if (state.layout && e.layout !== state.layout) return false;
+      if (state.setup && kind(e) !== state.setup) return false;
+      if (state.minhp && !(e.hp >= state.minhp)) return false;
+      if (state.swap && e.swap == null) return false;
+      for (var i = 0; i < tokens.length; i++) if (e._hay.indexOf(tokens[i]) < 0) return false;
+      return true;
+    }).sort(compare);
+  }
+
+  function at(rpm) { return rpm == null ? '' : ' <span class="at">@ ' + nf.format(rpm) + '</span>'; }
+  function rowHtml(e) {
+    var isOpen = !!opened[e.id];
+    var setup = e.hp == null ? '<span class="at">no data</span>'
+      : '<span class="chip ' + kind(e) + '">' + esc(setupName(e)) + '</span>';
+    var html = '<tr class="row' + (isOpen ? ' open' : '') + '" data-id="' + e.id + '" tabindex="0" aria-expanded="' + isOpen + '">' +
+      '<td class="num">' + (e.rank == null ? '—' : e.rank) + '</td>' +
+      '<td><span class="media">' + esc(e.media) + '</span>' + (e.name ? '<span class="name">' + esc(e.name) + '</span>' : '') +
+      '<span class="name phone-only">' + esc(e.label) + (e.hp == null ? '' : ' \u00b7 ' + esc(setupName(e))) + '</span></td>' +
+      '<td class="c-layout">' + esc(e.label) + '</td><td class="c-setup">' + setup + '</td>' +
+      '<td class="num hp">' + (e.hp == null ? '—' : '<b>' + nf.format(e.hp) + '</b>' + at(e.hpRpm)) + '</td>' +
+      '<td class="num c-nm">' + (e.nm == null ? '—' : nf.format(e.nm) + at(e.nmRpm)) + '</td>' +
+      '<td class="num c-na">' + num(e.naHp) + '</td>' +
+      '<td class="num c-swap">' + (e.swap == null ? '—' : e.swap) + '</td></tr>';
+    if (isOpen) html += detailHtml(e);
+    return html;
+  }
+  function detailHtml(e) {
+    var opts = (e.opts || []).slice().sort(function (a, b) { return b[1] - a[1]; });
+    var rows = opts.map(function (o) {
+      return '<tr' + (o[0] === e.opt ? ' class="best"' : '') + '><td>' + esc(SETUPS[o[0]][0]) + '</td><td class="num">' + num(o[1]) +
+        '</td><td class="num">' + num(o[2]) + '</td><td class="num">' + num(o[3]) + '</td><td class="num">' + num(o[4]) + '</td></tr>';
+    }).join('');
+    var table = rows ? '<table><thead><tr><th>Setup</th><th class="num">hp</th><th class="num">at rpm</th>' +
+      '<th class="num">N·m</th><th class="num">at rpm</th></tr></thead><tbody>' + rows + '</tbody></table>'
+      : '<p class="at">No power estimate for this engine (it lacks a usable camshaft, torque curve or redline).</p>';
+    var facts = [['Engine ID', e.id], ['Layout', e.label + (e.asp ? ' · stock ' + e.asp.toLowerCase() : '')],
+      ['Redline', e.redline == null ? '—' : nf.format(e.redline) + ' rpm'], ['Weight', e.mass == null ? '—' : nf.format(e.mass) + ' kg']];
+    if (e.stock && e.stock.length) facts.push(['Stock in', e.stock.join(', ')]);
+    var dl = '<dl class="facts">' + facts.map(function (f) { return '<dt>' + f[0] + '</dt><dd>' + esc(f[1]) + '</dd>'; }).join('') + '</dl>';
+    return '<tr class="detail"><td colspan="8"><div class="detailbox"><div>' + table + '</div>' + dl + '</div></td></tr>';
+  }
+
+  function render() {
+    var list = visible();
+    $('rows').innerHTML = list.length ? list.map(rowHtml).join('')
+      : '<tr><td colspan="8" class="empty">No engine matches. Clear a filter or search for something shorter.</td></tr>';
+    $('count').textContent = list.length + ' of ' + engines.length;
+    Array.prototype.forEach.call(document.querySelectorAll('th[data-k]'), function (th) {
+      if (th.getAttribute('data-k') === state.sort) th.setAttribute('aria-sort', state.dir > 0 ? 'ascending' : 'descending');
+      else th.removeAttribute('aria-sort');
+    });
+  }
+
+  function leaders() {
+    var box = $('leaders'), html = '';
+    FAMILIES.forEach(function (family) {
+      var best = null;
+      engines.forEach(function (e) { if (e.layout === family && e.hp != null && (!best || e.hp > best.hp)) best = e; });
+      if (best) html += '<button type="button" data-family="' + family + '"><span class="k">Strongest ' + esc(family === 'Inline' ? 'inline' : family) +
+        '</span><span class="v">' + nf.format(best.hp) + ' hp · ' + esc(best.label) + '</span><span class="m">' + esc(best.media) + '</span></button>';
+    });
+    box.innerHTML = html;
+    box.addEventListener('click', function (ev) {
+      var button = ev.target.closest('button[data-family]');
+      if (!button) return;
+      state.layout = button.getAttribute('data-family');
+      $('layout').value = state.layout;
+      state.sort = 'rank'; state.dir = 1;
+      render();
+      $('t').scrollIntoView({ block: 'start' });
+    });
+  }
+
+  function layoutOptions() {
+    var counts = {};
+    engines.forEach(function (e) { counts[e.layout] = (counts[e.layout] || 0) + 1; });
+    var html = '<option value="">Any</option>';
+    FAMILIES.concat(Object.keys(counts).filter(function (k) { return FAMILIES.indexOf(k) < 0; })).forEach(function (family) {
+      if (counts[family]) html += '<option value="' + esc(family) + '">' + esc(family) + ' (' + counts[family] + ')</option>';
+    });
+    $('layout').innerHTML = html;
+  }
+
+  function wire() {
+    $('q').addEventListener('input', function () { state.q = this.value; render(); });
+    $('layout').addEventListener('change', function () { state.layout = this.value; render(); });
+    $('setup').addEventListener('change', function () { state.setup = this.value; render(); });
+    $('minhp').addEventListener('input', function () { state.minhp = Math.max(0, parseFloat(this.value) || 0); render(); });
+    $('swap').addEventListener('change', function () { state.swap = this.checked; render(); });
+    $('reset').addEventListener('click', function () {
+      state = { q: '', layout: '', setup: '', minhp: 0, swap: false, sort: 'rank', dir: 1 };
+      $('q').value = ''; $('layout').value = ''; $('setup').value = ''; $('minhp').value = ''; $('swap').checked = false;
+      render();
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('th[data-k] button'), function (button) {
+      button.addEventListener('click', function () {
+        var key = button.parentNode.getAttribute('data-k');
+        if (state.sort === key) state.dir = -state.dir;
+        else { state.sort = key; state.dir = DESC_FIRST[key] ? -1 : 1; }
+        render();
+      });
+    });
+    var body = $('rows');
+    function toggle(row) {
+      if (!row) return;
+      var id = row.getAttribute('data-id');
+      opened[id] = !opened[id];
+      render();
+      var again = body.querySelector('tr.row[data-id="' + id + '"]');
+      if (again) again.focus();
+    }
+    body.addEventListener('click', function (ev) { toggle(ev.target.closest('tr.row')); });
+    body.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggle(ev.target.closest('tr.row')); }
+    });
+  }
+
+  // What the game's own figures say about the model. The stock-car sentence is fixed text: the figures it
+  // rests on are in docs/ENGINE_POWER_MODEL.md. The graph-limit counts come from the build.
+  function limitText(l) {
+    var text = "On stock parts the same method gives the game's own peak power and torque for nearly every " +
+      'stock car; the exceptions are mostly small turbo cars, whose torque it overstates. ';
+    if (!l) return text + "The game's own graph limits were not available, so the fully upgraded figures " +
+      'were not compared with anything.';
+    text += "For fully upgraded engines the only reference is the game's graph limits (" + l.engines + ' engines). ' +
+      'They agree with the model\'s peak torque within 0.3% for ' + l.naTorque + ' engines with no forced induction, ' +
+      'but with its peak power for only ' + l.naPower + ' of them.';
+    if (l.boosted) {
+      text += ' ' + l.boosted + ' boosted setups agree on one limit within 0.3%, and ' + l.boostedBoth +
+        ' of those on both within 2.5%.';
+    }
+    return text + ' For most other engines the limits differ, often by a lot, and nothing in the data says ' +
+      'which side is right. The intercooler and the boost of upgraded turbos and superchargers have the least behind them.';
+  }
+
+  function start(data) {
+    engines = data.map(function (e) {
+      e._hay = [e.id, e.media, e.name, e.label, e.layout, (e.stock || []).join(' '), setupName(e), kind(e)].join(' ').toLowerCase();
+      return e;
+    });
+    var modelled = engines.filter(function (e) { return e.hp != null; }).length;
+    $('lede').textContent = engines.length + ' engines' + (modelled < engines.length ? ' (' + modelled + ' with a power estimate)' : '') +
+      ', ranked by the most power each can make with every upgrade fitted. Search by engine, car or layout, ' +
+      'or open a row for the setups behind its number. These are estimates, not readings from the game; ' +
+      'the notes at the bottom say how far they have been checked.';
+    $('limitnote').textContent = limitText(meta.limits);
+    $('foot').textContent = [meta.source ? 'Source: ' + meta.source : '', meta.generated ? 'Built ' + meta.generated : ''].filter(Boolean).join(' · ');
+    layoutOptions(); leaders(); wire(); render();
+  }
+
+  meta = readJson('engine-meta') || {};
+  load().then(start).catch(function (err) {
+    $('lede').textContent = 'The engine data could not be loaded (' + err.message + ').';
+  });
+})();
+</script>

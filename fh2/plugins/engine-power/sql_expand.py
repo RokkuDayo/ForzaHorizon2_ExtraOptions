@@ -1,0 +1,174 @@
+"""Expand engine_power.sql into a flat statement list.
+
+Used by build.py (to embed the statements in the plugin), by
+tools/engine_power.py and by the tests, so they all run exactly the same SQL.
+The directive syntax is documented at the top of engine_power.sql.
+
+    python sql_expand.py            print a summary
+    python sql_expand.py header.h   write the generated C header
+"""
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SQL_FILE = HERE / 'engine_power.sql'
+
+PHASES = ('model', 'sort')
+EXPECT_ZERO, EXPECT_POSITIVE = 1, 2
+
+
+class Statement:
+    __slots__ = ('phase', 'step', 'requires', 'expect', 'when', 'sql')
+
+    def __init__(self, phase, step, requires, expect, when, sql):
+        self.phase, self.step, self.requires = phase, step, requires
+        self.expect, self.when, self.sql = expect, when, sql
+
+    def __repr__(self):
+        return 'Statement(%s/%s: %s)' % (self.phase, self.step, self.sql[:60])
+
+
+class SqlError(ValueError):
+    pass
+
+
+def _range_items(spec):
+    low, high = spec.split('..')
+    return [str(i) for i in range(int(low), int(high) + 1)]
+
+
+def _expand_loops(lines):
+    """Repeat '-- @for' blocks; supports nesting by recursion."""
+    out, i = [], 0
+    while i < len(lines):
+        line = lines[i]
+        m = re.match(r'^-- @for (\S+) in (.+)$', line)
+        if not m:
+            if re.match(r'^-- @end\s*$', line):
+                raise SqlError('@end without @for: line %r' % line)
+            out.append(line)
+            i += 1
+            continue
+        names = m.group(1).split(',')
+        spec = m.group(2).strip()
+        items = _range_items(spec) if re.fullmatch(r'\d+\.\.\d+', spec) else spec.split()
+        depth, j = 1, i + 1
+        while j < len(lines) and depth:
+            if re.match(r'^-- @for ', lines[j]):
+                depth += 1
+            elif re.match(r'^-- @end\s*$', lines[j]):
+                depth -= 1
+            j += 1
+        if depth:
+            raise SqlError('@for without @end: line %r' % line)
+        body = _expand_loops(lines[i + 1:j - 1])
+        for item in items:
+            values = item.split(',')
+            if len(values) != len(names):
+                raise SqlError('@for item %r does not match variables %r' % (item, names))
+            for text in body:
+                for name, value in zip(names, values):
+                    text = text.replace('{%s}' % name, value)
+                out.append(text)
+        i = j
+    return out
+
+
+def parse(text):
+    """Return the ordered list of Statement objects for every phase."""
+    lines = [line.rstrip() for line in text.splitlines()]
+    statements, phase, step = [], None, ''
+    requires = expect = when = None
+    pending = []
+    for line in _expand_loops(lines):
+        directive = re.match(r'^-- @(\w+)\s*(.*)$', line)
+        if directive:
+            if pending:
+                raise SqlError('directive inside a statement: %r' % line)
+            name, arg = directive.group(1), directive.group(2).strip()
+            if name == 'phase':
+                if arg not in PHASES:
+                    raise SqlError('unknown phase %r' % arg)
+                phase = arg
+            elif name == 'step':
+                step = arg
+            elif name == 'requires':
+                requires = arg
+            elif name == 'expect':
+                expect = {'0': EXPECT_ZERO, '>0': EXPECT_POSITIVE}.get(arg)
+                if expect is None:
+                    raise SqlError('@expect takes 0 or >0, got %r' % arg)
+            elif name == 'when':
+                if arg != 'reverse':
+                    raise SqlError('@when takes reverse, got %r' % arg)
+                when = arg
+            else:
+                raise SqlError('unknown directive @%s' % name)
+            continue
+        if line.startswith('--') or not line.strip():
+            continue
+        if '--' in line or '{' in line or '}' in line:
+            raise SqlError('inline comment or unexpanded placeholder: %r' % line)
+        pending.append(line.strip())
+        if line.rstrip().endswith(';'):
+            if phase is None:
+                raise SqlError('statement before @phase')
+            sql = re.sub(r'\s+', ' ', ' '.join(pending)).rstrip(';').strip()
+            if ';' in sql:
+                raise SqlError('semicolon inside statement: %r' % sql)
+            statements.append(Statement(phase, step, requires, expect, when, sql))
+            pending, requires, expect, when = [], None, None, None
+    if pending or requires or expect or when:
+        raise SqlError('dangling statement or directive at end of file')
+    return statements
+
+
+def load(path=SQL_FILE):
+    return parse(Path(path).read_text(encoding='utf-8'))
+
+
+def c_string(text):
+    return '"' + text.replace('\\', '\\\\').replace('"', '\\"') + '"'
+
+
+def c_header(statements):
+    steps = []
+    for st in statements:
+        if st.step not in steps:
+            steps.append(st.step)
+    out = ['/* Generated by sql_expand.py from engine_power.sql. Do not edit. */',
+           '#ifndef EP_SQL_H', '#define EP_SQL_H', '',
+           'enum { EP_PHASE_MODEL = 0, EP_PHASE_SORT = 1 };',
+           'enum { EP_EXPECT_NONE = 0, EP_EXPECT_ZERO = 1, EP_EXPECT_POSITIVE = 2 };',
+           'enum { EP_WHEN_ALWAYS = 0, EP_WHEN_REVERSE = 1 };', '',
+           'typedef struct EpStatement {',
+           '    unsigned char phase, expect, when;',
+           '    unsigned short step;',
+           '    const char *needs; /* table that must exist, or NULL */',
+           '    const char *sql;',
+           '} EpStatement;', '',
+           'static const char *const ep_step_names[] = {']
+    out += ['    %s,' % c_string(s or '-') for s in steps]
+    out += ['};', '', 'static const EpStatement ep_statements[] = {']
+    for st in statements:
+        out.append('    {%d, %d, %d, %d, %s,\n     %s},' % (
+            PHASES.index(st.phase), st.expect or 0, 1 if st.when else 0,
+            steps.index(st.step), c_string(st.requires) if st.requires else 'NULL',
+            c_string(st.sql)))
+    out += ['};', '',
+            '#define EP_STATEMENT_COUNT (sizeof(ep_statements) / sizeof(ep_statements[0]))',
+            '#endif', '']
+    return '\n'.join(out)
+
+
+if __name__ == '__main__':
+    stmts = load()
+    if len(sys.argv) > 1:
+        Path(sys.argv[1]).write_text(c_header(stmts), encoding='utf-8', newline='\n')
+        print('wrote', sys.argv[1], len(stmts), 'statements')
+    else:
+        for phase in PHASES:
+            chosen = [s for s in stmts if s.phase == phase]
+            print('%-6s %4d statements, longest %d chars' % (
+                phase, len(chosen), max(len(s.sql) for s in chosen)))
