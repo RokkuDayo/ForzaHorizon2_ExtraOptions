@@ -18,6 +18,7 @@ Wiki page: https://github.com/RokkuDayo/ForzaHorizon2_ExtraOptions/wiki/1.1.-Fea
  - Drift camera (as seen in Forza Horizon 4/5/6).
  - Autodrive (as seen in Forza Horizon 6).
  - Expanded photo mode controls (Time, weather, driver visiblity, vehicle lights).
+ - Promo Quickshot by [byzyn4ik](https://github.com/byzyn4ik). Press **RB** in Photo Mode to register visible cars for Horizon Promo without saving a photo. RB retains its usual functions in the effects and watermark screens.
  - All one-off races from online available offline.
  - Ability to rev your engine in the engine swap menu.
  - FOV sliders for every camera type.
