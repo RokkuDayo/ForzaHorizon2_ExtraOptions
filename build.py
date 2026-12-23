@@ -94,6 +94,7 @@ FM5_SOURCES = ["fm5/fm5.c", "fm5/fm5_mods.c", "fm5/fm5_carbin.c", "fm5/fm5_rims.
                "fm5/fm5_camera_menu.c", "fm5/fm5_manufacturer.c", "fm5/fm5_video.c", "fm5/fm5_vehicle.c", "fm5/fm5_ui.c", "fm5/fm5_settings.c", "fm5/fm5_driver.c", "fm5/fm5_audio.c", "fm5/fm5_badge.c", "fm5/fm5_start.c", "fm5/fm5_designs.c", "fm5/fm5_local_liveries.c"]
 
 FH3_SOURCES = ["fh3/fh3.c", "fh3/fh3_mods.c", "fh3/fh3_text.c", "fh3/fh3_addons.c"]
+FH2FF_SOURCES = ["fh2ff/fh2ff.c", "fh2ff/fh2ff_hook.c", "fh2ff/fh2ff_skip_intro.c", "fh2ff/fh2ff_minimap_camera.c", "fh2ff/fh2ff_camera_fov.c", "fh2ff/fh2ff_presentation.c", "fh2ff/fh2ff_sun_shadows.c", "fh2ff/fh2ff_drift_camera.c", "fh2ff/fh2ff_photo_samples.c", "fh2ff/fh2ff_driver_model.c", "fh2ff/fh2ff_unlocks.c", "fh2ff/fh2ff_photo_mode.c", "fh2ff/fh2ff_display_units.c", "fh2ff/fh2ff_audio_volume.c", "fh2ff/fh2ff_return_garage.c", "fh2ff/fh2ff_nitrous.c", "fh2ff/fh2ff_garage_photo.c", "fh2ff/fh2ff_media.c", "fh2ff/fh2ff_settings.c"]
 
 
 def parse_arguments():
@@ -104,6 +105,7 @@ def parse_arguments():
     parser.add_argument("--azimuth", action="store_true", help="Build the Azimuth winmm proxy")
     parser.add_argument("--fm5", action="store_true", help="Opt into the unfinished FM5 title profile (Azimuth only)")
     parser.add_argument("--fh3", action="store_true", help="Include the FH3 title profile (Azimuth only)")
+    parser.add_argument("--fh2ff", action="store_true", help="Include the Fast & Furious title profile (Azimuth only)")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--build-dir", type=Path)
     parser.add_argument("--jobs", type=int, default=min(8, os.cpu_count() or 1))
@@ -115,6 +117,8 @@ def parse_arguments():
         parser.error("--fm5 requires --azimuth")
     if arguments.fh3 and not arguments.azimuth:
         parser.error("--fh3 requires --azimuth")
+    if arguments.fh2ff and not arguments.azimuth:
+        parser.error("--fh2ff requires --azimuth")
     return arguments
 
 
@@ -151,10 +155,12 @@ def compiler_arguments(compiler, options):
         arguments.append("-DFH2_ENABLE_FM5=1")
     if options.fh3:
         arguments.append("-DEO_ENABLE_FH3=1")
+    if options.fh2ff:
+        arguments.append("-DEO_ENABLE_FH2FF=1")
     return arguments
 
 
-def version_resource(filename, fm5=False, fh3=False):
+def version_resource(filename, fm5=False, fh3=False, fh2ff=False):
     version = re.search(r'#define MOD_VERSION "([\d.]+)"',
                         (SOURCE / "shared/extra_options.h").read_text()).group(1)
     manifest_version = json.loads((SOURCE / "fh2/patches.json").read_text())["version"]
@@ -184,6 +190,9 @@ def version_resource(filename, fm5=False, fh3=False):
     if fh3:
         names.append("Horizon 3")
         titles.append("FH3: 4CE1DFAB")
+    if fh2ff:
+        names.append("Fast & Furious")
+        titles.append("FH2FF: 5A9771A4")
     title = " / ".join(names) + " Extra Options"
     strings = {"FileDescription": title + " - " + ("Azimuth adapter" if filename == "winmm.dll" else "Mezcal adapter"),
                "FileVersion": version, "InternalName": "FH2_ExtraOptions",
@@ -248,6 +257,8 @@ def build(compiler, output, directory, options):
         sources.extend(FM5_SOURCES)
     if options.fh3:
         sources.extend(FH3_SOURCES)
+    if options.fh2ff:
+        sources.extend(FH2FF_SOURCES)
     sources.extend(
         [
             "shared/adapters/azimuth.c",
@@ -291,7 +302,7 @@ def build(compiler, output, directory, options):
                     str(SOURCE / "shared/ntdll.def"), "-l", str(exception_library)],
                    [SOURCE / "shared/ntdll.def"], exception_library, compiler, options.rebuild)
     resource = directory / "version.res"
-    resource.write_bytes(version_resource("winmm.dll" if options.azimuth else "xg.dll", options.fm5, options.fh3))
+    resource.write_bytes(version_resource("winmm.dll" if options.azimuth else "xg.dll", options.fm5, options.fh3, options.fh2ff))
     link_arguments = [
         str(compiler),
         "lld-link",

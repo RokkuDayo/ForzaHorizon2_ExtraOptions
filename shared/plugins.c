@@ -134,7 +134,7 @@ static void load_directory(void) {
 #else
         context->adapter = FH2_PLUGIN_MEZCAL;
 #endif
-        context->game_image_size = addons_is_fm5()?0x279d000:GAME_IMAGE_SIZE;
+        context->game_image_size = addons_is_fh2ff()?0x3a89000:addons_is_fm5()?0x279d000:GAME_IMAGE_SIZE;
         context->game_image = game;
         context->plugin_module = module;
         context->plugins_directory = entry->folder;
