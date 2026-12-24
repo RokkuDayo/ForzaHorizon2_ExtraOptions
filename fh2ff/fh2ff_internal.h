@@ -12,6 +12,10 @@ int fh2ff_ini_int(const wchar_t *section, const wchar_t *key, int fallback);
 float fh2ff_ini_float(const wchar_t *section, const wchar_t *key, float fallback);
 const wchar_t *fh2ff_ini_path(void);
 
+/* Mods' data (fh2ff_mods.c): the database and strings hooks, the plugins' vehicle callback, once the loader is
+   configured. */
+int fh2ff_mods_start(const wchar_t *directory);
+
 /* Plugins: started by the first UI page the game loads (fh2ff_settings.c says its hook is in). */
 void fh2ff_start_plugins(void);
 void fh2ff_settings_hooked(void);

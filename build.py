@@ -94,7 +94,7 @@ FM5_SOURCES = ["fm5/fm5.c", "fm5/fm5_mods.c", "fm5/fm5_carbin.c", "fm5/fm5_rims.
                "fm5/fm5_camera_menu.c", "fm5/fm5_manufacturer.c", "fm5/fm5_video.c", "fm5/fm5_vehicle.c", "fm5/fm5_ui.c", "fm5/fm5_settings.c", "fm5/fm5_driver.c", "fm5/fm5_audio.c", "fm5/fm5_badge.c", "fm5/fm5_start.c", "fm5/fm5_designs.c", "fm5/fm5_local_liveries.c"]
 
 FH3_SOURCES = ["fh3/fh3.c", "fh3/fh3_mods.c", "fh3/fh3_text.c", "fh3/fh3_addons.c"]
-FH2FF_SOURCES = ["fh2ff/fh2ff.c", "fh2ff/fh2ff_hook.c", "fh2ff/fh2ff_skip_intro.c", "fh2ff/fh2ff_minimap_camera.c", "fh2ff/fh2ff_camera_fov.c", "fh2ff/fh2ff_presentation.c", "fh2ff/fh2ff_sun_shadows.c", "fh2ff/fh2ff_drift_camera.c", "fh2ff/fh2ff_photo_samples.c", "fh2ff/fh2ff_driver_model.c", "fh2ff/fh2ff_unlocks.c", "fh2ff/fh2ff_photo_mode.c", "fh2ff/fh2ff_display_units.c", "fh2ff/fh2ff_audio_volume.c", "fh2ff/fh2ff_return_garage.c", "fh2ff/fh2ff_nitrous.c", "fh2ff/fh2ff_garage_photo.c", "fh2ff/fh2ff_media.c", "fh2ff/fh2ff_settings.c"]
+FH2FF_SOURCES = ["fh2ff/fh2ff.c", "fh2ff/fh2ff_hook.c", "fh2ff/fh2ff_skip_intro.c", "fh2ff/fh2ff_minimap_camera.c", "fh2ff/fh2ff_camera_fov.c", "fh2ff/fh2ff_presentation.c", "fh2ff/fh2ff_sun_shadows.c", "fh2ff/fh2ff_drift_camera.c", "fh2ff/fh2ff_photo_samples.c", "fh2ff/fh2ff_driver_model.c", "fh2ff/fh2ff_unlocks.c", "fh2ff/fh2ff_photo_mode.c", "fh2ff/fh2ff_display_units.c", "fh2ff/fh2ff_audio_volume.c", "fh2ff/fh2ff_return_garage.c", "fh2ff/fh2ff_nitrous.c", "fh2ff/fh2ff_garage_photo.c", "fh2ff/fh2ff_media.c", "fh2ff/fh2ff_mods.c", "fh2ff/fh2ff_settings.c"]
 
 
 def parse_arguments():

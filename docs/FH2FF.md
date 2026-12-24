@@ -71,6 +71,27 @@ loader (see [MODS.md](MODS.md)). `loadorder.txt` in that folder is created and k
 are added at the end, missing ones are removed, and a line starting with `#` disables that mod. `[Mods] Enabled=0`
 turns the loader off. Add-on cars aren't supported, as Fast & Furious has no car buying.
 
+A mod's data works as in FH2 (`fh2ff/fh2ff_mods.c`, the shared loader's code at Fast & Furious's sites):
+
+- `database.json`: merged into the game's database as it opens, each mod one transaction on an in-memory copy (the
+  original `media/stripped/gamedbRC.slt` is never written); a mod that fails is rolled back with its media, strings and
+  plugins, and the mods that depend on it. The game's database factory (`game+0x10B4880`, FH2 `0x108E900`) is called at
+  `game+0xF8B742` (FH2 `0xF65322`); its SQLite open (`game+0x7D6C0`, called at `game+0x10B90AE`, FH2 `0x109312E`) hands
+  the new connection to the merge. SQLite is at FH2's addresses (the same library, linked first). The merged database
+  is cached in `mods\Cache\fh2ff-db` and reused while the mods and the game's database are unchanged
+  (`[Mods] DatabaseCache=1`; 0 rebuilds it each start).
+- `strings.json`: each string table the game reads (`game+0x126CF10`, FH2 `0x1246F30`, called at `game+0x126B411`, FH2
+  `0x1245441`) gets the mods' entries, and the tables already loaded are refreshed after the database merge (the
+  string manager `game+0x36CC1B0`, table ids `0x1263930`, allocation `0x10B62A0`, free `0x102EF90` / `0x1285570`).
+- `mod.json` dependencies: the shared loader's, unchanged. A mod waits for the mods it depends on, including a
+  database mod's merge.
+- Plugins' callbacks: `FH2PluginVehicleUpdate` from the cars' update (ForzaCar's slot `game+0x2C9CAB0`, FH2
+  `0x2C5CC00`) for the player's car, with this game's pad (the controller manager `0x36C6FD8`, the slot in use
+  `+0xB8A8`, its buttons `+0xC0`); `input_enabled` as FH2's (a pad, the game's window in front, the input context's
+  gameplay permission, a driving presentation); `flash` returns 0 (no flash here). `FH2PluginDatabaseUpdate` comes
+  with the first vehicle update after the database is ready (plugins load at the first UI page, after it), with or
+  without database mods.
+
 A mod's `plugins\*.dll` are loaded by the same code as FH2's plugins (`FH2PluginInitialize`, the same context, with
 Fast & Furious's image size), when the game loads its first UI page: a plugin calling into the game's UI code needs it
 set up, and loading them as Extra Options starts crashed the game. Two plugins are in this repository, each built
@@ -91,7 +112,9 @@ Priorities (the file system sorts its volumes by them, highest first, as unsigne
 | Mod Platform: its layer / car packs / mediaoverride / mediapc | `0x7FFFFFFE` / `0x7FFFFFF0` down / `0x7FFFFF00` / `0x7FFFFEFF` (without its layer: mediaoverride `0x7FFFFFFE`, mediapc `0x7FFFFFFD`) |
 | mediaoverride | `0x7FFFFE00` |
 | mediapc | `0x7FFFFDFF` |
-| mod *n* (0 the first line of `loadorder.txt`) | `0x70000001 + 2n` |
+| patched carbins (`game:\__fh2ff_carbin__\`) | `0x7FFFFDFE` |
+| mod *n*'s loose files (0 the first line of `loadorder.txt`) | `0x70000001 + 2n` |
+| mod *n*'s zips | `0x70000000 + 2n` |
 | the game's own volumes | small numbers (5 to 150 where its mount's priority is a constant) |
 
 The Mod Platform (DWrite.dll) mounts mediaoverride, mediapc, its layer and its car packs in Fast & Furious itself, and it
@@ -108,7 +131,27 @@ in FM5 each is mounted as a `game:\` name that isn't on disk (`game:\__fh2ff_mod
 `FindFirstFileExA` `0x1DF8128`, `CreateFile2` `0x1DF8150`, `CreateFileA` `0x1DF81B0`, FMOD's banks) map those names to
 the real folders; every other path goes on to Azimuth. A mod's folder is indexed when it is mounted, so a file it
 doesn't have never reaches the disk. Mods' files are read only, and a folder listing finds nothing in them (as in FH2).
-Not yet: mods' zip archives and add-on databases, and `.bk2` videos from mods.
+
+As in FH2 ([MODS.md](MODS.md), [CARBIN.md](CARBIN.md)), also:
+
+- **Zips.** A `.zip` anywhere in a mod's `media` folder is mounted with the game's own zip volume (`0x1205C20`, FH2
+  `0x11DFDA0`; `shared/addon_archives.c`), no `zipmanifest.xml` needed: `media\UI\Textures\Data_Bound\ControllerIcons.zip`
+  stands for `game:\media\UI\Textures\Data_Bound\ControllerIcons\`, just below the same mod's loose files. A mod with
+  a database has its zips mounted once its database is merged. As in FH2 (the same code), a mod zip with the same path
+  and name as one of the game's (`media\UI\Textures\Data_Bound\ControllerIcons.zip`) takes that game zip's place as
+  a whole: the game's other members aren't found. To change some of a game zip's files, use loose files in its
+  folder (`media\UI\Textures\Data_Bound\ControllerIcons\Controller_A.swatchbin`) or a zip one folder up
+  (`media\UI\Textures.zip` with `Data_Bound/ControllerIcons/Controller_A.swatchbin` in it).
+- **Videos.** The Bink video system's open (`BinkVideoSystem` vtable `+0x8`, slot `0x2EF0968`, `0x11C5EC0`; FH2
+  `0x2EA8650`, `0x11A0710`) is given `mediaoverride`'s, `mediapc`'s or the last mod's file of the same name instead:
+  `mods\...\<Mod>\media\UI\Videos\press_start.bk2` for the title screen's.
+- **Carbin patches.** A mod's `media\cars\<Car>\<Car>.carbin.json` (`fh2-carbin-patch`, made with
+  `tools/mod_diff.py carbin diff`) is applied to the carbin the game would read without it: the car's own zip, or a
+  later mod's complete carbin (which replaces earlier mods' patches). The patched copy is written to
+  `mods\Cache\fh2ff-carbins` (emptied at each start) and read from a volume just below mediapc, whose "does a file
+  exist" builds it the first time the game asks (under the file system's lock, reading the volume list at `+0x30`).
+  `MODS CARBIN:` lines in the log say what was applied or why not. As in FH2, our volumes pass full
+  `game:\media\` paths (a car's models, asked of the volume its carbin came from) to the whole file system.
 
 A mod's pictures are read from its media folder as the game's own: Forzavista's pins, for one, are
 `mods\...\Forzavista\media\UI\Textures\Forzavista\pin_<name>.swatchbin`, which its XAML names

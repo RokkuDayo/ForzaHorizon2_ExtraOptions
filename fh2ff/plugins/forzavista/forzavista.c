@@ -900,9 +900,11 @@ static void *page_now;
 static volatile LONG page_new; /* a new instance of the garage's car page (on_page_init) */
 /* Photo Mode from the driver's seat (View): Extra Options' garage Photo Mode (plugin.c), its camera put at the seat's eye for
    its first updates; back in the seat after it. */
-enum { PHOTO_NONE, PHOTO_ASKED, PHOTO_ON, PHOTO_BACK };
+/* (also from walking round: Photo Mode from the orbit camera where it stands, back walking round after it) */
+enum { PHOTO_NONE, PHOTO_ASKED, PHOTO_ON, PHOTO_BACK, PHOTO_RETURN };
 static volatile LONG photo_state;
 static ULONGLONG photo_t;
+static int photo_step;       /* PHOTO_RETURN: 0 the page back, 1 its free look asked for (X), 2 done */
 static volatile LONG photo_place; /* photo mode camera updates left to put at the seat */
 static int seat_resume;            /* the seat again after Photo Mode: no glide in from the door */
 
@@ -1144,7 +1146,7 @@ typedef void (*CameraUpdateFn)(void *camera, float elapsed);
 static CameraUpdateFn orbit_update, photo_update;
 static void on_orbit_update(void *camera, float elapsed) {
     int ours = 0;
-    if (active && !seated && photo_state == PHOTO_NONE && camera == current_camera()) {
+    if (active && !seated && photo_state != PHOTO_ON && photo_state != PHOTO_BACK && camera == current_camera()) {
         __try {
             walk_tick((unsigned char *)camera);
             ours = 1;
@@ -1166,7 +1168,7 @@ static void photo_at_seat(unsigned char *cam) {
     memory_copy(inner + 0x1B4, angles, 8);
 }
 static void on_photo_update(void *camera, float elapsed) {
-    if (active && photo_state != PHOTO_NONE) {
+    if (active && photo_state != PHOTO_NONE && photo_state != PHOTO_RETURN) { /* (Photo Mode's camera: the game's) */
         if (photo_state == PHOTO_ASKED && fv_garage_photo_active()) photo_state = PHOTO_ON;
         photo_update(camera, elapsed);
         if (photo_state == PHOTO_ON && photo_place > 0 && camera == current_camera()) {
@@ -1198,7 +1200,7 @@ static void on_photo_update(void *camera, float elapsed) {
 typedef void (*RestrictFn)(void *camera);
 static RestrictFn restrict_original;
 static void on_restrict(void *camera) {
-    if (active && seated && photo_state == PHOTO_NONE) return;
+    if (active && seated && (photo_state == PHOTO_NONE || photo_state == PHOTO_RETURN)) return;
     restrict_original(camera);
 }
 
@@ -1228,6 +1230,7 @@ static void hide(unsigned char *slot) {
     unsigned long long controls = 0;
     if (active && photo_state != PHOTO_ON) { /* (Photo Mode has the pad) */
         controls = PAD_A | PAD_B | PAD_X | PAD_Y | PAD_BACK;
+        if (photo_state == PHOTO_RETURN) controls &= ~(unsigned long long)PAD_X; /* (our X for the page's free look) */
         if (seated) controls |= PAD_RB;
         else controls |= CONTROL_RT; /* RT revs only in the seat */
     }
@@ -1240,7 +1243,7 @@ static void hide(unsigned char *slot) {
         *(unsigned short *)(slot + 0xC0) &= (unsigned short)~controls;
         *(unsigned long long *)(slot + 0x1E8) |= controls;
     }
-    if (synth_x > 0 && !active && *(unsigned char **)(all + CURRENT_INPUT) == slot) { /* our X: the page's Change Camera, for a frame */
+    if (synth_x > 0 && (!active || photo_state == PHOTO_RETURN) && *(unsigned char **)(all + CURRENT_INPUT) == slot) { /* our X: the page's Change Camera, for a frame */
         LONG left = InterlockedDecrement(&synth_x);
         if (left == 1) *(unsigned long long *)(slot + 0x78) |= PAD_X, *(unsigned short *)(slot + 0xC0) |= PAD_X;
     }
@@ -1256,6 +1259,7 @@ static int blocked(int control) {
     if (control < 0 || control > 63) return 0;
     unsigned long long bit = 1ull << control, controls = 0;
     if (active && photo_state != PHOTO_ON) controls = PAD_A | PAD_B | PAD_X | PAD_Y | PAD_BACK | (seated ? PAD_RB : CONTROL_RT);
+    if (photo_state == PHOTO_RETURN) controls &= ~(unsigned long long)PAD_X;
     return (controls & bit) != 0;
 }
 static int on_press_a(void *slot, int control) { return blocked(control) ? 0 : press_a(slot, control); }
@@ -1699,7 +1703,12 @@ static void part_label(wchar_t *out, unsigned capacity, const FvLanguage *l, int
     }
     out[n] = 0;
 }
-static ULONGLONG y_again_until;
+static ULONGLONG y_again_until, labels_again_until;
+static const wchar_t *take_photo_text(void) { /* HelpButtons IDS_TakePhoto, when Extra Options' garage Photo Mode is there */
+    static wchar_t text[64];
+    if (!text[0] && fv_garage_photo_available()) localized(0x8A64, text);
+    return text;
+}
 static void labels(void *page) {
     void *bar = GAME(void *(*)(void *), HELP_BAR)(page);
     if (!bar) return;
@@ -1715,6 +1724,8 @@ static void labels(void *page) {
         return;
     }
     save_labels(page, bar);
+    if (GetTickCount64() < labels_again_until) /* (every slot of ours put again, whatever the page did) */
+        for (unsigned i = 0; i < ARRAY_COUNT(ours); ++i) shown[ours[i]][0] = 1, shown[ours[i]][1] = 0;
     static wchar_t a[64];
     if (seated) {
         set_label(bar, SLOT_A, l->words[engine_on ? FV_ENGINE_OFF : FV_ENGINE_ON]);
@@ -1727,9 +1738,7 @@ static void labels(void *page) {
         set_label(bar, SLOT_RB, l->words[FV_HAZARDS]);
         set_label(bar, SLOT_RT, l->words[FV_GAS]);
         set_label(bar, SLOT_LS, L"");
-        static wchar_t take_photo[64];
-        if (!take_photo[0] && fv_garage_photo_available()) localized(0x8A64, take_photo); /* HelpButtons IDS_TakePhoto */
-        set_label(bar, SLOT_VIEW, take_photo);
+        set_label(bar, SLOT_VIEW, take_photo_text());
     } else {
         a[0] = 0;
         if (near_spot >= 0 && near_spot < (int)spot_count && !glide) part_label(a, 64, l, near_spot);
@@ -1740,7 +1749,7 @@ static void labels(void *page) {
         set_label(bar, SLOT_RB, L"");
         set_label(bar, SLOT_RT, L"");
         set_label(bar, SLOT_LS, l->words[FV_WALK]);
-        set_label(bar, SLOT_VIEW, L"");
+        set_label(bar, SLOT_VIEW, glide ? L"" : take_photo_text());
     }
     set_label(bar, SLOT_RS, l->words[FV_LOOK]);
 }
@@ -1927,16 +1936,41 @@ static void page_tick(void *page) {
                 want_free_look = 1, want_until = now + 3000;
             }
         }
-    } else if (seated && photo_state != PHOTO_NONE) { /* Photo Mode from the seat, or back from it */
+    } else if (photo_state != PHOTO_NONE) { /* Photo Mode from the seat or walking round, or back from it */
         if (photo_state == PHOTO_ASKED && now - photo_t > 5000) photo_state = PHOTO_BACK, photo_t = now; /* (it didn't come) */
-        if (photo_state == PHOTO_BACK && now - photo_t > 400 && page_ready((unsigned char *)page)) {
-            unsigned char *cameras = *(unsigned char **)(fv_game + UI_CAMERAS);
-            if (cameras) {
-                seat_resume = 1;
-                InterlockedExchange(&seat_started, 1);
-                GAME(void (*)(void *, int, unsigned char, void *), ACTIVATE_CAMERA)(cameras, 6, 1, NULL);
+        /* Back: Extra Options' garage Photo Mode is a flow from the car page and back to it, a new instance of the page
+           with the page's own camera (its free look off). Forzavista goes on there as it began: once the page is ready,
+           X for the page's free look (the orbit camera), then the walk round's place again (vc, written by walk_tick)
+           or the seat's camera. If the orbit camera doesn't come within 3 s, Forzavista ends (the page as it is). */
+        if (photo_state == PHOTO_BACK && now - photo_t > 400 && (page_ready((unsigned char *)page) || now - photo_t > 3000)) {
+            photo_state = PHOTO_RETURN, photo_t = now, photo_step = 0;
+        }
+        if (photo_state == PHOTO_RETURN) {
+            if (photo_step == 0 && page_ready((unsigned char *)page)) {
+                if (camera_is(current_camera(), ORBIT_VTABLE)) photo_step = 2;
+                else InterlockedExchange(&synth_x, 3), photo_step = 1, photo_t = now;
+            } else if (photo_step == 1 && camera_is(current_camera(), ORBIT_VTABLE)) {
+                photo_step = 2;
+            } else if (photo_step < 2 && now - photo_t > 3000) {
+                fv_log("FORZAVISTA: after Photo Mode the orbit camera didn't come; Forzavista ended.\r\n");
+                photo_state = PHOTO_NONE;
+                we_turned_free_look = 0; /* (the page's free look is off: no X on the way out) */
+                end(page);
             }
-            photo_state = PHOTO_NONE;
+            if (photo_state == PHOTO_RETURN && photo_step == 2) {
+                InterlockedExchange(&pins_refind, 1);
+                if (seated) {
+                    unsigned char *cameras = *(unsigned char **)(fv_game + UI_CAMERAS);
+                    if (cameras) {
+                        seat_resume = 1;
+                        InterlockedExchange(&seat_started, 1);
+                        GAME(void (*)(void *, int, unsigned char, void *), ACTIVATE_CAMERA)(cameras, 6, 1, NULL);
+                    }
+                }
+                labels_again_until = now + 1500; /* (the page sets its own words as its free look comes: ours again) */
+                we_turned_free_look = 1; /* (our X turned it on: one again on the way out) */
+                photo_state = PHOTO_NONE;
+            }
         }
     } else if (seated) {
         if (down) seat_buttons(page, down);
@@ -1959,6 +1993,8 @@ static void page_tick(void *page) {
             }
         } else if (!glide && (down & PAD_B)) {
             end(page);
+        } else if (!glide && (down & PAD_BACK) && fv_garage_photo_start(page)) { /* Photo Mode from where we stand */
+            photo_state = PHOTO_ASKED, photo_t = now, photo_place = 0;
         } else if (!glide && (down & PAD_A) && near_spot >= 0 && near_spot < (int)spot_count) {
             act(page, near_spot);
         }

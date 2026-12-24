@@ -2,6 +2,11 @@
 #include "fh2ff/fh2ff_media.h"
 #include "fh2/loose_media_index.h"
 #include "shared/addons.h"
+#include "shared/addon_archives.h"
+#include "shared/addon_database.h"
+#include "shared/carbin_patch.h"
+#include "shared/plugins.h"
+#include "shared/sha256.h"
 
 /* Media, as FH2's (fh2/media_overrides.c, docs/MODS.md): loose files in Mount\mediaoverride and Mount\mediapc stand
    for the game's own (mediaoverride\UI\Scenes\X.xaml for media\UI.zip's Scenes\X.xaml), then each enabled mod's media
@@ -25,6 +30,13 @@
    path goes on to Azimuth as before. A mod's folder is indexed when it is mounted, so a lookup of a file a mod doesn't
    have never reaches the disk. Its files are read only; FindFirstFileExA finds nothing in them, as FH2's mods.
 
+   Also as FH2's: a mod's .zip files anywhere in its media folder are mounted with the game's own zip volume, no
+   zipmanifest.xml needed (shared/addon_archives.c: media\Cars\X.zip stands for game:\media\Cars\X\, just below the
+   mod's loose files); its .bk2 videos replace the game's (the Bink video system's open, BinkVideoSystem vtable +0x8,
+   is given the file's game:\ name instead); and its <name>.carbin.json record patches are applied to the carbin the
+   game would read (shared/carbin_patch.c, docs/CARBIN.md), from a volume of patched copies just below mediapc whose
+   "does a file exist" builds each copy the first time the game asks for it.
+
    Addresses: the 27 Jul 2015 exe's (FH2's 24 Nov 2015 ones in docs/FH2FF.md); each is checked before anything is
    changed, and a difference leaves this off with a line in the log. */
 
@@ -40,12 +52,17 @@ enum {
     FF_IMPORT_FIND_FIRST_A = 0x1df8128,
     FF_IMPORT_CREATE_FILE2 = 0x1df8150,
     FF_IMPORT_CREATE_FILE_A = 0x1df81b0,
+    FF_ZIP_VOLUME = 0x1205c20,       /* zip volume constructor (FH2 0x11DFDA0), 0x1E8 bytes */
+    FF_VIDEO_OPEN_SLOT = 0x2ef0968,  /* BinkVideoSystem vtable +0x8 (FH2 0x2EA8650): open(system, out, name, flags) */
+    FF_VIDEO_OPEN = 0x11c5ec0,       /* (FH2 0x11A0710) */
+    FF_FILE_MODE = 0x1207110,        /* a native open's flags as CreateFile's (FH2 0x11E1290) */
 };
 
 /* Our volumes' priorities: highest first (docs/FH2FF.md). */
 #define PRIORITY_OVERRIDE 0x7ffffe00u
 #define PRIORITY_PC 0x7ffffdffu
-#define PRIORITY_FIRST_MOD 0x70000001u /* + 2 * its place in loadorder.txt, as FH2's */
+#define PRIORITY_CARBIN 0x7ffffdfeu   /* patched carbins: below mediaoverride and mediapc, which win, as FH2's */
+#define PRIORITY_FIRST_MOD 0x70000001u /* + 2 * its place in loadorder.txt, as FH2's; its zips 0x70000000 + 2n */
 #define MAX_MODS 128
 
 /* CFileSys's lookups (each calls the lookup at +0x210) and its open and asynchronous open, and the game's method in
@@ -70,6 +87,8 @@ typedef unsigned char (*MountVolume)(void *, const GameString *, void **, unsign
                                      const void *);
 typedef void (*SortVolumes)(void *);
 typedef unsigned char (*FolderExists)(void *, const GameString *);
+typedef void **(*OpenNativeFile)(void *, void **, const GameString *, unsigned, unsigned char, unsigned char, void *);
+typedef void **(*OpenVideo)(void *, void **, const char *, unsigned char);
 
 /* The thunks (below) read these by name. */
 volatile unsigned char fh2ff_media_done __attribute__((used));
@@ -118,12 +137,15 @@ __asm__(
     ".text\n"
     ".att_syntax prefix\n");
 
-static int overrides_enabled, io_known;
-static volatile LONG mount_thread;
+static int overrides_enabled, io_known, zips_known, carbins_ready, io_ready, first_mounted;
+static volatile LONG mount_thread, seen_revision;
 static SRWLOCK mount_lock = SRWLOCK_INIT;
-static void *folder_vtable[1 + 0x1f0 / sizeof(void *)];
+static void *folder_vtable[1 + 0x1f0 / sizeof(void *)], *carbin_vtable[1 + 0x1f0 / sizeof(void *)];
 static FolderExists original_exists;
 static LooseMediaIndex *mod_indexes[MAX_MODS];
+static void *mod_volumes[MAX_MODS], *carbin_volume, *media_filesystem;
+static wchar_t carbin_folder[PATH_CAPACITY];
+static wchar_t *carbin_physical(const wchar_t *relative);
 
 static char fold(char c) {
     if (c == '/') return '\\';
@@ -183,14 +205,23 @@ static int alias_path(const wchar_t *path, wchar_t **physical) {
         relative = digits + 4;
         if (mod >= MAX_MODS || !addons_media_active((unsigned)mod) || !(folder = addons_media_folder((unsigned)mod)))
             return -1;
+    } else if (starts(path + at, "carbin__\\", &more)) {
+        relative = path + at + more;
+        if (!safe_relative(relative)) return -1;
+        *physical = carbin_physical(relative);
+        return *physical ? 1 : -1;
     } else
         return -1;
     if (!safe_relative(relative)) return -1;
     if (mod >= 0) {
+        /* not in the folder (its index says so): a file one of the mod's plugins gives, as FH2's */
         const LooseMediaIndex *index = __atomic_load_n(&mod_indexes[mod], __ATOMIC_ACQUIRE);
         char narrow[1024 * 3];
         int n = WideCharToMultiByte(CP_UTF8, 0, relative, -1, narrow, sizeof(narrow), NULL, NULL);
-        if (n > 1 && !loose_media_may_exist(index, narrow, (size_t)n - 1)) return -1;
+        if (n > 1 && !loose_media_may_exist(index, narrow, (size_t)n - 1)) {
+            *physical = plugins_media_file((unsigned)mod, narrow, (size_t)n - 1);
+            return *physical ? 1 : -1;
+        }
     }
     wchar_t *out = HeapAlloc(GetProcessHeap(), 0, PATH_CAPACITY * sizeof(wchar_t));
     if (!out) return -1;
@@ -241,6 +272,9 @@ static BOOL WINAPI attributes_a(LPCSTR path, GET_FILEEX_INFO_LEVELS level, LPVOI
     wchar_t *physical;
     int ours = alias_narrow(path, &physical);
     if (!ours) return original_attributes(path, level, data);
+    /* a mod's media came in since (its database merged): its zips are mounted at the file system's next lookup */
+    if ((unsigned)InterlockedCompareExchange(&seen_revision, 0, 0) != addons_media_revision())
+        __atomic_store_n(&fh2ff_media_done, 0, __ATOMIC_RELEASE);
     if (ours < 0) {
         SetLastError(ERROR_FILE_NOT_FOUND);
         return FALSE;
@@ -331,7 +365,7 @@ static int hook_io(void) {
     static int done, ready;
     if (done) return ready;
     done = 1;
-    ready = io_known && hook_import(FF_IMPORT_ATTRIBUTES_A, (void *)attributes_a, (void **)&original_attributes) &&
+    io_ready = ready = io_known && hook_import(FF_IMPORT_ATTRIBUTES_A, (void *)attributes_a, (void **)&original_attributes) &&
             hook_import(FF_IMPORT_FIND_FIRST_A, (void *)find_first_a, (void **)&original_find_first) &&
             hook_import(FF_IMPORT_CREATE_FILE2, (void *)create_file2, (void **)&original_create_file2) &&
             hook_import(FF_IMPORT_CREATE_FILE_A, (void *)create_file_a, (void **)&original_create_file_a);
@@ -354,27 +388,87 @@ static unsigned char folder_exists(void *volume, const GameString *path) {
     return original_exists(volume, path);
 }
 
-static int mount_folder(void *filesystem, const char *folder, unsigned priority) {
+/* A car read from one of our volumes (a mod's complete carbin, a patched copy, mediaoverride's) asks that volume for
+   its models by their full game:\media\ names; a folder volume can't find those (it would look in
+   game:\__fh2ff_mods__\NNN\game:\...). Those go to the whole file system instead, as FH2's (media_overrides.c's
+   absolute_media_filesystem). */
+static void *absolute_path(const GameString *path) {
+    return path->length > 12 && starts_narrow(path->capacity < 16 ? (const char *)path : path->data, "game:\\media\\")
+               ? media_filesystem : NULL;
+}
+
+typedef DWORD (*FileAttributes)(void *, const GameString *);
+typedef unsigned (*FileHash)(void *, const GameString *);
+typedef void **(*OpenAsyncFile)(void *, void **, const GameString *, unsigned, void *, unsigned, unsigned, unsigned char);
+static FileAttributes original_folder_attributes;
+static FileHash original_folder_hash;
+static OpenNativeFile original_folder_open;
+static OpenAsyncFile original_folder_async;
+
+static int read_mode(unsigned flags) {
+    struct { DWORD disposition, access, sharing, attributes; unsigned char valid; } mode;
+    ((void *(*)(void *, unsigned))(fh2ff_game + FF_FILE_MODE))(&mode, flags);
+    return mode.valid && mode.disposition == OPEN_EXISTING && mode.access == GENERIC_READ;
+}
+
+static unsigned char volume_exists(void *volume, const GameString *path) {
+    void *fs = absolute_path(path);
+    return fs ? ((FolderExists)(*(void ***)fs)[0xe8 / 8])(fs, path) : folder_exists(volume, path);
+}
+
+static DWORD volume_attributes(void *volume, const GameString *path) {
+    void *fs = absolute_path(path);
+    return fs ? ((FileAttributes)(*(void ***)fs)[0xf8 / 8])(fs, path) : original_folder_attributes(volume, path);
+}
+
+static unsigned volume_hash(void *volume, const GameString *path) {
+    void *fs = absolute_path(path);
+    return fs ? ((FileHash)(*(void ***)fs)[0x120 / 8])(fs, path) : original_folder_hash(volume, path);
+}
+
+static void **volume_open(void *volume, void **out, const GameString *path, unsigned flags, unsigned char a,
+                          unsigned char b, void *extra) {
+    void *fs = absolute_path(path);
+    if (!fs) return original_folder_open(volume, out, path, flags, a, b, extra);
+    *out = NULL;
+    return read_mode(flags) ? ((OpenNativeFile)(*(void ***)fs)[0x138 / 8])(fs, out, path, flags, a, b, extra) : out;
+}
+
+static void **volume_async(void *volume, void **out, const GameString *path, unsigned flags, void *device, unsigned a,
+                           unsigned b, unsigned char c) {
+    void *fs = absolute_path(path);
+    if (!fs) return original_folder_async(volume, out, path, flags, device, a, b, c);
+    *out = NULL;
+    return read_mode(flags) ? ((OpenAsyncFile)(*(void ***)fs)[0x148 / 8])(fs, out, path, flags, device, a, b, c) : out;
+}
+
+static int mount_folder(void *filesystem, const char *folder, unsigned priority, void **vtable, void **made) {
     void *storage = ((Allocate)(fh2ff_game + FF_ALLOCATE))(0x50);
     if (!storage) return 0;
     GameString source = borrowed(folder), destination = borrowed("game:\\media\\");
     void *volume = ((ConstructFolder)(fh2ff_game + FF_FOLDER_VOLUME))(storage, &source, 1);
     if (!volume) return 0;
-    *(void ***)volume = folder_vtable + 1;
+    *(void ***)volume = vtable + 1;
+    if (made) *made = volume; /* (the file system's reference keeps it) */
     void **methods = *(void ***)volume;
     ((Reference)methods[0x10 / 8])(volume);
     /* The file system keeps its own reference. Zero flags: no hash-manifest filtering, so new files are found. */
     int mounted = ((MountVolume)(*(void ***)filesystem)[0x1e8 / 8])(filesystem, &destination, &volume, priority, 0, 0,
                                                                     NULL);
     ((Reference)methods[0x18 / 8])(volume);
+    if (!mounted && made) *made = NULL;
     return mounted;
 }
 
 static void mount_all(void *filesystem) {
     int changed = 0;
+    unsigned revision = addons_media_revision();
+    if (first_mounted) goto archives;
+    first_mounted = 1;
+    media_filesystem = filesystem;
     if (overrides_enabled) {
-        int over = mount_folder(filesystem, "game:\\mediaoverride\\", PRIORITY_OVERRIDE);
-        int pc = mount_folder(filesystem, "game:\\mediapc\\", PRIORITY_PC);
+        int over = mount_folder(filesystem, "game:\\mediaoverride\\", PRIORITY_OVERRIDE, folder_vtable, NULL);
+        int pc = mount_folder(filesystem, "game:\\mediapc\\", PRIORITY_PC, folder_vtable, NULL);
         changed |= over | pc;
         fh2ff_log(over && pc ? "MEDIA: mediaoverride and mediapc mounted over game:\\media\\.\r\n"
                              : "MEDIA: mediaoverride or mediapc couldn't be mounted; the game's files are used.\r\n");
@@ -394,14 +488,24 @@ static void mount_all(void *filesystem) {
             source[digit] = (char)('0' + i / 100);
             source[digit + 1] = (char)('0' + i / 10 % 10);
             source[digit + 2] = (char)('0' + i % 10);
-            if (mount_folder(filesystem, source, PRIORITY_FIRST_MOD + 2 * i)) {
+            if (mount_folder(filesystem, source, PRIORITY_FIRST_MOD + 2 * i, folder_vtable, &mod_volumes[i])) {
                 ++mounted;
                 changed = 1;
             } else
                 fh2ff_log_int("MEDIA: a mod's media folder couldn't be mounted; its place in loadorder.txt: ", i + 1);
         }
         if (mounted) fh2ff_log_int("MEDIA: mods' media folders mounted (later loadorder.txt entries win): ", mounted);
+        if (mods && carbins_ready) {
+            if (mount_folder(filesystem, "game:\\__fh2ff_carbin__\\", PRIORITY_CARBIN, carbin_vtable, &carbin_volume))
+                changed = 1;
+            else
+                fh2ff_log("MODS CARBIN: the patched carbins' volume couldn't be mounted; carbin patches aren't read.\r\n");
+        }
     }
+archives:
+    /* mods' zips: those whose media is in use now (a mod with a database once it's merged), each once */
+    if (io_ready && zips_known && addons_configured() && addons_count()) changed |= addon_archives_mount(filesystem) > 0;
+    InterlockedExchange(&seen_revision, (LONG)revision);
     if (changed) ((SortVolumes)(*(void ***)filesystem)[0x1f8 / 8])(filesystem);
 }
 
@@ -421,6 +525,444 @@ void fh2ff_media_enter(void *filesystem) {
         __atomic_store_n(&fh2ff_media_done, 1, __ATOMIC_RELEASE);
     }
     ReleaseSRWLockExclusive(&mount_lock);
+}
+
+/* ---- carbin patches (docs/CARBIN.md), as FH2's (fh2/carbin_runtime.h) ----
+   The patched copies' volume (game:\__fh2ff_carbin__\ over game:\media\, just below mediapc) answers "does a file
+   exist" for X.carbin when an enabled mod has media\X.carbin.json: the first time, the carbin the game would read
+   without it (the first volume below it that has it: the game's car zip, or a mod's complete carbin) is read through
+   that volume, each mod's patch from that one on (a later mod's complete carbin replaces earlier patches) is applied,
+   and the result is written to mods\Cache\fh2ff-carbins. The game's lookup asks it under the file system's lock, so
+   the volume list read here doesn't change meanwhile. The copy's opens are the folder volume's own, through the
+   imports above (game:\__fh2ff_carbin__\<path>). A patch that fails leaves the carbin as it was. */
+
+typedef struct CarbinEntry {
+    struct CarbinEntry *next;
+    unsigned revision;
+    int ready;
+    wchar_t physical[MAX_PATH];
+    char relative[];
+} CarbinEntry;
+
+static CarbinEntry *volatile carbin_entries;
+static SRWLOCK carbin_lock = SRWLOCK_INIT;
+static unsigned carbin_count;
+
+static const char *string_text(const GameString *s) { return s->capacity < 16 ? (const char *)s : s->data; }
+
+static int same_text(const char *a, size_t length, const char *b) {
+    for (size_t i = 0; i < length; ++i)
+        if (!b[i] || fold(a[i]) != fold(b[i])) return 0;
+    return !b[length];
+}
+
+static int ends_with(const char *text, size_t length, const char *end) {
+    size_t n = text_length(end);
+    return length >= n && same_text(text + length - n, n, end);
+}
+
+/* The patched copy of `relative` (wide, from the imports), if there is one. */
+static wchar_t *carbin_physical(const wchar_t *relative) {
+    char narrow[1024 * 3];
+    int n = WideCharToMultiByte(CP_UTF8, 0, relative, -1, narrow, sizeof(narrow), NULL, NULL);
+    if (n < 2) return NULL;
+    unsigned revision = addons_media_revision();
+    for (CarbinEntry *e = InterlockedCompareExchangePointer((void *volatile *)&carbin_entries, NULL, NULL); e; e = e->next) {
+        if (!e->ready || e->revision != revision || !same_text(narrow, (size_t)n - 1, e->relative)) continue;
+        size_t bytes = ((size_t)lstrlenW(e->physical) + 1) * sizeof(wchar_t);
+        wchar_t *out = HeapAlloc(GetProcessHeap(), 0, bytes);
+        if (out) memory_copy(out, e->physical, bytes);
+        return out;
+    }
+    return NULL;
+}
+
+static void carbin_log(const wchar_t *path, const char *message) {
+    char text[1024];
+    int n = path ? WideCharToMultiByte(CP_UTF8, 0, path, -1, text, sizeof(text), NULL, NULL) : 0;
+    log_append("MODS CARBIN: ");
+    log_append(n > 0 ? text : "[path]");
+    log_append(" | ");
+    log_append(message);
+    log_append("\r\n");
+}
+
+/* Mod `mod`'s file at `relative` (media-relative, narrow): its folder's, or one of its plugins' (HeapFree it). */
+static wchar_t *mod_file(unsigned mod, const char *relative) {
+    char path[1200]; /* (copied in, not initialized: no memcpy here) */
+    unsigned at = sizeof("game:\\__fh2ff_mods__\\") - 1;
+    size_t n = text_length(relative);
+    if (mod >= MAX_MODS || n + at + 5 >= sizeof(path)) return NULL;
+    memory_copy(path, "game:\\__fh2ff_mods__\\000\\", at + 5);
+    path[at] = (char)('0' + mod / 100);
+    path[at + 1] = (char)('0' + mod / 10 % 10);
+    path[at + 2] = (char)('0' + mod % 10);
+    memory_copy(path + at + 4, relative, n + 1);
+    wchar_t *physical;
+    if (alias_narrow(path, &physical) <= 0) return NULL;
+    DWORD attributes = GetFileAttributesW(physical);
+    if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY)) {
+        HeapFree(GetProcessHeap(), 0, physical);
+        return NULL;
+    }
+    return physical;
+}
+
+static int read_patch(const wchar_t *path, JsonDocument *doc) {
+    HANDLE file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING,
+                              FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file == INVALID_HANDLE_VALUE) return 0;
+    LARGE_INTEGER bytes = {0};
+    char *data = NULL;
+    DWORD read = 0;
+    if (GetFileSizeEx(file, &bytes) && bytes.QuadPart > 0 && bytes.QuadPart <= 16 * 1024 * 1024) {
+        data = HeapAlloc(GetProcessHeap(), 0, (size_t)bytes.QuadPart + 1);
+        if (data && (!ReadFile(file, data, (DWORD)bytes.QuadPart, &read, NULL) || read != (DWORD)bytes.QuadPart)) {
+            HeapFree(GetProcessHeap(), 0, data);
+            data = NULL;
+        }
+    }
+    CloseHandle(file);
+    if (!data) return 0;
+    data[read] = 0;
+    return addon_json_parse(doc, data, read);
+}
+
+static int sha_matches(const JsonValue *root, const unsigned char digest[32]) {
+    const JsonValue *sha = addon_json_get(root, "base_sha256");
+    if (!sha || sha->kind == JSON_NULL) return 1;
+    if (sha->kind != JSON_STRING || sha->length != 64) return -1;
+    int matches = 1;
+    for (unsigned i = 0; i < 32; ++i) {
+        unsigned value = 0;
+        for (unsigned j = 0; j < 2; ++j) {
+            char c = sha->text[i * 2 + j];
+            unsigned digit = c >= '0' && c <= '9' ? (unsigned)(c - '0')
+                             : c >= 'a' && c <= 'f' ? (unsigned)(c - 'a' + 10)
+                             : c >= 'A' && c <= 'F' ? (unsigned)(c - 'A' + 10) : 99;
+            if (digit > 15) return -1;
+            value = value * 16 + digit;
+        }
+        if (value != digest[i]) matches = 0;
+    }
+    return matches;
+}
+
+/* The volume the game would read game:\media\<relative> from without the patched copies (*owner its mod, or -1),
+   and its bytes. Called under the file system's lock (its list at +0x30..+0x38: 56-byte entries, sorted highest
+   first: +0 priority, +8 volume, +0x10 where it's mounted, an MSVC string). */
+static unsigned char *carbin_base(const char *relative, size_t *size, int *owner) {
+    unsigned char *fs = media_filesystem, *begin, *end;
+    *owner = -1;
+    if (!fs || !memory_read_pointer(fs + 0x30, (void **)&begin) || !memory_read_pointer(fs + 0x38, (void **)&end) ||
+        end <= begin || (size_t)(end - begin) % 56 || (size_t)(end - begin) > 56 * 8192)
+        return NULL;
+    char full[1100];
+    size_t length = 12 + text_length(relative);
+    if (length >= sizeof(full)) return NULL;
+    memory_copy(full, "game:\\media\\", 12);
+    memory_copy(full + 12, relative, length - 12 + 1);
+    for (unsigned char *e = begin; e < end; e += 56) {
+        unsigned priority = *(unsigned *)e;
+        void *volume = *(void **)(e + 8);
+        if (!volume || volume == carbin_volume || priority >= PRIORITY_CARBIN) continue;
+        size_t mount_length = *(size_t *)(e + 0x20), capacity = *(size_t *)(e + 0x28);
+        const char *mount = capacity >= 16 ? *(const char **)(e + 0x10) : (const char *)(e + 0x10);
+        if (!mount || !mount_length || mount_length >= length) continue;
+        size_t same = 0;
+        while (same < mount_length && fold(full[same]) == fold(mount[same])) ++same;
+        if (same != mount_length) continue;
+        const char *sub = full + mount_length;
+        if (mount[mount_length - 1] != '\\' && mount[mount_length - 1] != '/') {
+            if (*sub != '\\' && *sub != '/') continue;
+            ++sub;
+        }
+        GameString name = borrowed(sub);
+        if (!((FolderExists)(*(void ***)volume)[0xe8 / 8])(volume, &name)) continue;
+        for (unsigned i = 0; i < MAX_MODS; ++i)
+            if (mod_volumes[i] == volume) *owner = (int)i;
+        if (*owner < 0) *owner = addon_archives_volume_addon(volume);
+        void *file = NULL;
+        unsigned char *data = NULL;
+        ((OpenNativeFile)(*(void ***)volume)[0x138 / 8])(volume, &file, &name, 0x8000001b, 1, 0, NULL);
+        if (file) {
+            void **methods = *(void ***)file;
+            unsigned bytes = ((unsigned (*)(void *))methods[0xd8 / 8])(file);
+            if (bytes && bytes <= 32 * 1024 * 1024) data = HeapAlloc(GetProcessHeap(), 0, bytes);
+            if (data && ((unsigned (*)(void *, void *, unsigned))methods[0x90 / 8])(file, data, bytes) != bytes) {
+                HeapFree(GetProcessHeap(), 0, data);
+                data = NULL;
+            }
+            if (data) *size = bytes;
+            ((Reference)methods[0x18 / 8])(file);
+        }
+        return data;
+    }
+    return NULL;
+}
+
+static int carbin_save(CarbinEntry *entry, const unsigned char *data, size_t size, unsigned serial) {
+    wchar_t name[24];
+    unsigned n = 0;
+    for (unsigned d = 1000000; d; d /= 10) name[n++] = (wchar_t)(L'0' + serial / d % 10);
+    for (const char *p = ".carbin"; *p; ++p) name[n++] = (wchar_t)*p;
+    name[n] = 0;
+    if (!path_join(entry->physical, carbin_folder, name) || lstrlenW(entry->physical) >= MAX_PATH - 1) return 0;
+    HANDLE file = CreateFileW(entry->physical, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS,
+                              FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file == INVALID_HANDLE_VALUE) return 0;
+    DWORD wrote = 0;
+    int ok = WriteFile(file, data, (DWORD)size, &wrote, NULL) && wrote == size;
+    CloseHandle(file);
+    if (!ok) DeleteFileW(entry->physical);
+    return ok;
+}
+
+/* Builds the patched copy of `relative` (lower case not needed); 1 if there is one. Under carbin_lock. */
+static int carbin_build(CarbinEntry *entry) {
+    const char *relative = entry->relative;
+    char patch_name[1100];
+    size_t length = text_length(relative);
+    if (length + 6 > sizeof(patch_name)) return 0;
+    memory_copy(patch_name, relative, length);
+    memory_copy(patch_name + length, ".json", 6);
+    unsigned mods = addons_count();
+    if (mods > MAX_MODS) mods = MAX_MODS;
+    wchar_t *patches[MAX_MODS];
+    int any = 0;
+    for (unsigned i = 0; i < mods; ++i) any |= (patches[i] = addons_media_active(i) ? mod_file(i, patch_name) : NULL) != NULL;
+    if (!any && !addon_ids_changed(-1)) return 0;
+    size_t bytes = 0;
+    int owner = -1, applied = 0;
+    unsigned char *data = carbin_base(relative, &bytes, &owner);
+    if (data && !any && !(owner >= 0 && addon_ids_changed(owner))) {
+        HeapFree(GetProcessHeap(), 0, data);
+        data = NULL;
+    }
+    unsigned char digest[32] = {0};
+    unsigned source_ordinal = 0, final_ordinal = 0;
+    if (data) {
+        Sha256Context sha;
+        sha256_initialize(&sha);
+        sha256_update(&sha, data, bytes);
+        sha256_finalize(&sha, digest);
+        if (bytes >= 23) memory_copy(&source_ordinal, data + 19, 4);
+        final_ordinal = source_ordinal;
+        if (owner >= 0 && addon_ids_changed(owner)) {
+            final_ordinal = addon_ids_lookup((unsigned)owner, "Data_Car", "Id", source_ordinal);
+            if (!carbin_remap_ids(data, bytes, addon_ids_carbin_value, (void *)(uintptr_t)(unsigned)owner)) {
+                HeapFree(GetProcessHeap(), 0, data);
+                data = NULL;
+            } else
+                applied = 1;
+        }
+    }
+    for (unsigned i = 0; i < mods; ++i) {
+        if (!patches[i]) continue;
+        if ((int)i < owner)
+            carbin_log(patches[i], "skipped: later mod supplies a complete carbin");
+        else if (!data)
+            carbin_log(patches[i], "skipped: base carbin could not be read");
+        else {
+            JsonDocument doc = {0};
+            const char *error = NULL;
+            unsigned char *merged = NULL;
+            size_t merged_size = 0;
+            void *temporary = NULL;
+            if (!read_patch(patches[i], &doc))
+                error = doc.error ? doc.error : "could not read patch (16 MiB maximum)";
+            else {
+                int match = sha_matches(doc.root, digest);
+                if (match < 0)
+                    error = "invalid base_sha256";
+                else {
+                    if (!match) carbin_log(patches[i], "WARNING: base SHA-256 differs; attempting record merge");
+                    if (!addon_ids_carbin_json(i, doc.root, &temporary))
+                        error = "ID reference remapping failed";
+                    else if (carbin_patch_apply(data, bytes, doc.root, &merged, &merged_size, &error)) {
+                        HeapFree(GetProcessHeap(), 0, data);
+                        data = merged;
+                        bytes = merged_size;
+                        ++applied;
+                        unsigned remapped = addon_ids_lookup(i, "Data_Car", "Id", source_ordinal);
+                        if (remapped != source_ordinal) final_ordinal = remapped;
+                        carbin_log(patches[i], "record patch applied");
+                    }
+                }
+            }
+            if (error) carbin_log(patches[i], error);
+            addon_json_free(&doc);
+            addon_ids_free_temporary(temporary);
+        }
+        HeapFree(GetProcessHeap(), 0, patches[i]);
+    }
+    if (data && applied && bytes >= 23) memory_copy(data + 19, &final_ordinal, 4);
+    int ready = applied && carbin_save(entry, data, bytes, carbin_count);
+    if (applied && !ready) log_append("MODS CARBIN: the patched copy couldn't be written; the carbin is used as it is.\r\n");
+    if (data) HeapFree(GetProcessHeap(), 0, data);
+    return ready;
+}
+
+/* The patched copies' volume's "does a file exist". */
+static unsigned char carbin_exists(void *volume, const GameString *path) {
+    (void)volume;
+    void *fs = absolute_path(path);
+    if (fs) return ((FolderExists)(*(void ***)fs)[0xe8 / 8])(fs, path);
+    const char *text = string_text(path);
+    size_t length = path->length;
+    if (length < 8 || length > 1000 || !ends_with(text, length, ".carbin")) return 0;
+    for (size_t i = 0; i < length; ++i) {
+        unsigned char c = (unsigned char)text[i];
+        if (c < 32 || c == ':' || c == '<' || c == '>' || c == '*' || c == '?' || c == '"' || c == '|') return 0;
+    }
+    unsigned revision = addons_media_revision();
+    int ready = -1;
+    AcquireSRWLockShared(&carbin_lock);
+    for (CarbinEntry *e = carbin_entries; e; e = e->next)
+        if (e->revision == revision && same_text(text, length, e->relative)) {
+            ready = e->ready;
+            break;
+        }
+    ReleaseSRWLockShared(&carbin_lock);
+    if (ready >= 0) return (unsigned char)ready;
+    AcquireSRWLockExclusive(&carbin_lock);
+    for (CarbinEntry *e = carbin_entries; e; e = e->next)
+        if (e->revision == revision && same_text(text, length, e->relative)) {
+            ready = e->ready;
+            break;
+        }
+    if (ready < 0 && carbin_count < 4096) {
+        CarbinEntry *entry = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(*entry) + length + 1);
+        if (entry) {
+            memory_copy(entry->relative, text, length);
+            for (size_t i = 0; i < length; ++i)
+                if (entry->relative[i] == '/') entry->relative[i] = '\\';
+            entry->revision = revision;
+            ready = entry->ready = carbin_build(entry);
+            ++carbin_count;
+            entry->next = carbin_entries;
+            InterlockedExchangePointer((void *volatile *)&carbin_entries, entry);
+        }
+    }
+    ReleaseSRWLockExclusive(&carbin_lock);
+    return ready > 0;
+}
+
+/* ---- videos: a mod's media\X.bk2 (or mediaoverride's) for the game's ---- */
+
+static OpenVideo original_video;
+static char *video_names[64];
+static unsigned video_count;
+static SRWLOCK video_lock = SRWLOCK_INIT;
+
+/* The game's name for a file that is there (a game:\ path of Mount's, through the game's import). */
+static int game_file_exists(const char *path) {
+    WIN32_FILE_ATTRIBUTE_DATA data;
+    AttributesA attributes = *(AttributesA *)(fh2ff_game + FF_IMPORT_ATTRIBUTES_A);
+    return attributes && attributes(path, GetFileExInfoStandard, &data) &&
+           !(data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+/* A kept copy of `name` (the video system may keep the pointer). */
+static const char *video_name(const char *name) {
+    const char *result = NULL;
+    AcquireSRWLockExclusive(&video_lock);
+    for (unsigned i = 0; i < video_count && !result; ++i)
+        if (same_text(name, text_length(name), video_names[i])) result = video_names[i];
+    if (!result && video_count < ARRAY_COUNT(video_names)) {
+        size_t n = text_length(name) + 1;
+        char *copy = HeapAlloc(GetProcessHeap(), 0, n);
+        if (copy) {
+            memory_copy(copy, name, n);
+            result = video_names[video_count++] = copy;
+            log_append("MODS VIDEO: ");
+            log_append(copy);
+            log_append("\r\n");
+        }
+    }
+    ReleaseSRWLockExclusive(&video_lock);
+    return result;
+}
+
+static const char *video_redirect(const char *filename) {
+    if (!filename) return NULL;
+    const char *p = filename;
+    if (starts_narrow(p, "game:\\")) p += 6;
+    while (*p == '\\' || *p == '/') ++p;
+    if (!starts_narrow(p, "media\\")) return NULL;
+    p += 6;
+    char relative[600];
+    size_t n = 0;
+    for (; *p; ++p) {
+        char c = *p == '/' ? '\\' : *p;
+        if (c == '\\' && (!n || relative[n - 1] == '\\')) continue; /* (the game names some with doubled slashes) */
+        if (n + 1 >= sizeof(relative)) return NULL;
+        relative[n++] = c;
+    }
+    relative[n] = 0;
+    wchar_t wide[600];
+    if (n < 5 || !ends_with(relative, n, ".bk2") ||
+        !MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, relative, -1, wide, ARRAY_COUNT(wide)) ||
+        !safe_relative(wide))
+        return NULL;
+    char name[700];
+    if (overrides_enabled) {
+        static const char *const folders[] = {"game:\\mediaoverride\\", "game:\\mediapc\\"};
+        for (unsigned i = 0; i < 2; ++i) {
+            size_t f = text_length(folders[i]);
+            memory_copy(name, folders[i], f);
+            memory_copy(name + f, relative, n + 1);
+            if (game_file_exists(name)) return video_name(name);
+        }
+    }
+    if (!io_ready || !addons_configured()) return NULL;
+    for (unsigned i = addons_count() < MAX_MODS ? addons_count() : MAX_MODS; i; --i) {
+        wchar_t *physical = addons_media_active(i - 1) ? mod_file(i - 1, relative) : NULL;
+        if (!physical) continue;
+        HeapFree(GetProcessHeap(), 0, physical);
+        char *at = name;
+        memory_copy(at, "game:\\__fh2ff_mods__\\000\\", 26);
+        at[21] = (char)('0' + (i - 1) / 100);
+        at[22] = (char)('0' + (i - 1) / 10 % 10);
+        at[23] = (char)('0' + (i - 1) % 10);
+        memory_copy(at + 25, relative, n + 1);
+        return video_name(name);
+    }
+    return NULL;
+}
+
+static void **open_video(void *system, void **out, const char *filename, unsigned char flags) {
+    const char *redirect = video_redirect(filename);
+    return original_video(system, out, redirect ? redirect : filename, flags);
+}
+
+static int make_folder(wchar_t *path, const wchar_t *name) {
+    if (!path_join(path, path, name)) return 0;
+    return CreateDirectoryW(path, NULL) || GetLastError() == ERROR_ALREADY_EXISTS;
+}
+
+/* mods\Cache\fh2ff-carbins beside the settings, emptied of last session's copies. */
+static int prepare_carbin_folder(void) {
+    const wchar_t *ini = fh2ff_ini_path();
+    size_t length = (size_t)lstrlenW(ini);
+    while (length && ini[length - 1] != L'\\' && ini[length - 1] != L'/') --length;
+    if (length < 2 || length >= PATH_CAPACITY) return 0;
+    memory_copy(carbin_folder, ini, (length - 1) * sizeof(wchar_t));
+    carbin_folder[length - 1] = 0;
+    if (!make_folder(carbin_folder, L"mods") || !make_folder(carbin_folder, L"Cache") ||
+        !make_folder(carbin_folder, L"fh2ff-carbins"))
+        return 0;
+    static wchar_t search[PATH_CAPACITY], old[PATH_CAPACITY];
+    WIN32_FIND_DATAW found;
+    HANDLE find = path_join(search, carbin_folder, L"*.carbin") ? FindFirstFileW(search, &found) : INVALID_HANDLE_VALUE;
+    if (find != INVALID_HANDLE_VALUE) {
+        do
+            if (!(found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && path_join(old, carbin_folder, found.cFileName))
+                DeleteFileW(old);
+        while (FindNextFileW(find, &found));
+        FindClose(find);
+    }
+    return 1;
 }
 
 /* ---- start ---- */
@@ -443,6 +985,9 @@ static int start(void) {
                 /* the folder volume's add reference, release and "does a file exist" */
                 pointer_is(FF_FOLDER_VTABLE + 8 + 0x10, 0x132c450) && pointer_is(FF_FOLDER_VTABLE + 8 + 0x18, 0x13aa400) &&
                 pointer_is(FF_FOLDER_VTABLE + 8 + 0xe8, 0x121f9f0) &&
+                /* and its attributes, hash, open and asynchronous open (FH2 0x11F1D20, 0x11F3E60, 0x11ED470, 0x11ED9B0) */
+                pointer_is(FF_FOLDER_VTABLE + 8 + 0xf8, 0x1217b00) && pointer_is(FF_FOLDER_VTABLE + 8 + 0x120, 0x1219c40) &&
+                pointer_is(FF_FOLDER_VTABLE + 8 + 0x138, 0x1213240) && pointer_is(FF_FOLDER_VTABLE + 8 + 0x148, 0x1213780) &&
                 pointer_is(FF_FILESYSTEM_VTABLE + 0x1e8, FF_MOUNT) && pointer_is(FF_FILESYSTEM_VTABLE + 0x1f8, FF_SORT);
     for (unsigned i = 0; known && i < SLOT_COUNT; ++i) known = pointer_is(FF_FILESYSTEM_VTABLE + slots[i].offset, slots[i].method);
     if (!known) {
@@ -457,7 +1002,39 @@ static int start(void) {
         fh2ff_log("MEDIA: the game's file imports aren't as expected; mods' media isn't mounted.\r\n");
     memory_copy(folder_vtable, fh2ff_game + FF_FOLDER_VTABLE, sizeof(folder_vtable));
     original_exists = (FolderExists)folder_vtable[1 + 0xe8 / 8];
-    folder_vtable[1 + 0xe8 / 8] = (void *)folder_exists;
+    original_folder_attributes = (FileAttributes)folder_vtable[1 + 0xf8 / 8];
+    original_folder_hash = (FileHash)folder_vtable[1 + 0x120 / 8];
+    original_folder_open = (OpenNativeFile)folder_vtable[1 + 0x138 / 8];
+    original_folder_async = (OpenAsyncFile)folder_vtable[1 + 0x148 / 8];
+    folder_vtable[1 + 0xe8 / 8] = (void *)volume_exists;
+    folder_vtable[1 + 0xf8 / 8] = (void *)volume_attributes;
+    folder_vtable[1 + 0x120 / 8] = (void *)volume_hash;
+    folder_vtable[1 + 0x138 / 8] = (void *)volume_open;
+    folder_vtable[1 + 0x148 / 8] = (void *)volume_async;
+    memory_copy(carbin_vtable, folder_vtable, sizeof(carbin_vtable));
+    carbin_vtable[1 + 0xe8 / 8] = (void *)carbin_exists;
+    /* mods' zips: the game's zip volume (as FH2's 0x11DFDA0; allocated 0x1E8 bytes and made with 0x8000001B by the
+       game's own zip mounts, 0xFF7D81) */
+    static const unsigned char zip[] = {0x48, 0x8b, 0xc4, 0x48, 0x89, 0x48, 0x08, 0x57, 0x41, 0x54, 0x41, 0x55};
+    static const unsigned char file_mode[] = {0x8b, 0xc2, 0x4c, 0x8b, 0xc1, 0xc6, 0x41, 0x10, 0x01, 0x83, 0xe0, 0x07};
+    if (!fh2ff_code_is(FF_FILE_MODE, file_mode, sizeof(file_mode))) {
+        fh2ff_log("MEDIA: the game's file mode code isn't as expected; mediaoverride, mediapc and mods' media aren't "
+                  "mounted.\r\n");
+        return 0;
+    }
+    zips_known = io_known && fh2ff_code_is(FF_ZIP_VOLUME, zip, sizeof(zip));
+    if (zips_known)
+        addon_archives_bind_fh2ff(fh2ff_game);
+    else if (io_known)
+        fh2ff_log("MEDIA: the game's zip volume isn't as expected; mods' zips aren't mounted.\r\n");
+    carbins_ready = io_known && prepare_carbin_folder();
+    if (io_known && !carbins_ready)
+        fh2ff_log("MODS CARBIN: mods\\Cache\\fh2ff-carbins couldn't be made; carbin patches aren't read.\r\n");
+    if (pointer_is(FF_VIDEO_OPEN_SLOT, FF_VIDEO_OPEN)) {
+        if (!fh2ff_hook_pointer(FF_VIDEO_OPEN_SLOT, (void *)open_video, (void **)&original_video))
+            fh2ff_log("MODS VIDEO: the video system couldn't be hooked; videos aren't replaced.\r\n");
+    } else
+        fh2ff_log("MODS VIDEO: the video system isn't as expected; videos aren't replaced.\r\n");
     for (unsigned i = 0; i < SLOT_COUNT; ++i) {
         if (!fh2ff_hook_pointer(FF_FILESYSTEM_VTABLE + slots[i].offset, fh2ff_media_thunks[i], &fh2ff_media_original[i])) {
             /* the ones before it go on to the game's methods; nothing is mounted */
@@ -466,8 +1043,8 @@ static int start(void) {
             return 0;
         }
     }
-    fh2ff_log("MEDIA: mounted at the game's first file lookup: mediaoverride > mediapc > mods (last first) > the "
-              "game's.\r\n");
+    fh2ff_log("MEDIA: mounted at the game's first file lookup: mediaoverride > mediapc > patched carbins > mods (last "
+              "first; each one's loose files, then its zips) > the game's.\r\n");
     return 1;
 }
 

@@ -217,6 +217,7 @@ int fh2ff_initialize(unsigned title_id, unsigned char *game, const wchar_t *exec
         addons_layout_prepare();
         addons_layout_log();
         if (addons_configured()) {
+            fh2ff_mods_start(directory); /* database.json, strings.json, the plugins' vehicle callback */
             plugins_configure(game, executable, 1);
             plugins_wanted = 1;
         }
