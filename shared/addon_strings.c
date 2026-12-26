@@ -21,9 +21,18 @@ typedef void *(*Allocate)(size_t);
 
 static unsigned char *image;
 static int fm5_strings;
-static void *allocate_table(size_t n){return ((Allocate)(image+(fm5_strings?0x68cb00:0x1090320)))(n);}
+/* FH2's (24 Nov 2015) string-table code; Fast & Furious's (addon_strings_bind_fh2ff) is the same code elsewhere:
+   the allocator, free and its allocator, the table read, the table-id lookup and the string manager. */
+static unsigned rva_allocate=0x1090320,rva_free=0x1009740,rva_free_allocator=0x125f380,rva_read=0x1246f30,
+                rva_table_id=0x123d940,rva_manager=0x3662990;
+static void *allocate_table(size_t n){return ((Allocate)(image+(fm5_strings?0x68cb00:rva_allocate)))(n);}
 void *addon_strings_fm5_load(void **stream,const char *path,unsigned flags);
 void addon_strings_bind_fm5(unsigned char *base){image=base;fm5_strings=1;}
+void addon_strings_bind_fh2ff(unsigned char *base){
+    image=base;fm5_strings=0;
+    rva_allocate=0x10b62a0;rva_free=0x102ef90;rva_free_allocator=0x1285570;rva_read=0x126cf10;
+    rva_table_id=0x1263930;rva_manager=0x36cc1b0;
+}
 static unsigned char original[2][12], replacement[2][12];
 static const unsigned char *accepted[2][2];
 PatchDefinition addon_strings_hook_patches[2];
@@ -244,7 +253,7 @@ static NativeTable *merge_table_impl(NativeTable *table, const char *name, const
                 typedef void *(*Allocator)(void);
                 typedef void (*Free)(void *, void *);
                 if(fm5_strings)((void (*)(void *))(image+0x6212b0))(data);
-                else ((Free)(image + 0x1009740))(((Allocator)(image + 0x125f380))(), data);
+                else ((Free)(image + rva_free))(((Allocator)(image + rva_free_allocator))(), data);
             }
         }
     }
@@ -259,7 +268,7 @@ static NativeTable *merge_table(NativeTable *table,const char *name,const char *
 }
 static NativeTable *load_table(void **stream, const char *path, unsigned flags) {
     uint64_t begin=boot_diag_now();
-    NativeTable *table = ((ReadTable)(image + (fm5_strings?0x7cd000:0x1246f30)))(stream, path, flags);
+    NativeTable *table = ((ReadTable)(image + (fm5_strings?0x7cd000:rva_read)))(stream, path, flags);
     boot_diag_end("strings.native_read",path,begin);
     const char *name = path, *previous = path;
     for (const char *at = path; *at; ++at)
@@ -284,7 +293,7 @@ void *addon_strings_fm5_load(void **stream,const char *path,unsigned flags){retu
 
 void addon_strings_refresh(void) {
     void *manager;
-    if (!image || !memory_read_pointer(image + (fm5_strings?0x25e7ae8:0x3662990), &manager))
+    if (!image || !memory_read_pointer(image + (fm5_strings?0x25e7ae8:rva_manager), &manager))
         return;
     char code[4];
     size_t length;
@@ -311,7 +320,7 @@ void addon_strings_refresh(void) {
                     continue;
                 seen[total++] = table->name;
                 typedef unsigned short (*TableId)(void *, const char *);
-                unsigned short id = ((TableId)(image + (fm5_strings?0x7cef20:0x123d940)))(manager, table->name);
+                unsigned short id = ((TableId)(image + (fm5_strings?0x7cef20:rva_table_id)))(manager, table->name);
                 if (id != 65535) {
                     NativeTable *native;
                     if (memory_read_pointer((unsigned char *)manager + 0x78 + id * 8,
@@ -331,6 +340,8 @@ void addon_strings_refresh(void) {
 
 void addon_strings_prepare_hooks(unsigned char *base) {
     image = base;fm5_strings=0;
+    rva_allocate=0x1090320;rva_free=0x1009740;rva_free_allocator=0x125f380;rva_read=0x1246f30;
+    rva_table_id=0x123d940;rva_manager=0x3662990;
     const unsigned slots[] = {0x1245514, 0x1245441};
     for (unsigned i = 0; i < 2; ++i) {
         unsigned size = i ? 5 : 12;

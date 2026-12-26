@@ -14,6 +14,10 @@
 #include "fh3/fh3.h"
 #endif
 
+#ifdef EO_ENABLE_FH2FF
+#include "fh2ff/fh2ff.h"
+#endif
+
 #define FH2_TITLE_ID 0x1a96545bu
 
 typedef struct {
@@ -168,6 +172,9 @@ static int supported_title(unsigned title) {
 #ifdef EO_ENABLE_FH3
     if (title == FH3_TITLE_ID) return 1;
 #endif
+#ifdef EO_ENABLE_FH2FF
+    if (title == FH2FF_TITLE_ID) return 1;
+#endif
     return 0;
 }
 
@@ -262,6 +269,13 @@ static void *on_map_game(void *output, const void *folder, const void *package, 
 #ifdef EO_ENABLE_FH3
         if (title == FH3_TITLE_ID) {
             if (!fh3_initialize(title, mapped ? game : NULL, game_path, mod_directory))
+                notify_refusal();
+        } else
+#endif
+#ifdef EO_ENABLE_FH2FF
+        if (title == FH2FF_TITLE_ID) {
+            /* Fast & Furious owns its verification, INI and log; FH2's runtime is never entered. */
+            if (!fh2ff_initialize(title, mapped ? game : NULL, game_path, mod_directory))
                 notify_refusal();
         } else
 #endif

@@ -29,7 +29,7 @@ static int layout_move_deferred(const wchar_t *path, DWORD error) {
     return 1;
 }
 
-static int layout_legacy_order(void) { return layout_deferred && !fm5_mode; }
+static int layout_legacy_order(void) { return layout_deferred && !fm5_mode && !fh2ff_mode; }
 
 static int layout_directory(const wchar_t *path) {
     DWORD attributes = GetFileAttributesW(path);
@@ -48,7 +48,8 @@ static int layout_directory(const wchar_t *path) {
 static int layout_reserved(const wchar_t *name) {
     return !lstrcmpiW(name, L".") || !lstrcmpiW(name, L"..") ||
         !lstrcmpiW(name, L"Forza Horizon 2") || !lstrcmpiW(name, L"Forza Motorsport 5") ||
-        !lstrcmpiW(name, L"Forza Horizon 3") || !lstrcmpiW(name, L"Cache");
+        !lstrcmpiW(name, L"Forza Horizon 3") || !lstrcmpiW(name, L"Forza Horizon 2 Presents Fast & Furious") ||
+        !lstrcmpiW(name, L"Cache");
 }
 
 static int layout_check_destination(const wchar_t *path, int *already_migrated) {
@@ -149,6 +150,9 @@ int addons_layout_prepare(void) {
             layout_fail("cannot create/access mods directory (linked directories are unsupported)", directories[i], GetLastError()); goto done;
         }
     }
+    if (fh2ff_mode && !layout_directory(mods_directory)) {
+        layout_fail("cannot create/access mods directory (linked directories are unsupported)", mods_directory, GetLastError()); goto done;
+    }
     /* The legacy root belongs to FH2, even if FM5 is the first game booted. */
     ok = layout_migrate(paths);
 done:
@@ -175,6 +179,7 @@ void addons_layout_log(void) {
         } else log_append_value("MODS: layout failure; loader disabled; Windows error=", (int)layout_error_code);
     } else {
         report(NULL, fm5_mode ? "using mods/Forza Motorsport 5; cache in mods/Cache" :
+                     fh2ff_mode ? "using mods/Forza Horizon 2 Presents Fast & Furious; cache in mods/Cache" :
                               "using mods/Forza Horizon 2; cache in mods/Cache");
         if (layout_moved) log_append_value("MODS: migrated legacy FH2 folders and loadorder.txt; folders=", (int)layout_moved);
     }
@@ -182,6 +187,7 @@ void addons_layout_log(void) {
 
 static void layout_configure(const wchar_t *base) {
     if (path_join(layout_root, base, L"mods") &&
-        path_join(mods_directory, layout_root, fm5_mode ? L"Forza Motorsport 5" : L"Forza Horizon 2"))
+        path_join(mods_directory, layout_root, fm5_mode ? L"Forza Motorsport 5" :
+                  fh2ff_mode ? L"Forza Horizon 2 Presents Fast & Furious" : L"Forza Horizon 2"))
         layout_pending = 1;
 }

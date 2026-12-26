@@ -301,6 +301,9 @@ static void repair_title(const wchar_t *directory, unsigned title_id,
 #ifdef EO_ENABLE_FH3
     if (title_id == 0x4ce1dfabu) relative = L"data\\titles\\4CE1DFAB\\saves";
 #endif
+#ifdef EO_ENABLE_FH2FF
+    if (title_id == 0x5a9771a4u) relative = L"data\\titles\\5A9771A4\\saves";
+#endif
     if (!relative) return;
     wchar_t *root = HeapAlloc(GetProcessHeap(), 0, PATH_CAPACITY * sizeof(wchar_t));
     if (!root) return;
