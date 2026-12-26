@@ -1405,7 +1405,27 @@ static size_t pins_xaml(const char *text, size_t length, char *out, size_t capac
     const char *at = text_find_unique(text, length, anchor);
     if (!at) return 0;
     Text t = {out, 0, capacity, 1};
-    tput_n(&t, text, (size_t)(at - text));
+    /* The page up to its help panel, the car's make logo and name (top left) and its stats (top right) in a Grid of
+       ours (EOFVCarInfo), which Forzavista collapses while it's up (car_info_hide), as Furious Garage hides them. The
+       two keep their own fade-in styles, untouched: a value set on them fought their transitions (shown in
+       Forzavista, hidden outside it). They're the page's Grid's first two children, over each other, so a Grid of
+       their own lays them out as before. */
+    static const char name_tag[] =
+        "<StackPanel Orientation=\"Horizontal\" Style=\"{StaticResource A_Style_FrameworkElement_DefaultTransition_0}\"";
+    static const char stats_tag[] = "<Control Template=\"{StaticResource A_ControlTemplate_Control_GarageCarStatsBlock}\"";
+    const char *name_at = text_find_unique(text, (size_t)(at - text), name_tag);
+    const char *stats_at = text_find_unique(text, (size_t)(at - text), stats_tag);
+    const char *stats_end = stats_at ? text_find(stats_at, (size_t)(at - stats_at), "/>") : NULL;
+    if (name_at && stats_at && stats_end && name_at < stats_at) {
+        stats_end += 2;
+        tput_n(&t, text, (size_t)(name_at - text));
+        tput(&t, "<Grid x:Name=\"EOFVCarInfo\">");
+        tput_n(&t, name_at, (size_t)(stats_end - name_at));
+        tput(&t, "</Grid>");
+        tput_n(&t, stats_end, (size_t)(at - stats_end));
+    } else {
+        tput_n(&t, text, (size_t)(at - text));
+    }
     if (fv_pins_media()) { /* Furious Garage's pictures (FH3's look), in the mod's media */
         tput(&t, "<!-- EO: Forzavista's pins --><Canvas IsHitTestVisible=\"False\">");
         for (unsigned i = 0; i < PIN_SLOTS; ++i) {
@@ -1516,7 +1536,7 @@ static void *find_named(void *page, unsigned slot, const char *part) {
 /* Found again whenever the page changes, on every Forzavista start (pins_refind: a car's page may be made again at the
    same address), and, while not found, every half second: a page ticked before its tree is built finds nothing, and
    that wasn't tried again (the user: pins only on the first car). */
-static volatile LONG pins_refind = 1;
+static volatile LONG pins_refind = 1, info_refind = 1;
 static ULONGLONG pins_tried;
 static int pins_find(void *page) {
     ULONGLONG now = GetTickCount64();
@@ -1550,6 +1570,35 @@ static int pins_find(void *page) {
     }
     pins_pictures = pic_el[0][PIN_DOT] != NULL;
     return pin_el[0][E_SLOT] != NULL;
+}
+/* The car's make logo and name, and its stats (our unstyled Grid EOFVCarInfo around them): Opacity 0 while Forzavista
+   is up, 1 otherwise (Opacity only: their own transition styles animate the two inside, not our Grid; a parent's
+   Opacity multiplies theirs). More than one instance of the page can be updated at once (its free look's transition
+   makes a new one while the old one goes), so each page has its own Grid and what was last written to it: written
+   again only when it differs. */
+#define INFO_PAGES 4
+static struct { void *page, *el; int written; ULONGLONG tried; } info[INFO_PAGES];
+static unsigned info_next;
+static void car_info_hide(void *page, ULONGLONG now) {
+    unsigned k = 0;
+    while (k < INFO_PAGES && info[k].page != page) ++k;
+    if (k == INFO_PAGES || InterlockedExchange(&info_refind, 0)) {
+        if (k == INFO_PAGES) k = info_next++ % INFO_PAGES;
+        release_value(info[k].el);
+        info[k].page = page, info[k].el = NULL, info[k].written = -1, info[k].tried = 0;
+    }
+    if (!info[k].el && now - info[k].tried > 500) {
+        info[k].tried = now;
+        void *string = NULL;
+        GAME(void **(*)(void **, const wchar_t *), MAKE_STRING)(&string, L"EOFVCarInfo");
+        void *el = string ? GAME(void *(*)(void **, void *), FIND_NAME)(&string, page) : NULL; /* takes the name */
+        if (el) InterlockedIncrement((volatile LONG *)((unsigned char *)el + 0x10));
+        info[k].el = el, info[k].written = -1;
+    }
+    int want = active ? 0 : 1;
+    if (!info[k].el || info[k].written == want || (info[k].written < 0 && want)) return; /* (never touched until hidden) */
+    set_number(info[k].el, OPACITY, (float)want);
+    info[k].written = want;
 }
 static void pins_tick(void *page, ULONGLONG now) {
     if (!pins_find(page)) return;
@@ -1890,7 +1939,7 @@ static void page_tick(void *page) {
     int fresh = InterlockedExchange(&page_new, 0);
     if (fresh) { /* (a new page: as if never seen) */
         forget_labels();
-        InterlockedExchange(&pins_refind, 1);
+        InterlockedExchange(&pins_refind, 1), InterlockedExchange(&info_refind, 1);
         page_now = NULL;
     }
     if (page != page_now && saved_page && saved_page != page) forget_labels(); /* a new page: its own labels */
@@ -2002,6 +2051,10 @@ static void page_tick(void *page) {
     labels(page);
     __try {
         pins_tick(page, now);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    __try {
+        car_info_hide(page, now);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
     page_now = page;
