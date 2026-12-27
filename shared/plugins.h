@@ -7,4 +7,5 @@ int plugins_configured(void);
 void plugins_start(void);
 void plugins_database_ready(void *database);
 void plugins_vehicle_update(void *car, float dt);
+void plugins_vehicle_frame(void *car, float dt, int enabled, unsigned buttons);
 #endif

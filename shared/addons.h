@@ -13,6 +13,8 @@ void addons_configure_fm5(const wchar_t *game_executable);
 void addons_merge_database(void **connection);
 void addons_database_profile(unsigned char *base,const AddonSqlite *api);
 int addons_is_fm5(void);
+void addons_configure_fh2ff(const wchar_t *game_executable);
+int addons_is_fh2ff(void);
 int addons_configured(void);
 void addons_prepare_hooks(unsigned char *image);
 unsigned addons_count(void);

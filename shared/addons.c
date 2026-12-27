@@ -38,7 +38,7 @@ static int captured_database;
 static unsigned char *image;
 static char vanilla_hash[65];
 static int hash_ready;
-static int fm5_mode,cache_enabled;
+static int fm5_mode,fh2ff_mode,cache_enabled;
 static wchar_t cache_directory[PATH_CAPACITY],cache_root[PATH_CAPACITY];
 static volatile LONG media_revision = 1;
 
@@ -103,7 +103,7 @@ static void check_load_order(void) {
 }
 
 void addons_configure(const wchar_t *game_executable) {
-    fm5_mode=0;cache_enabled=0;cache_directory[0]=cache_root[0]=0;
+    fm5_mode=fh2ff_mode=0;cache_enabled=0;cache_directory[0]=cache_root[0]=0;
     clear_plan();
     mods_directory[0] = content_directory[0] = 0;
     if (!parent_directory(content_directory, game_executable)) {
@@ -135,11 +135,18 @@ void addons_configure_fm5(const wchar_t *executable){
     if(n && n<PATH_CAPACITY && parent_directory(host,host))layout_configure(host);
     check_load_order();
 }
+void addons_configure_fh2ff(const wchar_t *executable){
+    addons_configure(executable);fh2ff_mode=1;layout_reset();
+    static wchar_t host[PATH_CAPACITY];DWORD n=GetModuleFileNameW(NULL,host,PATH_CAPACITY);
+    mods_directory[0]=0;
+    if(n && n<PATH_CAPACITY && parent_directory(host,host))layout_configure(host);
+    check_load_order();
+}
 void addons_cache_configure(const wchar_t *directory,int enabled,int fm5){
     cache_root[0]=cache_directory[0]=0;
     static wchar_t parent[PATH_CAPACITY];
     int ready=path_join(parent,directory,L"mods") && path_join(cache_root,parent,L"Cache");
-    cache_enabled=enabled && ready && path_join(cache_directory,cache_root,fm5?L"fm5-db":L"fh2-db");
+    cache_enabled=enabled && ready && path_join(cache_directory,cache_root,fm5?L"fm5-db":fh2ff_mode?L"fh2ff-db":L"fh2-db");
 }
 int addons_cache_folder(wchar_t *out,const wchar_t *leaf){
     static wchar_t parent[PATH_CAPACITY];
@@ -148,6 +155,7 @@ int addons_cache_folder(wchar_t *out,const wchar_t *leaf){
     return layout_directory(out);
 }
 int addons_is_fm5(void){return fm5_mode;}
+int addons_is_fh2ff(void){return fh2ff_mode;}
 void addons_database_profile(unsigned char *base,const AddonSqlite *api){
     image=base;addon_database_bind_profile(api,"media/db/gamedb.slt");
 }
@@ -825,7 +833,7 @@ static void merge_database_impl(void **connection) {
     }
     int want_engines=!fm5_mode && engine_swaps_enabled(),want_transmissions=!fm5_mode && transmission_swaps_enabled();
     if ((!needed && !want_engines && !want_transmissions) || !*connection) {
-        if(fm5_mode && *connection)plugins_database_ready(*connection);
+        if((fm5_mode || fh2ff_mode) && *connection)plugins_database_ready(*connection);
         return;
     }
     const AddonSqlite *api = addon_database_api();
@@ -840,7 +848,7 @@ static void merge_database_impl(void **connection) {
     unsigned char excluded[MAX_ADDONS]={0},active[MAX_ADDONS]={0};
     unsigned char cache_key[32];
     uint64_t key_begin=boot_diag_now();
-    int cached=0,cache_ready=cache_enabled && addons_cache_folder(cache_directory,fm5_mode?L"fm5-db":L"fh2-db") && addon_cache_key(*connection,cache_directory,
+    int cached=0,cache_ready=cache_enabled && addons_cache_folder(cache_directory,fm5_mode?L"fm5-db":fh2ff_mode?L"fh2ff-db":L"fh2-db") && addon_cache_key(*connection,cache_directory,
                                          want_engines | want_transmissions<<1,cache_key);
     boot_diag_end("cache.key_total",cache_enabled?"enabled":"disabled",key_begin);
     for (unsigned i = 0; i < total; ++i) {

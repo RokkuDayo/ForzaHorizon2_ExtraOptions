@@ -1,0 +1,4 @@
+build/
+dist/
+translations.h
+__pycache__/
