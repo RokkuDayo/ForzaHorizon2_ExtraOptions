@@ -1,6 +1,6 @@
 """Reference implementation of the fully upgraded power model, in plain Python.
 
-It follows the model written at the top of engine_power.sql but shares no code
+It follows the model in docs/ENGINE_POWER_MODEL.md but shares no code with the plugin
 with the SQL, so agreement between the two is a real cross-check. It works on
 an "export": a dict {'engines': [{'engine': {...}, 'upgrade_details': {...}}]}
 (see make_fixture.py for the exact layout).

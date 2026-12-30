@@ -1,4 +1,0 @@
-LIBRARY KERNEL32.dll
-EXPORTS
-    GetPrivateProfileIntW
-    GetTickCount64

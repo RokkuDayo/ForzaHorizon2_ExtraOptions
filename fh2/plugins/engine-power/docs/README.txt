@@ -1,29 +1,32 @@
-EO Engine Power 1.1.1 (experimental)
+EO Engine Power 0.0.1 (experimental)
 
 WHAT IT DOES
-The plugin works out the fully upgraded power and torque of each engine. It reads the game
-database when the game loads. It also puts the Extra Options engine swap list in power
-order, with the strongest engine first. The plugin writes nothing to disk. It repeats the
-work at every launch. The figures are estimates. They are not the numbers that the game
-will show. See CHECKING THE NUMBERS below and ENGINE_POWER_MODEL.md.
+The plugin estimates the power and torque of each fully upgraded engine. It reads the game
+database when the game loads. It also puts the engine swap list of Extra Options in power
+order, with the strongest engine first.
+
+The plugin writes nothing to disk. It does the work
+again at each start. The figures are estimates. They are not the numbers that the game
+shows. See CHECKING THE NUMBERS and ENGINE_POWER_MODEL.md.
 
 STATUS
-This is a test build. Version 1.1.0 ran once in the game, which uses SQLite 3.6.19. The
-log shows no error. The plugin built the power table for 355 engines and ordered 124,494
-engine swap rows. It finished in 6,156 ms.
+This is a test build. Version 0.0.1 has not run in the game.
 
-Nobody has yet checked three things in the game. The first is whether the engine swap list
-is in power order. The second is whether a saved swap keeps its engine. The third is
-whether the numbers of the plugin match the upgrade screen. Back up your save before you
-test.
+An earlier build, written in C and SQL, ran once in the game on SQLite 3.6.19. Its log
+shows no error. It built the power table for 355 engines and ordered 124,494 engine swap
+rows. It finished in 6,156 ms. Version 0.0.1 gives the same values as that code on random
+test databases. On SQLite 3.6.19 on Linux, it is about 1.8 times faster.
 
-CHANGES
-- Version 1.1.1 adds log lines that name the slow steps (see LOGGING). The model and the
-  sort did not change.
-- Version 1.1.0 changes how the plugin works out the boost of a turbo or a supercharger.
-  The boost gains now add to the part gains. They no longer multiply them. The model now
-  agrees with the game's own stock power and torque for nearly every stock car.
-  ENGINE_POWER_MODEL.md has the details.
+Nobody has checked three things in the game. The first is whether the engine swap list is
+in power order. The second is whether a saved swap keeps its engine. The third is whether
+the numbers agree with the upgrade screen. Back up your save before you test.
+
+CHANGES IN VERSION 0.0.1
+1. The plugin is now Zig 0.17.1 code. py2many makes the model formulas from Python.
+2. The model phase uses no SQL joins. The plugin joins the data in its own code.
+3. The plugin checks for Level collisions before it changes the swap list.
+4. If an undo fails, the plugin no longer commits the incomplete changes.
+5. The INI settings accept words such as yes and off.
 
 INSTALLATION
 1. Close Azimuth.
@@ -31,95 +34,93 @@ INSTALLATION
 3. In FH2_ExtraOptions.ini, set AllEngineSwaps=1.
 4. Start the game.
 
-The Engine Power folder holds plugins/EO_EnginePower.dll and the INI. The DLL must end up
-here:
+The Engine Power folder holds plugins/EO_EnginePower.dll and the INI file. The DLL must be
+in this place:
   Azimuth/mods/Forza Horizon 2/Engine Power/plugins/EO_EnginePower.dll
 
-The loader never loads a DLL from any other place. This includes the Azimuth folder,
-fh2/plugins and a source folder. On the first start, the loader adds the folder to the
-loadorder.txt file in the Forza Horizon 2 folder. Keep it enabled there.
+The loader does not load a DLL from another place. On the first start, the loader adds the
+folder to the loadorder.txt file in the Forza Horizon 2 folder. Keep it enabled there.
 
 WHY AllEngineSwaps=1 MATTERS
-Extra Options gives the game database to plugins only when it builds its merged copy of
-the database. It builds that copy in three cases. The first case is AllEngineSwaps=1. The
-second is transmission swaps. The third is a mod that ships a database. In any other case
-the plugin never gets the database. It then does nothing and logs nothing after its first
-line. The engine swap order needs AllEngineSwaps=1 in any case.
+Extra Options gives the game database to plugins only when it makes its own merged copy of
+the database.
+
+It makes that copy in three cases. The first case is AllEngineSwaps=1. The
+second case is transmission swaps. The third case is a mod that has a database.
+
+In all other
+cases, the plugin does not get the database. It then writes only its first log line. The
+engine swap order needs AllEngineSwaps=1.
 
 FILES
 Engine Power/plugins/EO_EnginePower.dll
 Engine Power/plugins/EO_EnginePower.ini
 
 SETTINGS
-Edit the INI beside the DLL. Then restart the game.
+Edit the INI file next to the DLL. Then start the game again.
 [EnginePower]
-Enabled=1          1 = build the power table at database load, 0 = do nothing
-SortSwaps=1        1 = put the engine swap list in power order, 0 = leave it alone
+Enabled=1          1 = build the power table when the database loads, 0 = do nothing
+SortSwaps=1        1 = put the engine swap list in power order, 0 = do not change it
 StrongestFirst=1   1 = strongest first, 0 = weakest first
 
-Use 0 or 1. The plugin reads any other text (yes, true, on) as 0 and turns the setting
-off. Engines that the model cannot work out go last (first with StrongestFirst=0). The
-plugin breaks ties by engine ID.
+Use 1, yes, true or on to turn a setting on. Use 0, no, false or off to turn it off. Text
+after a semicolon or a # sign is a comment. For an unknown value, the plugin writes a log line and
+uses the default. Engines that the model cannot estimate go last (first with
+StrongestFirst=0). The plugin breaks a tie by the engine ID.
 
 LOGGING
-Extra Options writes these lines to FH2_ExtraOptions.log:
-ENGINE POWER: ready (power table and engine swap order).
-ENGINE POWER: power table built for <number> engines.
-ENGINE POWER: engine swaps ordered strongest first, rows: <number>.
-ENGINE POWER: finished in <number> ms.
+Extra Options writes these lines to FH2_ExtraOptions.log at a normal start:
+ENGINE POWER: Version 0.0.1 is ready. It builds the power table and orders the engine swaps.
+ENGINE POWER: The power table is ready. Engines: <number>.
+ENGINE POWER: The engine swaps are in order, strongest first. Rows: <number>.
+ENGINE POWER: The work is complete. Time: <number> ms.
 
-Version 1.1.1 times each step of the work. It writes one more line for each step that
-takes 100 ms or more:
-ENGINE POWER: model step '<name>' took <number> ms.
-ENGINE POWER: sort step '<name>' took <number> ms.
+A step that takes 100 ms or more gets one more line:
+ENGINE POWER: The step '<name>' took <number> ms.
 
-The name commit stands for the closing of a phase. A fast computer may write none of these
-lines. The lines show which step uses the time.
+If a check or a statement fails, the log names the step. The plugin then undoes that phase
+(the power table or the sort). For a failed statement, the next line shows how the statement
+starts.
 
-If a statement or a sanity check fails, the plugin says which step failed. It undoes that
-whole phase (the model or the sort) and leaves the database as it was. The plugin has no
-log file of its own.
-
-When Extra Options hands over the database, it also writes a line of its own:
+Extra Options also writes a line of its own:
 PLUGINS: <path>\EO_EnginePower.dll | in-memory database callback complete
 
-The line may end with "database callback failed" instead. Suppose the log has the
-"initialized" line of the DLL and ENGINE POWER: ready, but nothing after them. Then Extra
-Options never offered the database. See INSTALLATION.
+The line can end with "database callback failed". If the log has the line "Version 0.0.1 is
+ready" and no later ENGINE POWER line, the plugin did not get the database. See WHY
+AllEngineSwaps=1 MATTERS.
 
 WHAT THE SORT CHANGES
-Each engine swap row has a Level. The plugin only hands the Levels that are already in use
-from one engine to another. It adds, removes or duplicates no Level. Nobody knows yet
-whether the saves of the game record a swap by its Id or by its Level. If a save records
-the Id, the engine stays the same. If it records the Level, the engine changes. Until
-someone tests this, do not use cars that you want to keep unchanged. A car that you
-swapped under another order (or with SortSwaps=0) may show a different engine.
+Each engine swap row has a Level. The plugin only moves the Levels that are already in use
+from one engine to another. It adds, removes and copies no Level.
+
+Nobody knows whether the
+saves of the game record a swap by its Id or by its Level. If a save records the Id, the car
+keeps its engine. If it records the Level, the engine of the car changes. Until someone
+tests this, do not use cars that you want to keep. A car that you swapped under another
+order (or with SortSwaps=0) can show a different engine.
 
 A FIRST TEST
 1. Install the plugin with SortSwaps=0.
-2. Start the game. Look for the ENGINE POWER lines in FH2_ExtraOptions.log.
-3. Swap a throwaway car to an engine that you know. Save and quit.
+2. Start the game. Find the ENGINE POWER lines in FH2_ExtraOptions.log.
+3. Swap the engine of a car that you do not need. Save and quit.
 4. Set SortSwaps=1 and start the game again.
-5. Open the Engine Swap list. Check if it is in power order and which end is the strong
-   one.
-6. Check that the throwaway car still shows the same engine and power.
-7. Note how long the game takes to load.
+5. Open the engine swap list. Check the power order and find which end is strong.
+6. Make sure that the car from step 3 shows the same engine and power.
+7. Write down how long the game takes to load.
 8. Report what you saw, with the log lines.
 
-The game may not finish loading after a few minutes. Then close it and set Enabled=0 in
-the INI (or delete the Engine Power folder). Keep the log. It shows how far the plugin
-got.
+The game may not finish loading after a few minutes. Then close it and set Enabled=0 in the
+INI file, or delete the Engine Power folder. Keep the log. It shows how far the plugin got.
 
 CHECKING THE NUMBERS
-On stock parts, the model agrees with the game's own stock power and torque for nearly
-every stock car. ENGINE_POWER_MODEL.md has the counts. For fully upgraded engines, the
-graph limits of the game agree with the model for only some engines. Real values from the
-game would settle the rest.
+On stock parts, the model agrees with the stock power and torque of nearly every stock car.
+ENGINE_POWER_MODEL.md has the counts. For fully upgraded engines, the graph limits of the
+game agree with the model for only some engines. Real values from the game would answer the
+remaining questions.
 
-Fit each car below with every engine upgrade in the setup shown. Compare the Power and
-Torque on the upgrade screen with the model. The game may show torque in lb-ft. To
-convert, multiply N*m by 0.7376. The source package has a tool that prints the figures of
-the model for any engine:
+Fit each car below with every engine upgrade in the setup shown. Compare the power and
+torque on the upgrade screen with the model. The game may show torque in lb ft. To convert,
+multiply N*m by 0.7376. A tool in the source package prints the figures for any engine:
   python tools/engine_power.py gamedbRC.slt --search <code>
 
 1. LAM_MiuraP400_67, no forced induction. Model: 531 hp, 509 N*m. Graph limits: 531 hp,
@@ -134,36 +135,39 @@ the model for any engine:
 6. TOY_SupraFF_95, single turbo. Model: 1459 hp, 1558 N*m. Graph limits: 1489 hp, 1510
    N*m.
 
-The Miura, the second Miata and the Bentley should match within a few percent. The first
-Miata shows which of the two power figures is right, the one of the model or the one of
-the graph limits. The last two cars show whether the boost model overshoots. The GT3 RS is
-the case where the model is far above the graph limit. Please report the numbers that you
-see in the game. A difference of more than a few percent helps to fix the model.
+The Miura, the second Miata and the Bentley should agree within a few percent. The first
+Miata shows which of the two power figures is correct. The last two cars show whether
+the boost model is too high. The GT3 RS is the case where the model is far above the graph
+limit. Please report the numbers that you see in the game. A difference of more than a few
+percent helps to correct the model.
 
 COMPATIBILITY
-The plugin works with Azimuth and with the mod-folder DLL loader of Extra Options (FH2
-only). It needs nothing else. It does not need an Extra Options DLL, INI or save
-replacement.
+The plugin works with Azimuth and with the mod folder DLL loader of Extra Options (FH2
+only). It needs no other software. It does not replace an Extra Options DLL, INI file or
+save.
 
 LIMITS
-The model leaves out four things. The first is restrictor plates. The second is the torque
-fall-off above 9000 rpm. The third is hybrid assist. The fourth is the way the boost of a
-small turbo builds up with rpm. Because of the fourth, the torque of a small turbo engine
-can be too high. On stock parts the power is not affected.
+The model does not include four things. The first is restrictor plates. The second is the
+loss of torque above 9000 rpm. The third is hybrid assist. The fourth is the way the boost
+of a small turbo increases with rpm.
 
-The effect of an intercooler rests on very few engines. It changes the power of a turbo by
-up to 4.6 %. It changes the power of a supercharger by up to 9 %.
+Because of the fourth, the torque of a small turbo
+engine can be too high. On stock parts, the power does not change.
 
-The quad-turbo table of the game has no rows. The game stores the W16 of the Bugatti
-Veyron as a twin turbo. So no engine gets a quad-turbo setup. The model gives 1,353 hp for
-that engine. This is about 7 % under the graph limit of the game, 1,450 hp. The data does
+The effect of an intercooler depends on very few engines. It changes the power of a turbo
+by up to 4.6 %. It changes the power of a supercharger by up to 9 %.
+
+The table of the game for quad turbos has no rows. The game stores the W16 of the Bugatti
+Veyron as a twin turbo. So no engine gets a quad turbo setup. The model gives 1,353 hp for
+that engine. This is about 7 % below the graph limit of the game, 1,450 hp. The data does
 not say why.
 
 The plugin does not put power into the text of the swap menu. The engine names come from
-the text tables of the game, and the plugin does not touch them. The plugin has no search
+the text tables of the game, and the plugin does not change them. The plugin has no search
 in the game. To search by name, layout or power, use the catalog tool
 (tools/engine_power.py in the source package).
 
 THE DLL
-The DLL is unsigned. Zig 0.15.2 built it from the source package. The README.md of the
-source package has the build steps. This is not a claim of a clean antivirus verdict.
+The DLL is unsigned. Zig 0.17.1 built it on Linux from the source package. It has 153,600
+bytes. The README.md file of the source package has the build steps. No antivirus program
+has checked it.

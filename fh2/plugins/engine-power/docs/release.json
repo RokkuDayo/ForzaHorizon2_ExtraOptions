@@ -1,9 +1,9 @@
 {
-  "version": "1.1.1",
+  "version": "0.0.1",
   "status": "experimental",
   "dll": {
-    "bytes": 77824,
-    "sha256": "fdf5cfd74c8d9d1b659a5c66206c9d119533808a9d8d33b670059271440296a7",
+    "bytes": 153600,
+    "sha256": "76f79e17dfec1fa2db081956557725a7ec291ea2dc05bc75a3dae913afe9d7f8",
     "machine": "x86-64",
     "exports": [
       "FH2PluginDatabaseUpdate",
@@ -11,39 +11,40 @@
     ],
     "imports": {
       "KERNEL32.dll": [
-        "GetPrivateProfileIntW",
-        "GetTickCount64"
+        "GetPrivateProfileStringW",
+        "GetProcessHeap",
+        "GetTickCount64",
+        "HeapAlloc",
+        "HeapFree"
       ]
     }
   },
   "build": {
-    "compiler": "Zig 0.15.2",
+    "compiler": "Zig 0.17.1",
     "command": "python3 build.py <zig> --out <dir>",
     "built_on": "Linux (cross-compiled)",
     "second_build_identical": true
   },
   "tests": {
-    "ran": 105,
+    "ran": 102,
     "failed": 0,
-    "skipped": 0,
-    "sqlite_version": "3.53.1",
-    "run_on_game_sqlite_3_6_19": false,
-    "real_engine_export_included": true,
-    "plugin_c_source_run_natively_on_linux_against_sqlite": true,
-    "dll_executed": false,
-    "real_database_run": true,
-    "real_database_swap_rows": 124494,
-    "real_database_cars": 353,
-    "model_seconds_modern_sqlite": 0.3,
-    "sort_seconds_modern_sqlite": 0.4,
-    "sqlite_3_6_19_shell_cpu_seconds": {
-      "model": 0.6,
-      "sort": 0.7,
-      "whole_plugin": 1.3,
-      "note": "The same statements in a sqlite3 shell built from the 3.6.19 source on Linux, on the real gamedbRC.slt with the swap rows added. This is not the DLL and not the game."
+    "skipped": 5,
+    "sqlite_versions": [
+      "3.6.19 (built from source on Linux)",
+      "3.55.0"
+    ],
+    "random_databases_with_same_result_as_1_1_1": 1000,
+    "dll_run_under_wine_with_sqlite_3_6_19": true,
+    "dll_values_same_as_linux_build": true,
+    "real_database_run": false,
+    "real_engine_export_included": false,
+    "seconds_large_test_database_sqlite_3_6_19": {
+      "0.0.1": 1.1,
+      "1.1.1": 2.0
     }
   },
   "model_check": {
+    "computed_with": "the earlier C and SQL version 1.1.1; not run again with 0.0.1",
     "stock_cars": {
       "reference": "Data_Car.SimPeakPower and Data_Car.SimPeakTorque",
       "tolerance": 0.001,
@@ -179,6 +180,6 @@
     "swap_list_order_checked": false,
     "saved_swaps_checked": false,
     "numbers_checked_against_upgrade_screen": false,
-    "note": "One launch of the 1.1.0 build on Windows. The 1.1.1 build adds step timing lines only and has not run in the game."
+    "note": "One launch of the earlier C and SQL build 1.1.0 on Windows. Version 0.0.1 has not run in the game."
   }
 }

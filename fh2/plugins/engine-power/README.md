@@ -1,93 +1,79 @@
-# EO Engine Power 1.1.0 — standalone source
+EO ENGINE POWER 0.0.1
 
-Estimates every engine's fully upgraded power and torque from the game database
-and, when `AllEngineSwaps=1`, puts the engine swap list in power order. It also
-ships an offline tool that turns `gamedbRC.slt` into a searchable catalog (CSV,
-JSON and one HTML page).
+This folder has the source of EO Engine Power, a plugin for Extra Options. The plugin estimates the power and torque of each fully upgraded engine. With `AllEngineSwaps=1`, it also puts the engine swap list in power order. The folder also has a tool that makes a catalog from `gamedbRC.slt`.
 
-This source package is independent of the Extra Options source tree. It includes
-the plugin source, its API header, import definitions, INI, version resources,
-the tests and the catalog tool. No game files, compiler or prebuilt DLL are bundled.
+STATUS
 
-**Status: experimental.** The power figures are estimates: see
-docs/ENGINE_POWER_MODEL.md for what has and has not been checked. On stock parts the model
-agrees with the game's own stock power and torque for nearly every stock car; for fully
-upgraded engines the evidence is thinner. The SQL has run on a real `gamedbRC.slt`, but
-only on a modern SQLite, not on the game's own SQLite 3.6.19, and nothing has been tried
-in the game yet.
+This version is experimental. The power figures are estimates. Version 0.0.1 has not run in the game. `docs/ENGINE_POWER_MODEL.md` says what is checked and what is not.
 
-## What it does
+WHAT THE PLUGIN DOES
 
-- Builds `FH2_EnginePower` (one row per engine, best induction option, rank) and
-  `FH2_EnginePowerOption` (one row per engine and option) in the in-memory game
-  database. Nothing is written to disk.
-- With `AllEngineSwaps=1` it hands the Levels of the engine swap rows around so
-  the strongest engine comes first (or last, with `StrongestFirst=0`). Only the
-  owner of each Level changes; the set of Levels does not.
-- Every phase runs in a SAVEPOINT. A failed statement or a failed sanity check
-  undoes that phase and leaves the database as it was.
+1. It makes `FH2_EnginePower` and `FH2_EnginePowerOption` in the game database in memory.
+2. With `AllEngineSwaps=1`, it moves the swap Levels between engines. The strongest engine comes first.
+3. It does each phase in a SAVEPOINT. A failed check or statement undoes the changes of that phase.
+4. It writes nothing to disk.
 
-## Build
+SOURCE FILES
 
-Install Python 3.10+ and download Zig 0.15.2 from https://ziglang.org/download/.
-From this extracted folder run:
+1. `model.py` holds the formulas of the model.
+2. `src/model.zig` is the Zig translation of `model.py`. py2many makes it.
+3. `src/power.zig` reads the game tables and writes the result tables.
+4. `src/order.zig` changes the order of the engine swaps.
+5. `src/plugin.zig` holds the plugin interface and the INI settings.
+6. `src/db.zig` calls the database. `src/run.zig` runs the phases and writes the log.
+7. `sdk/native_host.c` replaces the Windows functions in the library for your computer.
+
+BUILD
+
+You need Python 3.10 or newer and Zig 0.17.1 from https://ziglang.org/download/. Run this command from this folder:
 
 ```text
-python build.py "C:/path/to/zig-x86_64-windows-0.15.2/zig.exe"
+python build.py /path/to/zig
 ```
 
-The DLL is written to `dist/EO_EnginePower.dll`. Intermediates stay in `build/`.
-The same command works on a Linux host (the only one tried). With `--clang` the
-build uses `clang`, `lld-link` and `llvm-dlltool` from `PATH` and
-`tests/winstub/windows.h` instead of Zig and the Windows headers. Both builds are
-reproducible (`/Brepro`): building twice gives identical bytes.
+The command writes `dist/EO_EnginePower.dll`. The build is reproducible. The build ran on Linux only. Intermediate files go to `build/`.
 
-`engine_power.sql` is the single source of truth. `sql_expand.py` turns it into
-plain statements, `build.py` embeds them in the DLL, and the tests and the
-catalog tool run the same statements through `runner.py`.
+CHANGE THE MODEL
 
-## Install
+Change `model.py`. Then make `src/model.zig` again with py2many 0.9:
 
-Extra Options and Azimuth are required at runtime. Close the game, then place
-the DLL and INI in `mods/Forza Horizon 2/Engine Power/plugins/`; the loader appends
-the folder to `mods/Forza Horizon 2/loadorder.txt`, where it must stay enabled. Also
-set `AllEngineSwaps=1` in `FH2_ExtraOptions.ini`: Extra Options only offers the
-database to plugins when it builds its merged copy (that setting, transmission swaps,
-or a mod that ships a database), and the swap order needs it anyway. See docs/README.txt.
+```text
+pip install py2many==0.9
+python gen_model.py /path/to/zig
+```
 
-## Tests
+py2many translates a small part of Python. The comment at the top of `model.py` gives the rules. Do not edit `src/model.zig` by hand.
+
+INSTALL
+
+The game needs Extra Options and Azimuth. Close the game. Put the DLL and the INI in `mods/Forza Horizon 2/Engine Power/plugins/`. Set `AllEngineSwaps=1` in `FH2_ExtraOptions.ini`. See `docs/README.txt` for more information.
+
+TESTS
+
+Run this command from this folder:
 
 ```text
 python -I -W error::ResourceWarning -m unittest discover -s tests
 ```
 
-run from this folder. The tests cover the SQL (a lint for SQLite features newer
-than 3.6.19, the model against an independent Python reference, sort and rollback
-behaviour), the catalog tool and the plugin's own C code, which a small native
-host drives with a real SQLite. Some tests skip when a tool is missing and say so:
+The tests run the plugin code in a library for your computer. They build that library with the Zig that `FH2_ZIG` or `PATH` names. Some tests need more:
 
-- the native host needs a C compiler and the SQLite 3 development files;
-- the clang build test needs `clang`, `lld-link` and `llvm-dlltool` on `PATH`;
-- the Zig build test needs `FH2_ZIG=/path/to/zig`;
-- `FH2_ENGINE_EXPORT=/path/to/fh2_engine_upgrade_details.json` adds a comparison
-  on a real engine export;
-- `FH2_GAMEDB=/path/to/gamedbRC.slt` runs both phases on a real database after the
-  swap rows are added (about 10 s).
+1. `FH2_ZIG=/path/to/zig` adds the test of the game DLL.
+2. py2many 0.9 adds a test that compares `src/model.zig` with `model.py`.
+3. `FH2_SQLITE_LIB=/path/to/libsqlite3.so` runs the plugin on that SQLite, for example 3.6.19.
+4. `FH2_ENGINE_EXPORT=/path/to/fh2_engine_upgrade_details.json` compares the model on a real export.
+5. `FH2_GAMEDB=/path/to/gamedbRC.slt` runs both phases on a real database.
 
-The tests run on a modern SQLite. They cannot show that the SQL runs on the
-game's SQLite 3.6.19: the lint is a pattern check for known newer features, not a
-3.6.19 parser.
-
-## Catalog tool
+CATALOG TOOL
 
 ```text
 python tools/engine_power.py /path/to/gamedbRC.slt
 python tools/engine_power.py gamedbRC.slt --search w12
 ```
 
-The database is opened read-only in a private in-memory copy. See `--help`.
+The tool needs Zig 0.17.1 one time, to build the library. It opens the database read only and works on a copy in memory. See `--help`.
 
-## Checking the model against the game's own numbers
+CHECK THE MODEL AGAINST THE FIGURES OF THE GAME
 
 ```text
 python tools/check_sim_peaks.py /path/to/gamedbRC.slt
@@ -95,21 +81,12 @@ python tools/check_graph_limits.py /path/to/gamedbRC.slt
 python tools/check_graph_limits.py /path/to/gamedbRC.slt --stock-induction
 ```
 
-The first compares the model on the stock parts with the stock power and torque the game
-keeps for every car (`Data_Car.SimPeakPower`, `SimPeakTorque`). The other two compare it
-with the limits of the game's engine graph (`Data_Engine.EngineGraphingMax*`), the second
-with each engine's stock turbo or supercharger. docs/ENGINE_POWER_MODEL.md says how to read the
-results. All three open the database read-only.
+The first command compares the model with the stock power and torque that the game keeps for each car. The other commands compare it with the limits of the engine graph in the game. `docs/ENGINE_POWER_MODEL.md` explains the results. All three commands open the database read only.
 
-## Release notes
+RELEASE NOTES
 
-The DLL is unsigned and was built from this source with the commands above. No
-antivirus review has been done for it.
+The DLL is unsigned. No antivirus program has checked it.
 
-## AI assistance
+AI ASSISTANCE
 
-The C, SQL, Python and documentation in this folder were written with Claude
-(Anthropic), working through Claude Code from the contributor's request and game data
-files. A second Claude agent reviewed the code and the findings were fixed. No person has
-reviewed the code line by line yet. The DLL was cross-compiled from this source on Linux
-with Zig and has not been run, and nothing has been tried in the game.
+Claude Sonnet 5.6 wrote version 0.0.1 with Claude Code, from the request of the contributor. Claude also wrote the earlier C and SQL version. A second Claude agent reviewed that earlier version. No second reviewer checked version 0.0.1. No person has reviewed the code line by line.

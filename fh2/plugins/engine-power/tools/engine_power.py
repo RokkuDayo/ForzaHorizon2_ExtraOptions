@@ -1,15 +1,16 @@
 """Engine power catalog for Forza Horizon 2, built offline from the game database.
 
 Reads gamedbRC.slt (it is only opened read-only, in a private in-memory copy),
-works out every engine's fully upgraded power with the same SQL the in-game
-plugin uses, and writes a CSV file, a JSON file and one searchable HTML page.
+works out every engine's fully upgraded power with the same code as the in-game
+plugin, and writes a CSV file, a JSON file and one searchable HTML page.
 
     python tools/engine_power.py /path/to/gamedbRC.slt
     python tools/engine_power.py gamedbRC.slt --search w12
     python tools/engine_power.py gamedbRC.slt --layout V --top 20 --format none
 
-Needs Python 3.10 or newer (tested on 3.13) and nothing else. The numbers are estimates; see
-docs/ENGINE_POWER_MODEL.md for the model and how far it has been checked.
+Needs Python 3.10 or newer (tested on 3.13) and Zig 0.17.1. The first run builds the plugin
+library for this computer with the zig that FH2_ZIG or PATH names. The numbers are estimates;
+see docs/ENGINE_POWER_MODEL.md for the model and how far it has been checked.
 """
 import argparse
 import csv
@@ -33,7 +34,7 @@ ASPIRATION = {1: 'Natural', 2: 'Turbo', 3: 'Twin turbo', 4: 'Quad turbo',
 SETUPS = ['No forced induction', 'Single turbo', 'Twin turbo', 'Quad turbo',
           'Centrifugal supercharger (CSC)', 'Displacement supercharger (DSC)']
 SYNTHETIC_ID = 1 << 30  # engine-swap rows added by the mod have Ids from here up
-KW_TO_HP = 1.34102  # the factor engine_power.sql uses
+KW_TO_HP = 1.34102  # the factor the plugin uses
 GRAPH_TOLERANCE = 0.003  # how close the game's graph limit must be to count as agreeing
 NEEDED_TABLES = ('Data_Engine', 'List_TorqueCurve', 'List_UpgradeEngineCamshaft')
 TEMPLATE = Path(__file__).with_name('catalog_template.html')
@@ -77,10 +78,15 @@ def open_database(path):
 
 
 def compute(con):
-    """Run the power model; leaves FH2_EnginePower and FH2_EnginePowerOption in `con`."""
-    status, detail = runner.run_model(con)
+    """Run the power model; leaves FH2_EnginePower and FH2_EnginePowerOption in `con`, a private copy."""
+    for table in ('FH2_EnginePower', 'FH2_EnginePowerOption'):
+        con.execute('DROP TABLE IF EXISTS ' + table)  # the plugin does nothing when they exist
+    try:
+        status, detail = runner.run_model(con)
+    except runner.PluginError as error:
+        raise ToolError(str(error))
     if status != runner.OK:
-        raise ToolError('the power model stopped in step "%s" (%s): %s' % (detail[1], status, detail[2]))
+        raise ToolError('the power model stopped (%s): %s' % (status, detail[2]))
 
 
 def _rows(con, sql):

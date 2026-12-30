@@ -1,247 +1,146 @@
-# Engine power model
+ENGINE POWER MODEL
 
-EO Engine Power estimates the most power and torque each engine can make with
-every upgrade fitted. The numbers are **estimates**: they are computed from the
-game's tables, not read from the game. This page says how, what has been
-compared with what, and what is missing. The model is `engine_power.sql`; the
-comments at the top of that file are the exact definition.
+EO Engine Power estimates the highest power and torque of each engine with every upgrade. The numbers are estimates. The plugin computes them from the tables of the game. It does not read them from the game.
 
-## Result tables
+This page shows the method, the checks and the gaps. `model.py` holds the formulas. `src/power.zig` says which rows the plugin reads.
 
-Built in the in-memory game database when the plugin runs (and by
-`tools/engine_power.py` offline). Other plugins may read them.
+RESULT TABLES
 
-`FH2_EnginePowerOption(EngineID, OptId, Hp, HpRpm, Nm, NmRpm)` has one row per
-engine and induction option. `OptId`: 0 no forced induction, 1 single turbo,
-2 twin turbo, 3 quad turbo, 4 centrifugal supercharger (CSC), 5 displacement
-supercharger (DSC). The game's quad-turbo table has no rows, so no engine has option 3.
-`Hp` is horsepower (kW × 1.34102), `Nm` is N·m, and the rpm columns give where the peak
-is on the 50 rpm grid (the lowest rpm on a tie).
+The plugin makes two tables in the game database in memory. The tool `tools/engine_power.py` makes them too. Other plugins can read them.
 
-`FH2_EnginePower(EngineID, Kw, Hp, HpRpm, HpOpt, Nm, NmRpm, NaHp, NaNm, Redline, RankHp)`
-has one row per engine: the option with the most power (`HpOpt`, the lowest
-`OptId` on a tie). `Nm` and `NmRpm` are the torque peak of that option, not the
-highest torque of any option. `NaHp` and `NaNm` are the option 0 peaks. `Redline`
-is the highest camshaft's redline. `RankHp` 1 is the most powerful engine; ties go
-to the lower `EngineID`. Engines without a usable camshaft, torque curve or
-redline have no row.
+1. `FH2_EnginePowerOption(EngineID, OptId, Hp, HpRpm, Nm, NmRpm)` has one row for each engine and induction option.
+2. `FH2_EnginePower(EngineID, Kw, Hp, HpRpm, HpOpt, Nm, NmRpm, NaHp, NaNm, Redline, RankHp)` has one row for each engine.
 
-## The model
+The `OptId` values are: 0 no forced induction, 1 single turbo, 2 twin turbo, 3 quad turbo, 4 centrifugal supercharger (CSC), 5 displacement supercharger (DSC).
 
-All units are N·m and kW. A torque curve has one value per 100 rpm.
+The quad turbo table of the game has no rows, so no engine has option 3. `Hp` is horsepower (kW times 1.34102). `Nm` is newton meters. The rpm columns give the peak on a grid of 50 rpm. A tie goes to the lowest rpm.
 
-1. **Parts.** For each of Displacement, Exhaust, FuelSystem, Ignition, Intake,
-   OilCooling, PistonsCompression, Valves and Manifold take the row with the
-   highest Level. `A = 1 + Σ(TorqueScale − 1)` over those rows: the gains add up,
-   they are not multiplied. Where several rows share the top Level, the largest
-   `TorqueScale` counts. The camshaft and each induction table use the row with
-   the highest Level too, and the lowest `Id` among rows that share it.
-2. **Curve.** At each rpm, `Tv = TorqueScale(curve) × v(rpm)`. `v` is the torque
-   curve of the highest-Level camshaft, interpolated linearly between its 100 rpm
-   entries. The last entry of a curve is an end marker and is not used; between the
-   last valid entry and the redline the torque stays flat at that entry's value.
-   Samples run every 50 rpm from 1000 rpm to that camshaft's redline. An engine with
-   no usable curve value gets no result.
-3. **Induction.** `torque = Tv × (A + C + S × rpm / redline)`. Every scale adds its own
-   gain to `A`; nothing is multiplied with it.
-   - No forced induction: `C = 0`, `S = 0`.
-   - Single, twin and quad turbo: the boost is flat,
-     `C = (MaxScale − 1) × IC + (RobScale − 1)` and `S = 0`.
-     MinScale, PowerMinScale and PowerMaxScale are not used.
-   - Centrifugal (CSC) and displacement (DSC) superchargers: the boost climbs with rpm,
-     `C = IC × ZeroRPMScale + RobScale − 2` and `S = IC × (RedlineRPMScale − ZeroRPMScale)`,
-     that is `IC × (ZeroRPMScale + (RedlineRPMScale − ZeroRPMScale) × rpm / redline) − 1`
-     plus the `RobScale − 1`.
-   - `IC` is `MaxScaleScale` of the highest-Level intercooler (the largest where several
-     share the Level; 1 without one). A missing `RobScale` counts as 1. A turbo row without
-     a `MaxScale`, or a supercharger row without `ZeroRPMScale` or `RedlineRPMScale`, gives
-     no option.
-4. **Result.** `power = torque × rpm × 2π/60000`. The peaks over the samples are the
-   result for that option. The best option is the one with the most power.
+`FH2_EnginePower` takes the option with the most power (`HpOpt`). A tie goes to the lowest `OptId`. `Nm` and `NmRpm` are the torque peak of that option.
 
-Not modelled: restrictor plates, the torque fall-off above 9000 rpm, the way the boost
-of a small turbo engine builds up with rpm (the model has the full boost from the
-first sample, so such an engine's torque peak can come out too high; see Known gaps)
-and hybrid assist (the Porsche 918, for one, is shown as its engine alone). No
-drivetrain loss is applied, and the car's weight plays no part.
+`NaHp` and `NaNm` are the peaks of option 0. `Redline` is the redline of the highest camshaft. `RankHp` 1 is the most powerful engine, and a tie goes to the lower `EngineID`. An engine without a usable camshaft, torque curve or redline has no row.
 
-## What has been compared with what
+THE MODEL
 
-**Tests.** The SQL is tested against an independent Python implementation
-(`tests/reference_model.py`) on invented engines that cover the odd cases (short
-curves, redlines off the 50 rpm grid, tied Levels, missing parts), against
-engines worked out by hand, and, when `FH2_ENGINE_EXPORT` is set, on a real
-export. That shows the SQL does what this page says. It does not show the model
-matches the game.
+All units are N*m and kW. A torque curve has one value for each 100 rpm.
 
-**The game's stock figures.** `Data_Car.SimPeakPower` (tenths of a kW) and
-`SimPeakTorque` (hundreds of N·m) hold the peak power and torque of each stock car.
-`python tools/check_sim_peaks.py gamedbRC.slt` runs the same SQL on the stock parts
-only (each car's stock turbo or supercharger included) and compares. On the real
-`gamedbRC.slt`, for the 353 cars that have a stock engine and SimPeak figures:
+1. PARTS. For Displacement, Exhaust, FuelSystem, Ignition, Intake, OilCooling, PistonsCompression, Valves and Manifold, take the row with the highest Level. `A` is 1 plus the sum of `TorqueScale - 1` of those rows. The gains add and do not multiply.
 
-| Stock aspiration | Cars | Torque within 0.1 % | Power within 0.1 % | Torque within 1 % | Power within 1 % |
-|---|---:|---:|---:|---:|---:|
-| Natural | 211 | 211 | 210 | 211 | 211 |
-| Single turbo | 70 | 63 | 69 | 65 | 69 |
-| Twin turbo | 51 | 50 | 49 | 51 | 51 |
-| Displacement supercharger | 20 | 20 | 20 | 20 | 20 |
-| Centrifugal supercharger | 1 | 1 | 1 | 1 | 1 |
+   If several rows share the highest Level, the largest `TorqueScale` counts. The camshaft and each induction table use the highest Level too. There, the lowest `Id` counts.
+2. CURVE. At each rpm, `Tv` is the `TorqueScale` of the curve times `v(rpm)`. `v` is the torque curve of the highest camshaft, with linear interpolation between its entries. The last entry of a curve is an end marker, and the model does not use it. Above the last valid entry, the torque stays flat up to the redline.
 
-This supports the units, the torque curves and their scales, the camshaft choice, the
-flat turbo boost and the supercharger's climb with rpm, all for stock parts. It says
-**nothing** about how the part gains combine or about the intercooler: every stock part
-has a `TorqueScale` of 1.0 and every stock intercooler a `MaxScaleScale` of 1.0.
-The 11 cars that are off by 0.1 % or more:
+   The model takes a sample each 50 rpm from 1000 rpm to the redline. An engine with no usable curve value has no result.
+3. INDUCTION. `torque = Tv * (A + C + S * rpm / redline)`. Each scale adds its own gain to `A`.
+   1. No forced induction: `C = 0` and `S = 0`.
+   2. Single, twin and quad turbo: the boost is flat. `C = (MaxScale - 1) * IC + (RobScale - 1)` and `S = 0`. The model does not use `MinScale`, `PowerMinScale` or `PowerMaxScale`.
+   3. CSC and DSC: the boost increases with rpm. `C = IC * ZeroRPMScale + RobScale - 2` and `S = IC * (RedlineRPMScale - ZeroRPMScale)`.
+   4. `IC` is `MaxScaleScale` of the highest intercooler, and the largest value counts if rows share that Level. `IC` is 1 without an intercooler. A missing `RobScale` counts as 1. A turbo row without `MaxScale` gives no option. A supercharger row without `ZeroRPMScale` or `RedlineRPMScale` gives no option.
+4. RESULT. `power = torque * rpm * 2 * pi / 60000`. The highest samples give the result of the option. The best option is the one with the most power.
 
-- five turbo cars have a torque peak above the game's, with the power right:
-  `FOR_Transit_11` by 26.8 %, `AUD_S1_15` 13.1 %, `ALF_4C_14` 8.5 %, `FOR_FocusRS_09` 2.0 %
-  and `VW_GolfR_10` 1.4 %. In the game the boost of a small turbo builds up with rpm, so
-  its torque peak sits lower; the model has no build-up;
-- three cars (`LOT_Carlton_89`, `OLD_442_69`, `KOE_Agera_11`) have their power peak between two
-  50 rpm samples and come out 0.6 to 0.74 % low;
-- three turbo cars are off by 0.15 to 0.5 % on torque or power.
+The model does not include restrictor plates, the loss of torque above 9000 rpm or hybrid assist. For example, it shows the Porsche 918 as its engine only. It gives a turbo its full boost from the first sample. So the torque peak of a small turbo engine can be too high (see KNOWN GAPS). The model does not use drivetrain loss or car weight.
 
-**The game's graph limits.** The only reference that involves upgraded parts is
-`Data_Engine.EngineGraphingMaxPower` and `EngineGraphingMaxTorque`, the limits of the game's
-engine graph. On all 355 engines (the JSON export and the real `gamedbRC.slt` give the same
-figures, and `python tools/check_graph_limits.py gamedbRC.slt` repeats them; the tolerance is
-0.3 %), with the model's fully upgraded setup for each induction option:
+WHAT THE TESTS SHOW
 
-| Option | Engines | Torque agrees | Power agrees | Both |
-|---|---:|---:|---:|---:|
-| No forced induction | 355 | 65 | 6 | 4 |
-| Single turbo | 156 | 7 | 9 | 7 |
-| Twin turbo | 174 | 6 | 5 | 3 |
-| Centrifugal supercharger | 83 | 0 | 2 | 0 |
-| Displacement supercharger | 133 | 6 | 3 | 2 |
+The tests compare the plugin with a second model in Python (`tests/reference_model.py`). They use invented engines with unusual cases, such as short curves, tied Levels and missing parts. They also compare with engines that have hand calculations. With `FH2_ENGINE_EXPORT` set, they compare on a real export. This shows that the plugin does what this page says. It does not show that the model agrees with the game.
 
-(An engine can agree under more than one option; 93 of the 355 agree on at least one limit
-under at least one option, 16 on both. No engine has a quad-turbo option.) A second view,
-`--stock-induction`, uses each engine's own stock turbo or supercharger and stock intercooler with
-every other part fully upgraded, and looks at each engine under its stock aspiration only. The
-torque limit agrees for 65 of 212 no-boost engines, 22 of 71 single-turbo, 14 of 51 twin-turbo and
-8 of 20 DSC engines (0 of the 1 CSC), and the power limit for 5, 1, 1 and 1 of them.
+THE STOCK FIGURES OF THE GAME
 
-What this supports:
+`Data_Car.SimPeakPower` (tenths of a kW) and `SimPeakTorque` (hundreds of N*m) hold the peaks of each stock car. `tools/check_sim_peaks.py` runs the plugin code on the stock parts only. The stock turbo or supercharger of each car counts. The figures below come from the real `gamedbRC.slt`, for 353 cars. The earlier SQL version computed them. Version 0.0.1 gives the same values as that version on random test databases, but this check did not run again.
 
-- The way the parts combine. The additive form agrees with the game's torque limit on 65
-  no-boost engines; multiplying the same scales agrees on 2. With a stock turbo or
-  supercharger on top of the fully upgraded parts, the additive form agrees on the 22, 14 and
-  8 engines above. The earlier form of this model, which multiplied the part gains with the
-  boost, agreed on none of the 71 single-turbo engines, one of the 51 twin-turbo and one of the
-  20 DSC engines (a throwaway check that is not part of the package).
-- The torque curve, its scale and the camshaft choice, at the torque peak, for the
-  65 engines whose limit agrees with the no-forced-induction option.
-- The boost formulas, weakly: 12 boosted setups (7 single turbo, 3 twin turbo, 2 DSC) agree
-  on both limits at once, within 0.3 %. One of them is the W12 Bentley (engine 2169, twin turbo):
-  the model gives 1,074 hp and 1,241 N·m against limits of 1,071 hp and 1,240 N·m.
-- The intercooler term, very weakly. Ten turbo engines agree on both limits with
-  `(MaxScale − 1) × IC`; with the alternative `MaxScale × IC − 1` only one does
-  (`MAZ_Mazdaspeed3_10`, whose limits, 550 hp and 670 N·m, are round numbers) and it is not
-  among the ten. Two DSC engines agree on both limits with the supercharger form above.
+Each line gives the cars, then torque within 0.1 %, power within 0.1 %, torque within 1 % and power within 1 %.
 
-What it does not support:
+1. Natural: 211 cars, 211, 210, 211, 211.
+2. Single turbo: 70 cars, 63, 69, 65, 69.
+3. Twin turbo: 51 cars, 50, 49, 51, 51.
+4. Displacement supercharger: 20 cars, 20, 20, 20, 20.
+5. Centrifugal supercharger: 1 car, 1, 1, 1, 1.
 
-- The power peak for most engines. Among the 65 no-boost engines whose torque limit agrees, the
-  power limit is below the model's no-forced-induction power for 63, by a median of
-  42 %. The power limit follows no rule I tried: from stock parts or from all parts,
-  at the stock or the highest redline, each reproduces it for only 3 to 6 engines.
-  The limits may be hand-set or computed some other way; the data does not say.
-- Everything for the engines whose limits agree under no option, which is most of them
-  (262 of the 355). For 134 engines the model's best power is within 5 % of the graph's power
-  limit, for 116 it is more than 20 % above it and for 19 more than 20 % below. For 104 of
-  the 116 the power limit is within 1 % of the stock power of a car that has the engine, so
-  it looks like the stock power and not the fully upgraded one. `POR_911GT3RS_12` is one: a
-  limit of 500 hp, its stock power, against 1,099 hp for the twin-turbo option, while its
-  torque limit equals the no-boost torque. Nothing here says whether the model or the limit
-  is right.
-- The highest power: no engine is above 1,500 hp in the model (the top is
-  `TOY_SupraFast7_98` at 1,464 hp), and nothing compares those figures with the game.
+This supports the units, the torque curves, the camshaft choice, the flat turbo boost and the supercharger increase, all for stock parts. It says nothing about how the part gains combine, or about the intercooler. Every stock part has a `TorqueScale` of 1.0, and every stock intercooler has a `MaxScaleScale` of 1.0.
 
-**In the game.** Nothing has been compared with the numbers the game shows, so
-the model has not been confirmed there. `docs/README.txt` lists a few cars to
-compare, chosen to show where the model could be wrong.
+Eleven cars are off by 0.1 % or more:
 
-## Known gaps
+1. Five turbo cars have a torque peak above the game, with correct power: `FOR_Transit_11` 26.8 %, `AUD_S1_15` 13.1 %, `ALF_4C_14` 8.5 %, `FOR_FocusRS_09` 2.0 % and `VW_GolfR_10` 1.4 %. In the game, the boost of a small turbo increases with rpm. So its torque peak is lower.
+2. Three cars (`LOT_Carlton_89`, `OLD_442_69` and `KOE_Agera_11`) have a power peak between two samples. They are 0.6 to 0.74 % low.
+3. Three turbo cars are off by 0.15 to 0.5 % on torque or power.
 
-- There is no quad-turbo option. The game defines `List_UpgradeEngineTurboQuad` but it has no
-  rows, and no engine has quad turbo as its stock aspiration. The W16 of the Bugatti Veyron
-  (engine 788, named "8.0L W16 - Quad Turbo") is stored as a twin turbo with a single row, so it
-  gets the no-forced-induction and twin-turbo options. The model gives it 1,353 hp and 1,613 N·m,
-  about 6 to 7 % under the game's graph limits of 1,450 hp and 1,721 N·m. A twin-turbo `MaxScale`
-  of about 1.86 instead of its row's 1.748 would match both limits, but the data does not say
-  where such a boost would come from.
-- The boost of a small turbo engine builds up with rpm in the game, and the model's does not
-  (see the five cars above). Torque figures of small turbo engines can be too high, by up to
-  about 27 % on the stock Ford Transit; their power figures are not affected on stock parts.
-- The intercooler term rests on very few engines (see above). It changes a turbo engine's
-  power by up to 4.6 % and a supercharged engine's by up to 9 % (the largest `MaxScaleScale`
-  is 1.09; on a supercharger it scales the whole boost, not only its gain).
-- The 50 rpm grid can miss a power peak that falls between two samples. For the
-  no-forced-induction option the largest shortfall on any of the 355 engines,
-  against samples every 1 rpm, is 0.013 %; the stock check, which uses the stock camshafts,
-  has three cars 0.6 to 0.74 % low for this reason.
-- The best option is judged on power alone.
+THE GRAPH LIMITS OF THE GAME
 
-## Engine swap order
+`Data_Engine.EngineGraphingMaxPower` and `EngineGraphingMaxTorque` are the only reference with upgraded parts. They are the limits of the engine graph. The earlier SQL version computed the figures below for all 355 engines, with a tolerance of 0.3 %. Each line gives the engines, then torque agrees, power agrees and both agree.
 
-With `AllEngineSwaps=1` Extra Options gives every car one swap row per engine, with
-`Id = 1073741824 + Ordinal × 32768 + EngineID` and a `Level` of `EngineID + 16`. The
-plugin's second phase ranks the engines by `Hp` (strongest first, ties and engines
-without a result by `EngineID`) and gives the *r*-th strongest engine the *r*-th
-smallest of the Levels already in use. So the Levels are only handed around: the set
-of Levels, its range and its uniqueness are unchanged, and the check that no swap row
-shares an (`Ordinal`, `Level`) pair with another row of its car still holds (the
-phase checks it and undoes itself if it does not). `StrongestFirst=0` reverses the
-order.
+1. No forced induction: 355, 65, 6, 4.
+2. Single turbo: 156, 7, 9, 7.
+3. Twin turbo: 174, 6, 5, 3.
+4. Centrifugal supercharger: 83, 0, 2, 0.
+5. Displacement supercharger: 133, 6, 3, 2.
 
-On the real database, Extra Options' expansion adds 124,494 swap rows on 353 cars. They share
-355 Levels, one per engine, so the sort hands 355 Levels around. After it every car's swap
-list is in power order, and a second run changes nothing.
+An engine can agree with more than one option. In total, 93 of the 355 engines agree on at least one limit, and 16 on both. No engine has a quad turbo option.
 
-Not known, because nothing has been run in the game:
+With `--stock-induction`, each engine keeps its stock turbo or supercharger and its stock intercooler. All other parts are fully upgraded. Each engine counts only under its stock aspiration. The torque limit agrees for 65 of 212 engines without boost and 22 of 71 single turbo engines. It agrees for 14 of 51 twin turbo, 8 of 20 DSC and 0 of 1 CSC engines. The power limit agrees for 5, 1, 1 and 1 of them.
 
-- whether the native engine selector lists upgrades by `Level`, which is what this
-  relies on;
-- whether a saved car stores its swap by `Id` (the engine would stay the same when
-  the order changes) or by `Level` (it would change).
+WHAT THE LIMITS SUPPORT
 
-## When the plugin runs
+1. The way the parts combine. The sum of the gains agrees with the torque limit on 65 engines without boost. The product of the same scales agrees on 2.
 
-Extra Options hands the database to plugins after it has built its merged copy, so
-only when that happens: with `AllEngineSwaps=1`, with transmission swaps, or with a mod
-that ships a database. Otherwise the plugin is never called. The call comes after the swap
-rows have been expanded and cached, so what the plugin writes is not cached and is done
-again at every launch. The plugin's mod folder has to be active in the load order.
+   With a stock turbo or supercharger, the sum agrees on the 22, 14 and 8 engines above. An earlier form multiplied the part gains with the boost. It agreed on 0 of 71 single turbo, 1 of 51 twin turbo and 1 of 20 DSC engines. That check is not part of the package.
+2. The torque curve, its scale and the camshaft choice, at the torque peak, for the 65 engines.
+3. The boost formulas, weakly. Twelve boosted setups (7 single turbo, 3 twin turbo and 2 DSC) agree on both limits at the same time. One is the W12 Bentley (engine 2169, twin turbo). The model gives 1,074 hp and 1,241 N*m. The limits are 1,071 hp and 1,240 N*m.
+4. The intercooler term, very weakly. Ten turbo engines agree on both limits with `(MaxScale - 1) * IC`. With `MaxScale * IC - 1`, only one engine does. That engine, `MAZ_Mazdaspeed3_10`, has round limits (550 hp and 670 N*m) and is not one of the ten. Two DSC engines agree on both limits with the supercharger formula above.
 
-If a plugin's initializer has not finished within 5 seconds, Extra Options defers the
-call to the next local-car update, and it then runs on that thread. The plugin works inside
-a SAVEPOINT, but nothing in the Extra Options source says that no other thread is using the
-same connection at that moment. This was read in `shared/plugins.c`; it has not been run.
+WHAT THE LIMITS DO NOT SUPPORT
 
-## SQLite 3.6.19
+1. The power peak for most engines. Among the 65 engines without boost, the power limit is below the model for 63, by a median of 42 %. No tried rule explains the limit. Stock parts or all parts, at the stock or the highest redline, each explain only 3 to 6 engines. The game may set these limits by hand.
+2. Most engines. The limits of 262 engines agree with no option. For 134 engines, the best power of the model is within 5 % of the power limit. For 116 engines it is more than 20 % above, and for 19 more than 20 % below.
 
-The game ships SQLite 3.6.19 (2009). The SQL has not been run on that version. It avoids
-what that version lacks: no `WITH`, window functions, `printf`, `instr`, `iif`, multi-row
-`VALUES`, `UPDATE ... FROM` or automatic indexes (the SQL creates the keys and indexes its
-joins need). `tests/lint_sql.py` rejects newer syntax by pattern, and any function outside
-a short list of old ones (the functions come from SQLite's authorizer hook). It is not a
-3.6.19 parser. Query plans differ too: the Extra Options loader's own source warns that
-the game's SQLite can drop rows when it reorders an ordinary join, and the model has
-joins of three and four tables that would lose samples silently if that happened. Run
-the plugin on SQLite 3.6.19 and compare the row counts of the `FH2_EP_*` tables before
-trusting it. The tests ran on SQLite 3.53.1.
+   For 104 of the 116, the power limit is within 1 % of the stock power of a car with that engine. So it looks like the stock power. `POR_911GT3RS_12` is one example: its limit is 500 hp, its stock power. The model gives 1,099 hp for its twin turbo, and nothing shows which figure is correct.
+3. The highest figures. No engine is above 1,500 hp in the model (`TOY_SupraFast7_98` has 1,464 hp). Nothing compares these figures with the game.
 
-Both phases have run on a real `gamedbRC.slt` (SQLite 3.53.1), so the table and column names
-the SQL uses exist there. That database has 288 tables, no indexes and no UNIQUE
-constraints; the Extra Options swap code adds the indexes the sort relies on.
+Nobody has compared the model with the numbers that the game shows. `docs/README.txt` lists cars to compare.
 
-Cost, on SQLite 3.53.1 and the real database after Extra Options' expansion (124,494 swap
-rows): the model phase takes 0.3 s and the sort phase 0.4 s. Neither has been timed
-in the game or on SQLite 3.6.19.
+KNOWN GAPS
 
-## Reproducing
+1. There is no quad turbo option. The game has the table `List_UpgradeEngineTurboQuad`, but it has no rows. The game stores the W16 of the Bugatti Veyron (engine 788) as a twin turbo.
+
+   The model gives it 1,353 hp and 1,613 N*m. The graph limits are 1,450 hp and 1,721 N*m. A `MaxScale` of about 1.86 instead of 1.748 would explain both. The data does not show where such a boost comes from.
+2. The boost of a small turbo increases with rpm in the game, but not in the model. Torque figures of small turbo engines can be too high, by about 27 % on the stock Ford Transit. Power figures of stock parts are correct.
+3. The intercooler term depends on very few engines. It changes the power of a turbo engine by up to 4.6 %. It changes a supercharged engine by up to 9 %. The largest `MaxScaleScale` is 1.09.
+4. The 50 rpm grid can miss a peak between two samples. Without forced induction, the largest loss on the 355 engines is 0.013 %, against samples each 1 rpm. Three stock cars are 0.6 to 0.74 % low for this reason.
+5. The model picks the best option by power only.
+
+ENGINE SWAP ORDER
+
+With `AllEngineSwaps=1`, Extra Options gives each car one swap row for each engine. The row has `Id = 1073741824 + Ordinal * 32768 + EngineID`. Its `Level` is `EngineID + 16`. The second phase of the plugin ranks the engines by `Hp`.
+
+The strongest engine gets the smallest `Level` that is in use, and the next engine gets the next one. Engines without a result go last, in the order of `EngineID`. `StrongestFirst=0` reverses the order.
+
+So the plugin only moves the Levels between engines. The set of Levels does not change. Before the phase changes the table, it checks that no car gets two rows with one `Level`. If a car would get two such rows, the phase changes nothing.
+
+On the real database, Extra Options adds 124,494 swap rows on 353 cars. They share 355 Levels, one for each engine. With the earlier SQL version, every swap list was in power order after the sort, and a second run changed nothing.
+
+Nobody knows two things, because nobody ran this in the game:
+
+1. Whether the engine list of the game uses `Level` for its order.
+2. Whether a saved car stores its swap by `Id` or by `Level`.
+
+WHEN THE PLUGIN RUNS
+
+Extra Options gives the database to plugins after it makes its merged copy. It does that with `AllEngineSwaps=1`, with transmission swaps or with a mod that has a database. Otherwise the plugin does not run. The call comes after the swap rows exist. So Extra Options does not store the results, and the plugin does the work again at each start.
+
+If the initializer of a plugin takes more than 5 seconds, Extra Options calls the plugin at the next car update. It then runs on that thread. The plugin works inside a SAVEPOINT. The source of Extra Options does not say that no other thread uses the connection at that time. This comes from a reading of `shared/plugins.c`.
+
+SQLITE 3.6.19
+
+The game has SQLite 3.6.19 (2009). The tests ran on SQLite 3.6.19, built from source on Linux, and on SQLite 3.55.0. The DLL also ran under Wine with SQLite 3.6.19, and gave the same values as the Linux build.
+
+The model phase uses no SQL joins. The plugin joins the data in its own code. The source of Extra Options warns that the planner of the game can drop rows in a reordered join. The only join is in the sort phase, and `CROSS JOIN` keeps its order. `tests/lint_sql.py` rejects newer syntax, long statements and newer functions.
+
+The database interface of the plugin reads and writes whole numbers only. So the plugin reads each real number as three whole numbers, and writes it as an exact expression. This keeps every bit of the value.
+
+COST
+
+On SQLite 3.6.19 on Linux, a test database with 355 engines and 124,256 swap rows takes 1.1 s. The earlier SQL version takes 2.0 s on the same computer. The update of the swap rows uses most of this time. Version 0.0.1 has not run in the game.
+
+REPRODUCE
+
+Run the first command from the plugin folder.
 
 ```text
 python -I -W error::ResourceWarning -m unittest discover -s tests
@@ -251,6 +150,4 @@ python tools/check_graph_limits.py /path/to/gamedbRC.slt --stock-induction
 python tools/engine_power.py /path/to/gamedbRC.slt --search w12
 ```
 
-Run the first from the plugin folder. `FH2_ENGINE_EXPORT=/path/to/fh2_engine_upgrade_details.json`
-adds the checks on a real export, and `FH2_GAMEDB=/path/to/gamedbRC.slt` runs both phases
-on a real database after the swap rows are added. The database file is only ever opened read-only.
+`FH2_ENGINE_EXPORT` adds the checks on a real export. `FH2_GAMEDB` runs both phases on a real database. The tools open the database read only.

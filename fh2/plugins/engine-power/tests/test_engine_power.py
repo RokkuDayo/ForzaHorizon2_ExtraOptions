@@ -2,15 +2,20 @@
 
     python -m unittest discover -s tests          (from the plugin folder)
 
-* the SQL (engine_power.sql) against an independent Python model, on invented
-  engines that cover every odd case (make_fixture.py);
+The tests run the real plugin code (src/*.zig) through runner.py, on the library
+that "build.py /path/to/zig --native" makes. runner.py builds that library when
+it is old and FH2_ZIG or PATH names zig. To test on another SQLite, such as
+3.6.19 (the version of the game), set FH2_SQLITE_LIB to its path.
+
+* the model against an independent Python model, on invented engines that cover
+  every odd case (make_fixture.py);
 * hand-computed engines, so the formulas are checked from first principles;
 * the engine-swap order and everything that must stay untouched;
-* failure paths: every error or failed check must leave the database exactly as
-  it was;
-* the SQLite 3.6.19 lint (the game's SQLite is from 2009);
-* the real plugin code (EO_EnginePower.c) driven by a native test host with a
-  real SQLite, built with the system C compiler when there is one;
+* failures: an error or a failed check leaves the database as it was, and the
+  plugin frees all its memory;
+* every statement that the plugin prepares, against what SQLite 3.6.19 can do;
+* the INI settings and the log;
+* the game DLL and src/model.zig, when FH2_ZIG names zig 0.17.1;
 * optional: the model on a real export, FH2_ENGINE_EXPORT=/path/to/export.json;
 * optional: both phases on a real database after the engine swap rows are added,
   FH2_GAMEDB=/path/to/gamedbRC.slt.
@@ -18,10 +23,12 @@
 import copy
 import csv
 import contextlib
+import importlib.util
 import io
 import json
 import math
 import os
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -41,13 +48,13 @@ import check_graph_limits as limits_cli  # noqa: E402
 import check_sim_peaks as sim_cli  # noqa: E402
 import engine_power as tool  # noqa: E402
 import export_db  # noqa: E402
+import gen_model  # noqa: E402
 import lint_sql  # noqa: E402
 import make_fixture  # noqa: E402
 import mod_expansion  # noqa: E402
 import pe_info  # noqa: E402
 import reference_model as ref  # noqa: E402
 import runner  # noqa: E402
-import sql_expand  # noqa: E402
 
 KW_TO_HP = ref.KW_TO_HP
 K = ref.RAD_PER_RPM_KW
@@ -171,7 +178,7 @@ def levels_by_car(con):
 
 
 class Checks(unittest.TestCase):
-    """Assertions shared by the Python and the native tests."""
+    """Assertions that several test classes use."""
 
     def tearDown(self):
         while _test_connections:
@@ -510,35 +517,47 @@ class SwapOrder(Checks):
 # ---- failures must undo everything ----------------------------------------------
 
 class FailureUndo(Checks):
+    def assert_model_stops(self, con, status, step):
+        before = snapshot(con)
+        got, detail = runner.run_model(con)
+        self.assertEqual((got, detail[1]), (status, step), detail)
+        self.assertEqual(snapshot(con), before)
+
     def test_sql_error_in_the_model_phase(self):
         _, con = clone('plain')
-        con.execute('CREATE TABLE FH2_EP_Digit(X)')  # name taken: the 'rpm grid' step fails
+        con.execute('CREATE TABLE FH2_EnginePowerOption(X)')  # the name is taken
+        self.assert_model_stops(con, runner.FAILED, 'result tables')
+
+    def test_failed_lookup_in_the_model_phase(self):
+        _, con = clone('plain')
         before = snapshot(con)
-        status, detail = runner.run_model(con)
-        self.assertEqual((status, detail[1]), (runner.FAILED, 'rpm grid'))
+        run = runner.run_plugin(con, fail_sql="name='List_UpgradeEngineDisplacement'")
+        self.assertEqual(runner.outcome(run)[0], runner.FAILED)
+        self.assertEqual(runner.outcome(run)[1][1], 'part gains')
         self.assertEqual(snapshot(con), before)
 
     def test_failed_check_in_the_model_phase(self):
         _, con = clone('plain')
         con.execute('UPDATE List_UpgradeEngineCamshaft SET RedlineRPM = 500')  # nothing left to model
-        before = snapshot(con)
-        status, detail = runner.run_model(con)
-        self.assertEqual((status, detail[1]), (runner.ABORTED, 'engine constants'))
-        self.assertEqual(snapshot(con), before)
+        self.assert_model_stops(con, runner.ABORTED, 'engine data')
 
-    def test_second_model_run_is_undone(self):
+    def test_a_second_run_does_nothing(self):
         _, con = clone('plain')
-        runner.run_model(con)
+        self.assertEqual(runner.run_model(con), (runner.OK, None))
         before = snapshot(con)
-        self.assertEqual(runner.run_model(con)[0], runner.FAILED)  # public tables already exist
+        self.assertEqual(runner.run_model(con), (runner.OK, None))
         self.assertEqual(snapshot(con), before)
 
     def test_missing_required_table(self):
-        _, con = clone('plain')
-        con.execute('DROP TABLE List_UpgradeEngineCamshaft')
-        before = snapshot(con)
-        self.assertEqual(runner.run_model(con)[0], runner.FAILED)
-        self.assertEqual(snapshot(con), before)
+        for table in ('List_UpgradeEngineCamshaft', 'List_TorqueCurve'):
+            with self.subTest(table):
+                _, con = clone('plain')
+                con.execute('DROP TABLE ' + table)
+                before = snapshot(con)
+                run = runner.run_plugin(con)
+                self.assertEqual(run.returned, [True])
+                self.assertTrue(any('no engine tables' in line for line in run.lines), run.lines)
+                self.assertEqual(snapshot(con), before)
 
     def test_engine_with_two_levels_stops_the_sort(self):
         _, con = clone('swaps')
@@ -547,7 +566,7 @@ class FailureUndo(Checks):
         con.execute('UPDATE List_UpgradeEngine SET Level = Level + 1 WHERE Id = ?', (row[0],))
         before = snapshot(con)
         status, detail = runner.run_sort(con)
-        self.assertEqual((status, detail[1]), (runner.ABORTED, 'sort domain'))
+        self.assertEqual((status, detail[1]), (runner.ABORTED, 'swap rows'))
         self.assertEqual(snapshot(con), before)
 
     def test_level_collision_stops_the_sort(self):
@@ -567,71 +586,37 @@ class FailureUndo(Checks):
         self.assertEqual(snapshot(con), before)
 
 
-# ---- the SQL parser and the SQLite 3.6.19 lint ------------------------------------
-
-class Parser(unittest.TestCase):
-    def test_loops_and_directives(self):
-        text = ('-- @phase model\n-- @step one\n-- @for a,b in x,1 y,2\n-- @requires T{a}\n'
-                'SELECT {b} FROM T{a}\n  WHERE 1;\n-- @end\n-- @expect >0\nSELECT 1;\n')
-        got = sql_expand.parse(text)
-        self.assertEqual([(s.requires, s.sql) for s in got[:2]],
-                         [('Tx', 'SELECT 1 FROM Tx WHERE 1'), ('Ty', 'SELECT 2 FROM Ty WHERE 1')])
-        self.assertEqual((got[2].expect, got[2].step, got[2].phase), (sql_expand.EXPECT_POSITIVE, 'one', 'model'))
-
-    def test_ranges(self):
-        text = '-- @phase sort\n-- @for i in 0..3\nSELECT {i};\n-- @end\n'
-        self.assertEqual([s.sql for s in sql_expand.parse(text)], ['SELECT 0', 'SELECT 1', 'SELECT 2', 'SELECT 3'])
-
-    def test_mistakes_are_rejected(self):
-        bad = ['-- @phase model\n-- @bogus\nSELECT 1;\n',
-               '-- @phase model\n-- @for i in 1 2\nSELECT {i};\n',
-               '-- @phase model\nSELECT 1 -- note\n;\n',
-               '-- @phase model\nSELECT 1; SELECT 2;\n',
-               '-- @phase nowhere\nSELECT 1;\n',
-               '-- @phase model\n-- @expect maybe\nSELECT 1;\n',
-               '-- @phase model\nSELECT 1\n',
-               'SELECT 1;\n',
-               '-- @phase model\n-- @end\n']
-        for text in bad:
-            with self.subTest(text=text):
-                with self.assertRaises(sql_expand.SqlError):
-                    sql_expand.parse(text)
-
-    def test_shipped_sql(self):
-        statements = sql_expand.load()
-        self.assertGreater(len(statements), 100)
-        for st in statements:
-            self.assertTrue(st.step, st.sql)
-        self.assertEqual({s.phase for s in statements}, {'model', 'sort'})
-
-    def test_c_header(self):
-        header = sql_expand.c_header(sql_expand.load())
-        self.assertIn('EP_STATEMENT_COUNT', header)
-        self.assertEqual(header.count('\n    {'), len(sql_expand.load()))
-
+# ---- the SQLite 3.6.19 lint ---------------------------------------------------------
 
 class Lint(Checks):
-    def test_shipped_sql_has_no_post_2009_features(self):
-        self.assertEqual(lint_sql.static_problems(sql_expand.load()), [])
+    def statements(self, **settings):
+        """Every statement that the plugin prepares in a full run, in order."""
+        _, con = clone('swaps')
+        log = []
+        run = runner.run_plugin(con, settings, sql_log=log)
+        self.assertEqual(run.returned, [True], run.lines)
+        return log
+
+    def test_every_statement_suits_the_old_sqlite(self):
+        for settings in ({}, {'StrongestFirst': 0}, {'SortSwaps': 0}):
+            with self.subTest(settings=settings):
+                log = self.statements(**settings)
+                self.assertGreater(len(log), 100)
+                self.assertEqual(lint_sql.static_problems(log), [])
 
     def test_functions_are_old_enough(self):
-        statements = sql_expand.load()
-        export, con = clone('swaps')
-        used, recursive = lint_sql.functions_used(con, statements, 'model')
-        used_sort, recursive_sort = lint_sql.functions_used(con, statements, 'sort')
-        self.assertEqual(recursive + recursive_sort, [])
-        unknown = (used | used_sort) - lint_sql.ALLOWED_FUNCTIONS
-        self.assertEqual(unknown, set())
-        self.assertTrue({'max', 'min', 'count', 'sum', 'coalesce'} <= (used | used_sort))
+        log = self.statements()
+        _, con = clone('swaps')
+        used, recursive = lint_sql.functions_used(con, log)
+        self.assertEqual(recursive, [])
+        self.assertEqual(used - lint_sql.ALLOWED_FUNCTIONS, set())
+        self.assertTrue({'min', 'max', 'count', 'ifnull'} <= used, used)
 
     def test_the_lint_catches_what_it_should(self):
-        def one(sql):
-            return lint_sql.static_problems([sql_expand.Statement('model', 'x', None, None, None, sql)])
-
         bad = ['WITH t AS (SELECT 1) SELECT * FROM t',
                'SELECT ROW_NUMBER() OVER (ORDER BY 1) FROM t',
-               'SELECT printf(\'%d\', 1)',
-               'SELECT instr(\'a\', \'b\')',
+               "SELECT printf('%d', 1)",
+               "SELECT instr('a', 'b')",
                'INSERT INTO t VALUES (1), (2)',
                'UPDATE t SET a = b.a FROM b WHERE t.id = b.id',
                'INSERT INTO t SELECT 1 ON CONFLICT DO NOTHING',
@@ -643,34 +628,25 @@ class Lint(Checks):
                'ALTER TABLE t ADD COLUMN c',
                'SELECT iif(1, 2, 3)',
                'SELECT * FROM a RIGHT JOIN b ON 1',
-               "SELECT 'café'",
-               'DELETE FROM t LIMIT 1']
+               "SELECT 'caf\u00e9'",
+               'DELETE FROM t LIMIT 1',
+               'SELECT ' + '1,' * 2000 + '1']
         for sql in bad:
-            with self.subTest(sql=sql):
-                self.assertTrue(one(sql), 'not flagged: ' + sql)
+            with self.subTest(sql=sql[:60]):
+                self.assertTrue(lint_sql.static_problems([sql]), 'not flagged: ' + sql[:60])
         for sql in ['SELECT MAX(a, b) FROM t', "SELECT 'a b' FROM t WHERE x IN (SELECT 1)",
                     'UPDATE t SET a = (SELECT b FROM u WHERE u.id = t.id)',
                     'INSERT OR IGNORE INTO t SELECT a FROM u ORDER BY b']:
             with self.subTest(sql=sql):
-                self.assertEqual(one(sql), [], 'wrongly flagged: ' + sql)
+                self.assertEqual(lint_sql.static_problems([sql]), [], 'wrongly flagged: ' + sql)
 
     def test_the_function_check_sees_newer_functions(self):
-        con = connect()
-        statement = sql_expand.Statement('model', 'x', None, None, None, "SELECT upper('a'), lower('B'), length('c')")
-        used, _ = lint_sql.functions_used(con, [statement], 'model')
+        used, _ = lint_sql.functions_used(connect(), ["SELECT upper('a'), lower('B'), length('c')"])
         self.assertEqual(used, {'upper', 'lower', 'length'})
         self.assertTrue(used - lint_sql.ALLOWED_FUNCTIONS)
 
 
-# ---- the real plugin code on a native host -------------------------------------------
-
-def _find_compiler():
-    for name in ('cc', 'gcc', 'clang'):
-        path = shutil.which(name)
-        if path:
-            return path
-    return None
-
+# ---- numbers ----------------------------------------------------------------------
 
 class NullCurve(Checks):
     """An engine whose torque curve holds only NULLs must not get a rank."""
@@ -697,193 +673,203 @@ class NullCurve(Checks):
         self.assertGreater(len(ranks), 3)
 
 
-class NativePlugin(Checks):
-    """Compiles EO_EnginePower.c against a test host with a real libsqlite3."""
+class ExactNumbers(Checks):
+    """The frame of the plugin reads and writes whole numbers only, so reals go through a
+    transfer that must keep every bit."""
 
-    host = None
-    skip_reason = None
+    def rows(self, con):
+        return (con.execute('SELECT * FROM FH2_EnginePower ORDER BY EngineID').fetchall(),
+                con.execute('SELECT * FROM FH2_EnginePowerOption ORDER BY EngineID, OptId').fetchall())
 
-    @classmethod
-    def setUpClass(cls):
-        cls.work = Path(tempfile.mkdtemp(prefix='ep_native_'))
-        compiler = _find_compiler()
-        if not compiler:
-            cls.skip_reason = 'no C compiler'
-            return
-        (cls.work / 'engine_power_sql.h').write_text(sql_expand.c_header(sql_expand.load()),
-                                                     encoding='utf-8', newline='\n')
-        base = [compiler, '-std=c11', '-O1', '-g', '-Wall', '-Wextra', '-Werror',
-                '-I', str(PLUGIN / 'sdk'), '-I', str(HERE / 'winstub'), '-I', str(cls.work),
-                str(HERE / 'host_main.c'), str(PLUGIN / 'EO_EnginePower.c'), '-lsqlite3']
-        failures = []
-        for extra in (['-fsanitize=address,undefined', '-fno-sanitize-recover=undefined'], []):
-            host = cls.work / 'host_main'
-            result = subprocess.run(base + extra + ['-o', str(host)], capture_output=True, text=True)
-            if result.returncode == 0:
-                cls.host = host
-                cls.sanitized = bool(extra)
-                return
-            failures.append(result.stderr.strip()[-400:])
-        cls.skip_reason = 'could not build the native host (is libsqlite3 development installed?): ' + failures[-1]
+    def test_tiny_inputs_give_exactly_scaled_results(self):
+        _, con = clone('plain')
+        self.assertEqual(runner.run_model(con), (runner.OK, None))
+        power, options = self.rows(con)
+        _, tiny = clone('plain')
+        # powers of two scale a product exactly, so every torque and power must be 2**-50 of the first run
+        tiny.execute('UPDATE List_TorqueCurve SET TorqueScale = TorqueScale * ?', (2.0 ** -20,))
+        columns = [r[1] for r in tiny.execute('PRAGMA table_info(List_TorqueCurve)') if re.fullmatch(r'v\d+', r[1])]
+        tiny.execute('UPDATE List_TorqueCurve SET ' + ', '.join('%s = %s * ?1' % (c, c) for c in columns),
+                     (2.0 ** -30,))
+        self.assertEqual(runner.run_model(tiny), (runner.OK, None))
+        small_power, small_options = self.rows(tiny)
+        f = 2.0 ** -50
+        # EngineID, Kw, Hp, HpRpm, HpOpt, Nm, NmRpm, NaHp, NaNm, Redline, RankHp
+        self.assertEqual(small_power, [(e, kw * f, hp * f, a, b, nm * f, c, na_hp * f, na_nm * f, red, rank)
+                                       for e, kw, hp, a, b, nm, c, na_hp, na_nm, red, rank in power])
+        self.assertEqual(small_options, [(e, o, hp * f, a, nm * f, b) for e, o, hp, a, nm, b in options])
 
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(cls.work, ignore_errors=True)
+    def test_a_real_redline_keeps_every_bit(self):
+        for redline in (6543.21, 1000.0000000000001, 7999.999999999999):
+            with self.subTest(redline=redline):
+                _, con = clone('plain')
+                con.execute('UPDATE List_UpgradeEngineCamshaft SET RedlineRPM = ? WHERE EngineID = ?',
+                            (redline, EDGE['NA_ONLY']))
+                self.assertEqual(runner.run_model(con), (runner.OK, None))
+                got = con.execute('SELECT Redline FROM FH2_EnginePower WHERE EngineID = ?', (EDGE['NA_ONLY'],))
+                self.assertEqual(got.fetchone()[0], redline)
 
-    def setUp(self):
-        if self.host is None:
-            self.skipTest(self.skip_reason or 'no native host')
 
-    def run_host(self, con, *flags, **settings):
-        path = self.work / 'test.db'
-        if path.exists():
-            path.unlink()
-        to_file(con, path)
-        env = dict(os.environ, ASAN_OPTIONS='detect_leaks=0')
-        for key, value in settings.items():
-            env['EP_TEST_' + key] = str(value)
-        result = subprocess.run([str(self.host), str(path)] + list(flags), capture_output=True, text=True,
-                                env=env, timeout=600)
-        disk = connect(str(path))
-        return result, disk
+# ---- the plugin as the game calls it -------------------------------------------------
 
-    def lines(self, result):
-        return [l for l in result.stdout.replace('\r', '').split('\n') if l]
+class PluginRun(Checks):
+    def run_plugin(self, con, settings=None, **options):
+        run = runner.run_plugin(con, settings, **options)
+        self.assertTrue(all(line.startswith('ENGINE POWER: ') for line in run.lines), run.lines)
+        if run.live is not None:  # the library for this computer counts the allocations
+            self.assertEqual(run.live, 0, 'the plugin must free all its memory')
+        return run
 
-    def test_full_run_matches_the_python_runner(self):
+    def assert_logged(self, run, text):
+        self.assertTrue(any(text in line for line in run.lines), '%r not in %s' % (text, run.lines))
+
+    def test_full_run_and_a_second_update(self):
         export, con = clone('swaps')
         before_swaps = swap_rows(con)
-        result, disk = self.run_host(con, 'twice')
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        out = self.lines(result)
-        self.assertIn('host: update #1 returned 1', out)
-        self.assertIn('host: update #2 returned 1', out)
-        self.assertEqual(sum('power table built' in l for l in out), 1, 'second call must skip')
-        self.assertTrue(any('engine swaps ordered strongest first' in l for l in out), out)
-        self.assertTrue(all(l.startswith(('ENGINE POWER: ', 'host: ')) for l in out), out)
+        run = self.run_plugin(con, updates=2)
+        self.assertEqual((run.initialized, run.returned), (True, [True, True]), run.lines)
         usable = sum(ref.usable(e) for e in export['engines'])
-        self.assertIn('ENGINE POWER: power table built for %d engines.' % usable, out)
-        self.assert_matches_reference(export, disk)
-        self.assert_sorted(disk, before_swaps, True)
-        self.assert_no_scratch(disk)
-        python_side = clone('swaps')[1]
-        runner.run_model(python_side)
-        runner.run_sort(python_side)
-        self.assertEqual(swap_rows(disk), swap_rows(python_side))
-        native = disk.execute('SELECT * FROM FH2_EnginePower ORDER BY EngineID').fetchall()
-        python = python_side.execute('SELECT * FROM FH2_EnginePower ORDER BY EngineID').fetchall()
-        self.assertEqual(len(native), len(python))
-        for a, b in zip(native, python):  # SQLite versions may sum in a different order: ulp differences
-            for x, y in zip(a, b):
-                self.assertTrue(x == y or math.isclose(x, y, rel_tol=1e-9), (a, b))
+        self.assertEqual(sum('power table is ready' in line for line in run.lines), 1, 'second call must skip')
+        self.assert_logged(run, 'The power table is ready. Engines: %d.' % usable)
+        self.assert_logged(run, 'The engine swaps are in order, strongest first. Rows: %d.' % len(before_swaps))
+        self.assert_matches_reference(export, con)
+        self.assert_sorted(con, before_swaps, True)
+        self.assert_no_scratch(con)
 
     def test_weakest_first_setting(self):
         _, con = clone('swaps')
         before = swap_rows(con)
-        result, disk = self.run_host(con, StrongestFirst=0)
-        self.assertEqual(result.returncode, 0)
-        self.assertTrue(any('weakest first' in l for l in self.lines(result)))
-        self.assert_sorted(disk, before, False)
+        run = self.run_plugin(con, {'StrongestFirst': 0})
+        self.assertEqual(run.returned, [True])
+        self.assert_logged(run, 'weakest first')
+        self.assert_sorted(con, before, False)
 
     def test_sort_can_be_switched_off(self):
         _, con = clone('swaps')
         before = swap_rows(con)
-        result, disk = self.run_host(con, SortSwaps=0)
-        self.assertEqual(result.returncode, 0)
-        self.assertEqual(swap_rows(disk), before)
-        self.assertIn('FH2_EnginePower', table_names(disk))
-        self.assertTrue(any('power table only' in l for l in self.lines(result)))
+        run = self.run_plugin(con, {'SortSwaps': 0})
+        self.assertEqual(run.returned, [True])
+        self.assertEqual(swap_rows(con), before)
+        self.assertIn('FH2_EnginePower', table_names(con))
+        self.assert_logged(run, 'builds the power table only')
 
     def test_disabled_plugin_touches_nothing(self):
         _, con = clone('swaps')
         before = snapshot(con)
-        result, disk = self.run_host(con, Enabled=0)
-        self.assertEqual(result.returncode, 0)
-        self.assertEqual(snapshot(disk), before)
-        self.assertTrue(any('disabled in the INI' in l for l in self.lines(result)))
+        run = self.run_plugin(con, {'Enabled': 0})
+        self.assertEqual((run.initialized, run.returned), (True, [True]))
+        self.assertEqual(snapshot(con), before)
+        self.assert_logged(run, 'The INI file disables the plugin.')
+
+    def test_ini_switch_values(self):
+        cases = [('0', False), ('no', False), ('False', False), ('OFF', False), ('0 ; a comment', False),
+                 ('1', True), ('yes', True), ('on # a comment', True), ('2', True), ('', True), ('maybe', True)]
+        for value, enabled in cases:
+            with self.subTest(value=value):
+                _, con = clone('plain')
+                run = self.run_plugin(con, {'Enabled': value})
+                self.assertEqual('FH2_EnginePower' in table_names(con), enabled, run.lines)
+                unknown = any('The INI value of Enabled is unknown.' in line for line in run.lines)
+                self.assertEqual(unknown, value == 'maybe', run.lines)
 
     def test_database_without_swap_rows(self):
         export, con = clone('plain')
-        result, disk = self.run_host(con)
-        self.assertEqual(result.returncode, 0)
-        self.assertTrue(any('nothing to order' in l for l in self.lines(result)))
-        self.assert_matches_reference(export, disk)
+        run = self.run_plugin(con)
+        self.assertEqual(run.returned, [True])
+        self.assert_logged(run, 'nothing to order')
+        self.assert_matches_reference(export, con)
 
     def test_database_without_engine_tables(self):
         con = connect()
         con.execute('CREATE TABLE Data_Car(Id INTEGER PRIMARY KEY)')
         before = snapshot(con)
-        result, disk = self.run_host(con)
-        self.assertEqual(result.returncode, 0)
-        self.assertTrue(any('no engine tables' in l for l in self.lines(result)))
-        self.assertEqual(snapshot(disk), before)
+        run = self.run_plugin(con)
+        self.assertEqual(run.returned, [True])
+        self.assert_logged(run, 'no engine tables')
+        self.assertEqual(snapshot(con), before)
 
     def test_sql_error_is_undone_and_reported(self):
         _, con = clone('swaps')
-        con.execute('CREATE TABLE FH2_EP_Digit(X)')
+        con.execute('CREATE TABLE FH2_EnginePowerOption(X)')
         con.commit()
         before = snapshot(con)
-        result, disk = self.run_host(con)
-        self.assertEqual(result.returncode, 4)  # update returned FALSE
-        out = '\n'.join(self.lines(result))
-        self.assertIn("a statement failed in step 'rpm grid'", out)
-        self.assertIn('that phase was undone', out)
-        self.assertIn('the database is unchanged', out)
-        self.assertIn('host: update #1 returned 0', out)
-        self.assertEqual(snapshot(disk), before)
+        run = self.run_plugin(con)
+        self.assertEqual(run.returned, [False])
+        self.assert_logged(run, "A database statement failed in the step 'result tables'")
+        self.assert_logged(run, 'The statement starts with: CREATE TABLE FH2_EnginePowerOption')
+        self.assert_logged(run, 'did not create the power table')
+        self.assertEqual(snapshot(con), before)
 
     def test_failed_check_is_not_an_error(self):
         _, con = clone('swaps')
         con.execute('UPDATE List_UpgradeEngineCamshaft SET RedlineRPM = 500')
         con.commit()
         before = snapshot(con)
-        result, disk = self.run_host(con)
-        self.assertEqual(result.returncode, 0)  # nothing to model is not a failure
-        out = '\n'.join(self.lines(result))
-        self.assertIn("a check failed in step 'engine constants'", out)
-        self.assertEqual(snapshot(disk), before)
+        run = self.run_plugin(con)
+        self.assertEqual(run.returned, [True])  # nothing to model is not a failure
+        self.assert_logged(run, "A check failed in the step 'engine data': no engine has a usable torque curve")
+        self.assertEqual(snapshot(con), before)
 
     def test_a_failed_table_lookup_is_a_failure_not_a_missing_table(self):
         _, con = clone('swaps')
         before = snapshot(con)
-        result, disk = self.run_host(con, FAILSQL='FROM sqlite_master')
-        self.assertEqual(result.returncode, 4)
-        out = '\n'.join(self.lines(result))
-        self.assertIn("could not read the database's table list; nothing was changed.", out)
-        self.assertIn('host: update #1 returned 0', out)
-        self.assertEqual(snapshot(disk), before)
-
-    def test_a_failed_lookup_inside_a_phase_undoes_the_phase(self):
-        _, con = clone('swaps')
-        before = snapshot(con)
-        result, disk = self.run_host(con, FAILSQL="name='List_UpgradeEngineDisplacement'")
-        self.assertEqual(result.returncode, 4)
-        out = '\n'.join(self.lines(result))
-        self.assertIn('a statement failed in step', out)
-        self.assertIn('power table not created; the database is unchanged.', out)
-        self.assertEqual(snapshot(disk), before)
+        run = self.run_plugin(con, fail_sql='FROM sqlite_master')
+        self.assertEqual(run.returned, [False])
+        self.assert_logged(run, 'could not read the table list. The database did not change.')
+        self.assertEqual(snapshot(con), before)
 
     def test_a_failed_lookup_before_the_sort_leaves_the_order_alone(self):
         _, con = clone('swaps')
         before = swap_rows(con)
-        result, disk = self.run_host(con, FAILSQL="name='FH2_EngineSwapReady'")
-        self.assertEqual(result.returncode, 4)
-        out = '\n'.join(self.lines(result))
-        self.assertIn('power table built for', out)
-        self.assertIn("engine swap order left as it was.", out)
-        self.assertIn('FH2_EnginePower', table_names(disk))
-        self.assertEqual(swap_rows(disk), before)
+        run = self.run_plugin(con, fail_sql="name='FH2_EngineSwapReady'")
+        self.assertEqual(run.returned, [False])
+        self.assert_logged(run, 'The power table is ready.')
+        self.assert_logged(run, 'The engine swap order did not change.')
+        self.assertIn('FH2_EnginePower', table_names(con))
+        self.assertEqual(swap_rows(con), before)
 
-    def test_a_failed_savepoint_release_is_reported(self):
+    def test_failures_to_open_or_close_a_phase(self):
+        cases = [('SAVEPOINT fh2_engine_power', 'could not start a phase'),
+                 ('RELEASE fh2_engine_power', 'could not commit the phase. It undid the phase.'),
+                 (('CREATE TABLE FH2_EnginePower(', 'ROLLBACK'), 'could not close the phase')]
+        for fail_sql, message in cases:
+            with self.subTest(fail_sql=fail_sql):
+                _, con = clone('swaps')
+                before = snapshot(con)
+                run = self.run_plugin(con, fail_sql=fail_sql)
+                self.assertEqual(run.returned, [False])
+                self.assert_logged(run, message)
+                self.assertEqual(snapshot(con), before, 'nothing may reach the file')
+
+    def test_running_out_of_memory_never_leaves_half_a_change(self):
         _, con = clone('swaps')
-        before = snapshot(con)
-        result, disk = self.run_host(con, FAILSQL='RELEASE fh2_engine_power')
-        self.assertEqual(result.returncode, 4)
-        out = '\n'.join(self.lines(result))
-        self.assertIn('could not commit a phase; it was undone.', out)
-        self.assertIn('could not close the phase cleanly', out)
-        self.assertIn('host: update #1 returned 0', out)
-        self.assertEqual(snapshot(disk), before, 'nothing may reach the file')
+        untouched = snapshot(con)
+        self.run_plugin(con)
+        complete = snapshot(con)
+        _, con = clone('swaps')
+        self.run_plugin(con, {'SortSwaps': 0})
+        table_only = snapshot(con)
+        states = []
+        for number in range(1, 500):  # the allocation with this number fails
+            _, con = clone('swaps')
+            run = self.run_plugin(con, {'FAILALLOC': number})
+            after = snapshot(con)
+            self.assertIn(after, (untouched, table_only, complete), (number, run.lines))
+            states.append((run.returned, after == complete))
+            if after == complete and not any('not enough memory' in line for line in run.lines):
+                break
+        self.assertGreater(len(states), 3, 'some allocations must have failed')
+        self.assertEqual(states[-1], ([True], True))
+
+    def test_a_slow_step_gets_a_log_line(self):
+        _, con = clone('swaps')
+        run = self.run_plugin(con, {'TICKMS': 150})  # a clock that moves 150 ms at each call
+        self.assert_logged(run, "The step 'engine data' took 150 ms.")
+        self.assert_logged(run, "The step 'apply order' took 150 ms.")
+        self.assert_logged(run, "The step 'commit' took 150 ms.")
+        _, con = clone('swaps')
+        run = self.run_plugin(con, {'TICKMS': 99})
+        self.assertFalse(any('took' in line for line in run.lines), run.lines)
 
     def test_table_names_match_without_regard_to_case(self):
         query = 'SELECT * FROM FH2_EnginePower ORDER BY EngineID'
@@ -897,16 +883,13 @@ class NativePlugin(Checks):
         self.assertIn('list_upgradeengineintercooler', table_names(renamed))
         missing.execute('DROP TABLE List_UpgradeEngineIntercooler')
         missing.commit()
-        results = [self.run_host(con) for con in (plain, renamed, missing)]
-        self.assertEqual([r.returncode for r, _ in results], [0, 0, 0])
-        rows = [disk.execute(query).fetchall() for _, disk in results]
+        rows = []
+        for con in (plain, renamed, missing):
+            self.assertEqual(self.run_plugin(con).returned, [True])
+            rows.append(con.execute(query).fetchall())
         self.assertTrue(rows[0])
         self.assertEqual(rows[1], rows[0], 'a lower-case table name must still be found')
         self.assertNotEqual(rows[2], rows[0], 'control: without the intercooler table the result differs')
-        # the Python runner follows the same rule
-        for con, expected in ((renamed, rows[0]), (missing, rows[2])):
-            runner.run_model(con)
-            self.assertEqual(con.execute(query).fetchall(), expected)
 
     def test_sort_collision_leaves_the_order_alone(self):
         _, con = clone('swaps')
@@ -922,35 +905,34 @@ class NativePlugin(Checks):
                       'VALUES(777000, ?, ?, 1, 0)', (car, level))
         fresh.commit()
         swaps_before = swap_rows(fresh)
-        result, disk = self.run_host(fresh)
-        self.assertEqual(result.returncode, 0)
-        out = '\n'.join(self.lines(result))
-        self.assertIn("a check failed in step 'apply order'", out)
-        self.assertIn('engine swap order left as it was', out)
-        self.assertEqual(swap_rows(disk), swaps_before)
-        self.assertIn('FH2_EnginePower', table_names(disk))  # the power table is kept
-        self.assert_no_scratch(disk)
+        run = self.run_plugin(fresh)
+        self.assertEqual(run.returned, [True])
+        self.assert_logged(run, "A check failed in the step 'apply order': a car would have two rows")
+        self.assert_logged(run, 'The engine swap order did not change.')
+        self.assertEqual(swap_rows(fresh), swaps_before)
+        self.assertIn('FH2_EnginePower', table_names(fresh))  # the power table is kept
+        self.assert_no_scratch(fresh)
 
     def test_rejects_wrong_api_versions_and_sizes(self):
         _, con = clone('swaps')
         before = snapshot(con)
-        for flag in ('badsize', 'badversion'):
-            with self.subTest(flag):
-                result, disk = self.run_host(con, flag)
-                self.assertEqual(result.returncode, 4, flag)
-                self.assertEqual(snapshot(disk), before)
-        result, _ = self.run_host(con, 'badcontext')
-        self.assertEqual(result.returncode, 3)
+        for wrong in ({'frame_size': 40}, {'api_version': 2}):
+            with self.subTest(wrong):
+                run = self.run_plugin(con, **wrong)
+                self.assertEqual((run.initialized, run.returned), (True, [False]))
+                self.assertEqual(snapshot(con), before)
+        run = self.run_plugin(con, context_version=2)
+        self.assertEqual((run.initialized, run.returned), (False, []))
+        run = self.run_plugin(con, frame_size=4096)  # a later host can add fields
+        self.assertEqual(run.returned, [True])
 
     def test_large_ids_survive(self):
         # The mod gives swap rows Ids above 2**30; they must not be truncated.
         _, con = clone('swaps')
-        self.assertGreater(con.execute('SELECT MAX(Id) FROM List_UpgradeEngine').fetchone()[0], 2 ** 30)
-        result, disk = self.run_host(con)
-        self.assertEqual(result.returncode, 0)
-        self.assertEqual(disk.execute('SELECT COUNT(*) FROM List_UpgradeEngine').fetchone()[0],
-                         con.execute('SELECT COUNT(*) FROM List_UpgradeEngine').fetchone()[0])
-
+        ids = [r[0] for r in con.execute('SELECT Id FROM List_UpgradeEngine ORDER BY Id')]
+        self.assertGreater(ids[-1], 2 ** 30)
+        self.assertEqual(self.run_plugin(con).returned, [True])
+        self.assertEqual([r[0] for r in con.execute('SELECT Id FROM List_UpgradeEngine ORDER BY Id')], ids)
 
 
 # ---- the offline catalog tool ---------------------------------------------------------
@@ -1107,45 +1089,47 @@ class CatalogTool(Checks):
 # ---- the Windows DLL --------------------------------------------------------------------
 
 class BuildScript(unittest.TestCase):
-    """Cross-builds the DLL with clang (and with Zig when FH2_ZIG names it) and inspects it."""
+    """Builds with the zig that FH2_ZIG names, and inspects the game DLL."""
 
-    def build(self, *args):
+    def zig(self):
+        zig = os.environ.get('FH2_ZIG')
+        if not zig:
+            self.skipTest('set FH2_ZIG to the zig 0.17.1 program to test the build')
+        return zig
+
+    def test_game_dll(self):
+        zig = self.zig()
         directory = Path(tempfile.mkdtemp(prefix='ep_build_'))
         self.addCleanup(shutil.rmtree, directory, True)
-        result = subprocess.run([sys.executable, str(PLUGIN / 'build.py')] + list(args) + ['--out', str(directory)],
+        result = subprocess.run([sys.executable, str(PLUGIN / 'build.py'), zig, '--out', str(directory)],
                                 capture_output=True, text=True, cwd=str(PLUGIN))
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        return directory / 'EO_EnginePower.dll'
-
-    def check_dll(self, dll):
+        dll = directory / 'EO_EnginePower.dll'
         self.assertLess(dll.stat().st_size, 200 * 1024)
         info = pe_info.read(dll)
         self.assertEqual(info['machine'], 0x8664)
         self.assertEqual(info['exports'], ['FH2PluginDatabaseUpdate', 'FH2PluginInitialize'])
         self.assertEqual({k.lower(): sorted(v) for k, v in info['imports'].items()},
-                         {'kernel32.dll': ['GetPrivateProfileIntW', 'GetTickCount64']})
+                         {'kernel32.dll': ['GetPrivateProfileStringW', 'GetProcessHeap', 'GetTickCount64',
+                                           'HeapAlloc', 'HeapFree']})
         self.assertEqual(info['dll_characteristics'] & 0x140, 0x140, 'ASLR and DEP must be on')
+        self.assertIn('0.0.1'.encode('utf-16-le'), dll.read_bytes(), 'the version resource')
         self.assertFalse(dll.with_suffix('.lib').exists(), 'no import library next to the DLL')
-
-    def test_clang_build(self):
-        if not all(shutil.which(t) for t in ('clang', 'lld-link', 'llvm-dlltool')):
-            self.skipTest('clang, lld-link and llvm-dlltool are not all on PATH')
-        first = self.build('--clang')
-        self.check_dll(first)
-        second = self.build('--clang')
-        self.assertEqual(first.read_bytes(), second.read_bytes(), 'the build must be reproducible')
-
-    def test_zig_build(self):
-        zig = os.environ.get('FH2_ZIG')
-        if not zig:
-            self.skipTest('set FH2_ZIG to the zig executable to test the Zig build')
-        self.check_dll(self.build(zig))
 
     def test_needs_a_toolchain_argument(self):
         result = subprocess.run([sys.executable, str(PLUGIN / 'build.py')], capture_output=True, text=True,
                                 cwd=str(PLUGIN))
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('zig', result.stderr)
+
+
+class GeneratedModel(unittest.TestCase):
+    def test_model_zig_matches_model_py(self):
+        zig = os.environ.get('FH2_ZIG')
+        if not zig or importlib.util.find_spec('py2many') is None:
+            self.skipTest('set FH2_ZIG and install py2many 0.9 to test the generated file')
+        self.assertEqual(gen_model.generate(zig), (PLUGIN / 'src' / 'model.zig').read_text(encoding='utf-8'),
+                         'run: python gen_model.py /path/to/zig')
 
 
 class GraphLimits(Checks):

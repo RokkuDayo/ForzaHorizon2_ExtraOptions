@@ -4,13 +4,13 @@
     python tools/check_sim_peaks.py gamedbRC.slt --list
 
 Data_Car keeps SimPeakPower (tenths of a kW) and SimPeakTorque (hundreds of N*m) for the
-stock car. This runs the same SQL the plugin uses, but on the stock parts only (rows with
+stock car. This runs the same code as the plugin, but on the stock parts only (rows with
 IsStock = 1), and compares the peak power and peak torque of each car's stock engine with
 those two columns. The stock engine of a turbo car is run with its stock turbo, and so on.
 docs/ENGINE_POWER_MODEL.md says what the result shows and what it does not.
 
 The database is opened read-only in a private in-memory copy.
-Needs Python 3.10 or newer and nothing else.
+Needs Python 3.10 or newer and Zig 0.17.1 (see engine_power.py).
 """
 import argparse
 import sqlite3
@@ -24,7 +24,7 @@ PLUGIN = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PLUGIN))
 import runner  # noqa: E402
 
-# the tables that engine_power.sql reads rows from
+# the part tables that the plugin reads
 STOCK_TABLES = ('Camshaft', 'Displacement', 'Exhaust', 'FuelSystem', 'Ignition', 'Intake', 'Intercooler',
                 'Manifold', 'OilCooling', 'PistonsCompression', 'Valves', 'TurboSingle', 'TurboTwin',
                 'TurboQuad', 'CSC', 'DSC')

@@ -1,7 +1,7 @@
 """Deterministic VERSIONINFO resource for the EO Engine Power plugin."""
 import struct
 
-VERSION = "1.1.1"
+VERSION = "0.0.1"
 
 
 def version_resource():

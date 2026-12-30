@@ -1,16 +1,13 @@
-"""Checks engine_power.sql against what the game's SQLite 3.6.19 can parse.
+"""Checks the SQL of the plugin against what the game's SQLite 3.6.19 can parse.
 
 Static checks cannot replace running the plugin in the game, but they catch the
 usual traps: features added to SQLite after 2009. The functions a statement
 really calls are taken from SQLite's own authorizer hook, not from a regex.
+The statements are the ones that the plugin prepares, in order. Get them with
+runner.run_plugin(con, sql_log=a_list).
 """
 import re
 import sqlite3
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import sql_expand  # noqa: E402
 
 # Scalar and aggregate functions that exist in SQLite 3.6.19 and are used here.
 ALLOWED_FUNCTIONS = {'min', 'max', 'count', 'sum', 'coalesce', 'round', 'abs', 'length', 'nullif',
@@ -50,10 +47,10 @@ def _top_level_from(sql):
 
 def static_problems(statements):
     problems = []
-    for index, st in enumerate(statements):
-        text = re.sub(r"'[^']*'", "''", st.sql)  # ignore string literals
-        where = 'statement %d (%s)' % (index, st.step)
-        if not st.sql.isascii():
+    for index, sql in enumerate(statements):
+        text = re.sub(r"'[^']*'", "''", sql)  # ignore string literals
+        where = 'statement %d (%s)' % (index, sql[:40])
+        if not sql.isascii():
             problems.append('%s: non-ASCII text' % where)
         for pattern, label in FORBIDDEN:
             if re.search(pattern, text, flags=re.I):
@@ -65,13 +62,16 @@ def static_problems(statements):
         for term_count in (len(re.findall(r'\bUNION\b', text, flags=re.I)) + 1,):
             if term_count > 500:
                 problems.append('%s: more than 500 compound SELECT terms' % where)
-        if len(st.sql) > 4000:
+        if len(sql) > 4000:
             problems.append('%s: statement longer than 4000 characters' % where)
     return problems
 
 
-def functions_used(con, statements, phase):
-    """Run the phase on `con` while recording every SQL function that gets prepared."""
+def functions_used(con, statements):
+    """Run the statements on `con` and record every SQL function that SQLite prepares.
+
+    Give a copy of the database from before the plugin ran.
+    """
     seen, recursive = set(), []
 
     def authorizer(action, arg1, arg2, database, source):
@@ -81,21 +81,11 @@ def functions_used(con, statements, phase):
             recursive.append(arg1)
         return sqlite3.SQLITE_OK
 
+    con.isolation_level = None  # the statements contain their own SAVEPOINT
     con.set_authorizer(authorizer)
     try:
-        for st in statements:
-            if st.phase != phase:
-                continue
-            if st.when == 'reverse':
-                continue
-            cur = con.execute(st.sql)
-            cur.fetchall()
+        for sql in statements:
+            con.execute(sql).fetchall()
     finally:
         con.set_authorizer(None)
     return seen, recursive
-
-
-if __name__ == '__main__':
-    found = static_problems(sql_expand.load())
-    print('\n'.join(found) if found else 'static lint: no problems')
-    sys.exit(1 if found else 0)

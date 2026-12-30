@@ -17,7 +17,7 @@ is compared under its own stock aspiration only (an engine that comes with a sin
 single-turbo option, and so on).
 
 The database is opened read-only in a private in-memory copy.
-Needs Python 3.10 or newer and nothing else.
+Needs Python 3.10 or newer and Zig 0.17.1 (see engine_power.py).
 """
 import argparse
 import sqlite3

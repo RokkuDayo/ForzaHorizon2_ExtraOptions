@@ -1,80 +1,83 @@
-"""Build EO_EnginePower.dll with Python 3.10+ and Zig 0.15.2 (or plain clang).
+"""Build Engine Power with Python 3.10 or newer and Zig 0.17.1.
 
-Usage:
-    python build.py /path/to/zig            build with Zig, like the other plugins
-    python build.py --clang                 use clang, lld-link and llvm-dlltool from PATH
-    python build.py ... --out DIR           write the DLL to DIR instead of dist/
+    python build.py /path/to/zig             dist/EO_EnginePower.dll, for the game
+    python build.py /path/to/zig --native    build/native/, for this computer
+    python build.py ... --out DIR            write the result to DIR instead
 
-The DLL is written to dist/EO_EnginePower.dll. Intermediate files stay in build/.
-engine_power.sql is turned into build/engine_power_sql.h first; the DLL embeds it.
-With --clang the Win32 declarations come from tests/winstub/windows.h (a stand-in
-that only declares what this plugin uses), so no Windows SDK is needed.
+The tests and tools/engine_power.py load the library that --native makes. It runs
+the same plugin code as the game DLL. Intermediate files go to build/.
+The model (model.py) is already translated to src/model.zig. See gen_model.py.
 """
 import argparse
-from pathlib import Path
+import platform
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
-import sql_expand
 from version_resource import version_resource
 
 FOLDER = Path(__file__).resolve().parent
+ZIG_SERIES = '0.17.'  # Zig changes its language between minor versions
 
 
-def find_tools(args):
-    if args.clang:
-        names = {'compiler': 'clang', 'linker': 'lld-link', 'dlltool': 'llvm-dlltool'}
-        found = {key: shutil.which(name) for key, name in names.items()}
-        missing = [names[key] for key, path in found.items() if not path]
-        if missing:
-            sys.exit('--clang needs these programs on PATH: ' + ', '.join(missing))
-        return ([found['compiler']], [found['linker']], [found['dlltool']],
-                ['-I', str(FOLDER / 'tests' / 'winstub')])
-    zig = args.zig.resolve()
-    if not zig.exists():
-        sys.exit('zig not found: %s' % zig)
-    return ([str(zig), 'clang'], [str(zig), 'lld-link'], [str(zig), 'dlltool'],
-            ['-isystem', str(zig.parent / 'lib/include'),
-             '-isystem', str(zig.parent / 'lib/libc/include/any-windows-any')])
+def native_name():
+    """The file name of the library that --native makes on this computer."""
+    if sys.platform == 'win32':
+        return 'EO_EnginePower.dll'
+    return 'libengine_power.' + ('dylib' if sys.platform == 'darwin' else 'so')
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('zig', nargs='?', type=Path, help='path to zig (zig.exe on Windows)')
-    parser.add_argument('--clang', action='store_true', help='use clang, lld-link and llvm-dlltool from PATH')
-    parser.add_argument('--out', type=Path, help='output folder (default: dist next to this script)')
-    args = parser.parse_args()
-    if bool(args.zig) == args.clang:
-        parser.error('give the path to zig, or --clang')
-    compiler, linker, dlltool, headers = find_tools(args)
+def host_target():
+    """A Linux target that uses the C library of Zig, so that no system headers are needed."""
+    if not sys.platform.startswith('linux'):
+        return []
+    machine = {'x86_64': 'x86_64', 'amd64': 'x86_64', 'aarch64': 'aarch64', 'arm64': 'aarch64'}
+    name = platform.machine().lower()
+    if name not in machine:
+        return []
+    libc = 'gnu' if platform.libc_ver()[0] == 'glibc' else 'musl'
+    return ['-target', '%s-linux-%s' % (machine[name], libc)]
 
+
+def command(zig, output, windows):
     build = FOLDER / 'build'
-    output = args.out.resolve() if args.out else FOLDER / 'dist'
-    build.mkdir(exist_ok=True)
+    common = [str(zig), 'build-lib', '-dynamic', '-O', 'ReleaseSafe', '-fsingle-threaded', '-mcpu=baseline',
+              '--cache-dir', str(build / 'zig-cache')]
+    source = str(FOLDER / 'src' / 'plugin.zig')
+    if windows:
+        resource = build / 'version.res'
+        resource.write_bytes(version_resource())
+        return common + ['-target', 'x86_64-windows-gnu', '-fstrip', '-fentry=DllMainCRTStartup', '-lkernel32',
+                         '-fno-emit-implib', '--name', 'EO_EnginePower', '-femit-bin=' + str(output), source,
+                         str(resource)]
+    return common + host_target() + ['-lc', '--name', 'engine_power', '-femit-bin=' + str(output), source,
+                                     str(FOLDER / 'sdk' / 'native_host.c')]
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('zig', help='path to the zig 0.17.1 program')
+    parser.add_argument('--native', action='store_true', help='build for this computer instead of the game')
+    parser.add_argument('--out', type=Path, help='output folder (default: dist, or build/native with --native)')
+    args = parser.parse_args(argv)
+    zig = shutil.which(args.zig)
+    if not zig:
+        sys.exit('zig not found: %s' % args.zig)
+    zig = Path(zig).resolve()
+    version = subprocess.run([str(zig), 'version'], capture_output=True, text=True, check=True).stdout.strip()
+    if not version.startswith(ZIG_SERIES):
+        sys.exit('build.py needs Zig 0.17.1. This zig is version %s.' % version)
+
+    default = FOLDER / 'build' / 'native' if args.native else FOLDER / 'dist'
+    output = (args.out.resolve() if args.out else default)
     output.mkdir(parents=True, exist_ok=True)
-
-    header = build / 'engine_power_sql.h'
-    statements = sql_expand.load()
-    header.write_text(sql_expand.c_header(statements), encoding='utf-8', newline='\n')
-    resource = build / 'version.res'
-    resource.write_bytes(version_resource())
-    library = build / 'kernel32.lib'
-    subprocess.run(dlltool + ['-m', 'i386:x86-64', '-d', str(FOLDER / 'sdk' / 'kernel32.def'),
-                              '-l', str(library)], check=True)
-
-    obj = build / 'EO_EnginePower.obj'
-    dll = output / 'EO_EnginePower.dll'
-    command = compiler + ['-target', 'x86_64-w64-windows-gnu', '-c', '-ffreestanding', '-fno-builtin',
-                          '-fno-stack-protector', '-fms-extensions', '-funwind-tables', '-O2',
-                          '-Wall', '-Wextra', '-Werror', '-D_WIN32_WINNT=0x0601',
-                          '-I', str(FOLDER / 'sdk'), '-I', str(build)] + headers
-    subprocess.run(command + [str(FOLDER / 'EO_EnginePower.c'), '-o', str(obj)], check=True)
-    subprocess.run(linker + ['/dll', '/entry:DllMain', '/machine:x64', '/nodefaultlib', '/dynamicbase',
-                             '/nxcompat', '/Brepro', '/out:' + str(dll),
-                             '/implib:' + str(build / 'EO_EnginePower.lib'), str(obj), str(resource),
-                             str(library)], check=True)
-    print(dll)
+    (FOLDER / 'build').mkdir(exist_ok=True)
+    result = output / (native_name() if args.native else 'EO_EnginePower.dll')
+    windows = not args.native or sys.platform == 'win32'
+    subprocess.run(command(zig, result, windows), check=True)
+    print(result)
+    return result
 
 
 if __name__ == '__main__':
