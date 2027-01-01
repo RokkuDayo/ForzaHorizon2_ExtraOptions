@@ -26,6 +26,8 @@ typedef unsigned char (*Mount)(void *, const ArchiveString *, void **, unsigned,
 
 static unsigned char *image;
 static int fm5_archives;
+// Fast & Furious (fh2ff/fh2ff_media.c): FH2's code at the 27 Jul 2015 exe's addresses.
+static int fh2ff_archives;
 static unsigned mounted_count;
 static unsigned char scanned[128];
 
@@ -218,7 +220,7 @@ int addon_archives_prepare_io(void) {
     AcquireSRWLockExclusive(&io_lock);
     int ready = io_hook_ready;
     if (!ready && image) {
-        void *volatile *slot = (void *volatile *)(image + (fm5_archives?0x101bf60:0x1dd1148));
+        void *volatile *slot = (void *volatile *)(image + (fm5_archives?0x101bf60:fh2ff_archives?0x1df8150:0x1dd1148));
         DWORD protection;
         if (VirtualProtect((void *)slot, sizeof(void *), PAGE_READWRITE, &protection)) {
             original_open = (OpenArchive)*slot;
@@ -231,7 +233,7 @@ int addon_archives_prepare_io(void) {
         }
     }
     if(!ansi_hook_ready && image){
-        void *volatile *slot=(void *volatile *)(image+(fm5_archives?0x101bfd0:0x1dd11b0));
+        void *volatile *slot=(void *volatile *)(image+(fm5_archives?0x101bfd0:fh2ff_archives?0x1df81b0:0x1dd11b0));
         DWORD protection;
         if(*slot && VirtualProtect((void *)slot,sizeof(void *),PAGE_READWRITE,&protection)){
             original_ansi_open=(OpenAnsi)*slot;
@@ -421,14 +423,14 @@ static int mount_archive(void *filesystem, const wchar_t *physical, const wchar_
         serial /= 10;
     }
     ArchiveString archive_file = {backing, 0, sizeof(backing) - 1, sizeof(backing) + 15};
-    Allocate allocate = (Allocate)(image + (fm5_archives?0x1cdbb0:0x3229c0));
+    Allocate allocate = (Allocate)(image + (fm5_archives?0x1cdbb0:fh2ff_archives?0x3286d0:0x3229c0));
     void *storage = allocate(fm5_archives?0x188:0x1e8);
     if (!storage) {
         archive_log(physical, "ZIP allocation failed; mod index=", addon);
         HeapFree(GetProcessHeap(), 0, path);
         return 0;
     }
-    void *volume = ((ConstructZip)(image + (fm5_archives?0x78dc50:0x11dfda0)))(storage, &archive_file, &source, 0x8000001b,
+    void *volume = ((ConstructZip)(image + (fm5_archives?0x78dc50:fh2ff_archives?0x1205c20:0x11dfda0)))(storage, &archive_file, &source, 0x8000001b,
                                                        offset, span, entries);
     void **methods = *(void ***)volume;
     ((Reference)methods[(fm5_archives?0x08:0x10) / 8])(volume);
@@ -523,9 +525,10 @@ int addon_archives_mount(void *filesystem) {
 }
 
 void addon_archives_bind_fm5(unsigned char *base){addon_archives_bind(base);fm5_archives=1;}
+void addon_archives_bind_fh2ff(unsigned char *base){addon_archives_bind(base);fh2ff_archives=1;}
 
 void addon_archives_bind(unsigned char *base) {
-    fm5_archives=0;
+    fm5_archives=fh2ff_archives=0;
     if (image != base) {
         io_hook_ready = ansi_hook_ready = 0;
     }

@@ -134,7 +134,7 @@ static void load_directory(void) {
 #else
         context->adapter = FH2_PLUGIN_MEZCAL;
 #endif
-        context->game_image_size = addons_is_fm5()?0x279d000:GAME_IMAGE_SIZE;
+        context->game_image_size = addons_is_fh2ff()?0x3a89000:addons_is_fm5()?0x279d000:GAME_IMAGE_SIZE;
         context->game_image = game;
         context->plugin_module = module;
         context->plugins_directory = entry->folder;
@@ -228,7 +228,9 @@ void plugins_database_ready(void *database) {
     // Called by the native game database handoff, never the loader worker.
     current_database=database;
     ++database_generation;
-    if(database && configured){
+    // Fast & Furious loads plugins at the game's first UI page (fh2ff.c), not here: a plugin loaded later gets
+    // the database on its next vehicle update.
+    if(database && configured && !addons_is_fh2ff()){
         // The merge has committed and enabled successful mod media, but the
         // native database factory has not yet returned to its menu consumers.
         // LoadLibrary/initializers stay on the existing deferred worker.
@@ -304,6 +306,20 @@ void plugins_vehicle_update(void *car, float dt) {
     FH2PluginVehicleFrame frame = {sizeof(frame), enabled, car, buttons, dt, plugin_flash};
     for (Plugin *p = InterlockedCompareExchangePointer((void *volatile *)&loaded, NULL, NULL);
          p; p = p->next) {
+        FH2PluginVehicleUpdateFn callback = (FH2PluginVehicleUpdateFn)(uintptr_t)
+            InterlockedCompareExchangePointer((void *volatile *)&p->vehicle_update, NULL, NULL);
+        if (callback) callback(&frame);
+    }
+}
+
+// A title profile's own vehicle frame (Fast & Furious: its pad and driving state, read by fh2ff_mods.c); no flash.
+static int WINAPI no_flash(void) { return 0; }
+void plugins_vehicle_frame(void *car, float dt, int enabled, unsigned buttons) {
+    if(!car)return;
+    update_plugin_databases();
+    if(!InterlockedCompareExchange(&vehicle_callbacks,0,0))return;
+    FH2PluginVehicleFrame frame = {sizeof(frame), enabled != 0, car, buttons, dt, no_flash};
+    for (Plugin *p = InterlockedCompareExchangePointer((void *volatile *)&loaded, NULL, NULL); p; p = p->next) {
         FH2PluginVehicleUpdateFn callback = (FH2PluginVehicleUpdateFn)(uintptr_t)
             InterlockedCompareExchangePointer((void *volatile *)&p->vehicle_update, NULL, NULL);
         if (callback) callback(&frame);
