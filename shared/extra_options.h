@@ -6,7 +6,7 @@
 #include <windows.h>
 
 #define MOD_NAME "Forza Horizon 2 Extra Options"
-#define MOD_VERSION "0.7.0"
+#define MOD_VERSION "0.7.1"
 #define MOD_INI_NAME L"FH2_ExtraOptions.ini"
 #define MOD_LOG_NAME L"FH2_ExtraOptions.log"
 #define GAME_EXE_NAME L"forza_durango_release_final.exe"
@@ -49,7 +49,8 @@ typedef enum {
     GROUP_ENGINE_SWAPS,
     GROUP_LAUNCH_CONTROL,
     GROUP_STATUS_NOTICE,
-    GROUP_ISLAND_FESTIVAL
+    GROUP_ISLAND_FESTIVAL,
+    GROUP_FAVORITES
 } PatchGroup;
 
 typedef struct {

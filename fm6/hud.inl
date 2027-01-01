@@ -316,9 +316,9 @@ static void inspect(Byte *obj,void **out) {
     int photo=text_find(prefix,sizeof(prefix),"ForzaUI.F730_PhotoMode")!=NULL;
     unsigned wheels=wheel_template(prefix,sizeof(prefix));
     int makes=wheels || text_find(prefix,sizeof(prefix),"ForzaUI.Scenes.F111_ModelSelect");
-    int favorites=text_find(prefix,sizeof(prefix),"ForzaUI.F113_CarSortFilter") ||
+    int favorites=favorites_enabled() && (text_find(prefix,sizeof(prefix),"ForzaUI.F113_CarSortFilter") ||
         (text_find(prefix,sizeof(prefix),"<ResourceDictionary") &&
-         memory_is_writable(res.data,res.length) && text_find(res.data,res.length,"<DataTemplate x:Key=\"ModelItemTemplate\""));
+         memory_is_writable(res.data,res.length) && text_find(res.data,res.length,"<DataTemplate x:Key=\"ModelItemTemplate\"")));
     if (!home && !drivers && !favorites && !assist && !makes && !photo && !audio && !pause && !video && !text_find(prefix,sizeof(prefix),"x:Class=\"ForzaUI.Scenes.WPF.HudOptions\"")) return;
     AcquireSRWLockExclusive(&page_lock);
     /* The extended Video XAML exceeds the stock buffer. Return a native
@@ -344,7 +344,7 @@ static void inspect(Byte *obj,void **out) {
     }
     size_t len=res.length+(photo?sizeof(grid_overlay)+20480:wheels?32768:video?3072:0);
     char *copy=HeapAlloc(GetProcessHeap(),0,len*2);
-    if (copy && memory_read(res.data,copy,res.length) && (!text_find(copy,res.length,assist?"EoLaunchControl":favorites?"EoFavorite":makes?(wheels?"EoMakePanel":"EoFavoriteLegend"):photo?"EoPhotoDriver":audio?"EaRows":pause?"EoVideo":video?"EoBrightness":"EoFovDriver"))) {
+    if (copy && memory_read(res.data,copy,res.length) && (!text_find(copy,res.length,assist?"EoLaunchControl":favorites?"EoFavorite":makes?(wheels?"EoMakePanel":favorites_enabled()?"EoFavoriteLegend":"EoShowRecommendations"):photo?"EoPhotoDriver":audio?"EaRows":pause?"EoVideo":video?"EoBrightness":"EoFovDriver"))) {
         if (video || wheels || photo) {
             for (size_t i=res.length;i<len;++i) copy[i]=' ';
             Byte *array=NULL;
@@ -359,7 +359,7 @@ static void inspect(Byte *obj,void **out) {
                 if (array) release_ui(array);
                 log_append(photo?"FM6: keeping native Photo Mode resource.\r\n":wheels?"FM6: keeping native parts page.\r\n":"FM6: keeping native Video resource.\r\n");
             }
-        } else if (layout(copy,len,copy+len) && memory_is_writable(res.data,len) && (pause || favorites || (assist ? register_launch() : makes ? (register_recommendations() && register_favorite() && ((!make_key && !make_pad) || register_makes(0))) : audio ? register_audio() : register_hud()))) {
+        } else if (layout(copy,len,copy+len) && memory_is_writable(res.data,len) && (pause || favorites || (assist ? register_launch() : makes ? (register_recommendations() && (!favorites_enabled() || register_favorite()) && ((!make_key && !make_pad) || register_makes(0))) : audio ? register_audio() : register_hud()))) {
             memory_copy(res.data,copy,len);
             log_append(favorites ? "FM6: installed favorites layout.\r\n" : assist ? "FM6: installed Launch Control assist.\r\n" : makes ? "FM6: installed manufacturer grid.\r\n" : audio ? "FM6: installed Audio sliders.\r\n" : pause ? "FM6: installed pause Video tab.\r\n" : "FM6: installed HUD FOV and drift camera controls.\r\n");
         } else log_append("FM6: UI layout or descriptors incompatible. Keeping original resource.\r\n");

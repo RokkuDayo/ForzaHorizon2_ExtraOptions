@@ -7,6 +7,11 @@ static SRWLOCK lock = SRWLOCK_INIT;
 static wchar_t ini_path[PATH_CAPACITY];
 static FavoriteCar *cars;
 static unsigned count, capacity;
+static int enabled_at_startup = 1;
+
+int favorites_enabled(void) {
+    return enabled_at_startup;
+}
 
 static int reserve(unsigned n) {
     if (n <= capacity) return 1;
@@ -87,8 +92,14 @@ void favorites_open_ini(const wchar_t *directory, const wchar_t *ini) {
     int mixed = 0;
     count = 0;
     ini_path[0] = 0;
-    if (!directory || !path_join(ini_path, directory, ini) ||
-        !favorites_section(ini_path, favorite_row, NULL, NULL, &mixed)) {
+    int valid_path = directory && path_join(ini_path, directory, ini);
+    enabled_at_startup = !valid_path || GetPrivateProfileIntW(L"Favorites", L"Enabled", 1, ini_path) != 0;
+    if (!enabled_at_startup) {
+        ini_path[0] = 0;
+        ReleaseSRWLockExclusive(&lock);
+        return;
+    }
+    if (!valid_path || !favorites_section(ini_path, favorite_row, NULL, NULL, &mixed)) {
         count = 0;
         ini_path[0] = 0;
         log_append("FAVORITES: invalid INI entries. Files retained.\r\n");

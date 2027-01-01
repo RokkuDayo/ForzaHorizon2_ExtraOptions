@@ -56,9 +56,12 @@ static int scan(File *file, const char *text, unsigned game) {
             ++line;
         if (line == end || *line == ';' || *line == '#') continue;
         // Garage copies are dynamic and must not consume the template row budget.
-        if ((game == INI_FH2 || game == INI_FM5) && *line != '[' && file->count &&
-            (IS(&file->rows[section], "In-game") || IS(&file->rows[section], "Favorites")))
-            continue;
+        if (*line != '[' && file->count) {
+            Row *header = &file->rows[section];
+            if ((game == INI_FH2 || game == INI_FM5) && IS(header, "In-game")) continue;
+            if (IS(header, "Favorites") && end - line >= 9 &&
+                match(&(Row){.name = line, .length = 9}, "Favorite.", 9)) continue;
+        }
         if (file->count >= MAX_ROWS) return 0;
         int header = *line == '[';
         if (header) ++line;

@@ -110,7 +110,7 @@ static size_t edit_xaml(const char *s,size_t n,char *out,size_t capacity,const E
 #define FM5_STAR_MASK "><Rectangle.OpacityMask><ImageBrush ImageSource=\"/Textures/Data_Bound/UI_Symbols/Star_Full.png\" " \
     "Stretch=\"Uniform\"/></Rectangle.OpacityMask></Rectangle>"
 size_t fm5_manufacturer_xaml(const char *s,size_t n,char *out,size_t capacity){
-    if(image && !text_find(s,n,"EoFavorite")){
+    if(favorites_enabled() && image && !text_find(s,n,"EoFavorite")){
         if(text_find(s,n,"x:Class=\"ForzaUI.F113_CarFilter\"")){
             static const char before[]="<local:SpinnerControl x:Name=\"Spinner_Misc_Favorites\" Label=\"";
             static const char after[]="\" ItemsSource=\"{Binding Values}\" Focusable=\"True\" "
@@ -173,7 +173,7 @@ size_t fm5_manufacturer_xaml(const char *s,size_t n,char *out,size_t capacity){
         "<TextBlock Margin=\"10,0,40,0\" Text=\"";
     static const char end[]="\" Style=\"{StaticResource HelpBaseTextBlockStyle}\"/>";
     char legend[sizeof(current)+sizeof(icon)+128+sizeof(end)];
-    if(text_find(s,n,current)){
+    if(favorites_enabled() && text_find(s,n,current)){
         memory_copy(legend,current,sizeof(current)-1);
         memory_copy(legend+sizeof(current)-1,icon,sizeof(icon)-1);
         size_t offset=sizeof(current)+sizeof(icon)-2;

@@ -21,6 +21,7 @@ static unsigned garage_slot(Byte *manager) {
 }
 
 void garage_favorites_enter(void) {
+    if (!favorites_enabled()) return;
     active_slot = garage_slot(((Byte * (*)(void))(game + 0xced510))());
 }
 
@@ -84,6 +85,7 @@ static void **read_star(void **out, Property *property, void *row) {
 }
 
 size_t garage_star(const char *text, size_t length, char *out, size_t capacity) {
+    if (!favorites_enabled()) return 0;
     const char *at = text_find_unique(
         text, length, "<local:FZMaterial ImageSource=\"/ForzaUI;component/Textures/Anthem/A_Garage.png\"");
     static const char icon[] =
@@ -253,7 +255,7 @@ static void patch(unsigned i, unsigned rva, unsigned n) {
     accepted[i][0] = old[i];
     accepted[i][1] = code[i];
     garage_favorite_patches[i] = (PatchDefinition){
-        rva, 0, n, GROUP_VIDEO_OPTIONS, "garage_favorites", old[i], code[i], code[i], accepted[i], 2};
+        rva, 0, n, GROUP_FAVORITES, "garage_favorites", old[i], code[i], code[i], accepted[i], 2};
 }
 
 void garage_favorites_prepare(Byte *base) {

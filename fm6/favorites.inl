@@ -179,6 +179,14 @@ static int favorite_layout(char *src,size_t capacity,char *dst,size_t *size,int 
             n+=total;
         }
     }
+    if (!favorites_enabled()) {
+        if (kind != 3) return 0;
+        if (make_key || make_pad) return make_layout(src, capacity, dst, n);
+        if (n == *size) return 0;
+        memory_copy(src, dst, n);
+        for (size_t i = n; i < capacity; ++i) src[i] = ' ';
+        return 1;
+    }
     const char *insert = star;
     char translated[sizeof(filter) + sizeof(legend) + 512];
     if (kind != 1) {

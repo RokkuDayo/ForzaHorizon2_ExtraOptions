@@ -6,6 +6,7 @@
 typedef struct {
     unsigned slot, id, model;
 } FavoriteCar;
+int favorites_enabled(void);
 void favorites_open_ini(const wchar_t *directory, const wchar_t *ini);
 int favorites_contains(FavoriteCar car);
 int favorites_set(FavoriteCar car, int enabled);

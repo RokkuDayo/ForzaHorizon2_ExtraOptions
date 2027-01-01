@@ -21,6 +21,7 @@
 #include "fh2/speed_zone.h"
 #include "fh2/manufacturer_jump.h"
 #include "fh2/garage_favorites.h"
+#include "shared/favorites.h"
 #include "fh2/presentation_controls.h"
 #include "fh2/driver_options.h"
 #include "fh2/audio_volume.h"
@@ -386,6 +387,8 @@ static int patch_group_enabled(PatchGroup group, const ModOptions *options) {
         return options->all_engine_swaps;
     case GROUP_CAMERA_FOV:
     case GROUP_ADDONS:
+    case GROUP_FAVORITES:
+        return favorites_enabled();
     case GROUP_VIDEO_OPTIONS:
         return 1;
     case GROUP_PHOTO_SAMPLING:

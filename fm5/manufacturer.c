@@ -946,7 +946,7 @@ unsigned fm5_manufacturer_prepare(unsigned char *base, Fm5Site *sites, void (*lo
         }
     }
     count += prepare_value_sort(sites + count);
-    count += prepare_favorites(sites + count);
+    if (favorites_enabled()) count += prepare_favorites(sites + count);
     static const unsigned offsets[] = {0x2286198,         0x22de468 + 0x1b8, 0x22dad00 + 0x368,
                                        0x22aa2f0 + 0x488, 0x22aa2f0 + 0x4c0, 0x22aa2f0,
                                        0x22aa2f0 + 0x5b8, 0x2250d18 + 0x488, 0x2250d18 + 0x4c0,

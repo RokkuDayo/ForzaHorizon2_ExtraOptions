@@ -533,7 +533,7 @@ static int setup_settings(void) {
         !drift_call(0xb80565, relay + 3168, restore_sorted_car, 0) ||
         !drift_call(0xba8044, relay + 3200, restore_sorted_car, 0))
         return 0;
-    if (!setup_favorites() || !setup_year_label()) return 0;
+    if ((favorites_enabled() && !setup_favorites()) || !setup_year_label()) return 0;
     load_make_binding();
     if (make_key || make_pad) {
         void *apply = image + 0xc3d000, *filtered = make_apply_filters;
