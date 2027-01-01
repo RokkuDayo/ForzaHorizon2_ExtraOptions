@@ -8,6 +8,8 @@ A quality-of-life mod for the Forza titles released on the Xbox One.
 
 Extra Options implements several quality-of-life features and tweaks to all 5 Forza titles currently available for play under the [Azimuth](https://almost-there-games.itch.io/azimuth) translation layer. The main goal with this mod is to enhance the vanilla experience by implementing these changes in a way that doesn't stick out and that feel like they belong in their respective game.
 
+Builds for Mezcal's mod system will be released soon.
+
 ## Installation
 
 1. Download the [latest release](https://github.com/RokkuDayo/ForzaHorizon2_ExtraOptions/releases/latest) and close Azimuth.
