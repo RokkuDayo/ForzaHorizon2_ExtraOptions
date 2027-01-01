@@ -1,0 +1,185 @@
+{
+  "version": "0.0.1",
+  "status": "experimental",
+  "dll": {
+    "bytes": 153600,
+    "sha256": "76f79e17dfec1fa2db081956557725a7ec291ea2dc05bc75a3dae913afe9d7f8",
+    "machine": "x86-64",
+    "exports": [
+      "FH2PluginDatabaseUpdate",
+      "FH2PluginInitialize"
+    ],
+    "imports": {
+      "KERNEL32.dll": [
+        "GetPrivateProfileStringW",
+        "GetProcessHeap",
+        "GetTickCount64",
+        "HeapAlloc",
+        "HeapFree"
+      ]
+    }
+  },
+  "build": {
+    "compiler": "Zig 0.17.1",
+    "command": "python3 build.py <zig> --out <dir>",
+    "built_on": "Linux (cross-compiled)",
+    "second_build_identical": true
+  },
+  "tests": {
+    "ran": 102,
+    "failed": 0,
+    "skipped": 5,
+    "sqlite_versions": [
+      "3.6.19 (built from source on Linux)",
+      "3.55.0"
+    ],
+    "random_databases_with_same_result_as_1_1_1": 1000,
+    "dll_run_under_wine_with_sqlite_3_6_19": true,
+    "dll_values_same_as_linux_build": true,
+    "real_database_run": false,
+    "real_engine_export_included": false,
+    "seconds_large_test_database_sqlite_3_6_19": {
+      "0.0.1": 1.1,
+      "1.1.1": 2.0
+    }
+  },
+  "model_check": {
+    "computed_with": "the earlier C and SQL version 1.1.1; not run again with 0.0.1",
+    "stock_cars": {
+      "reference": "Data_Car.SimPeakPower and Data_Car.SimPeakTorque",
+      "tolerance": 0.001,
+      "cars": 353,
+      "by_stock_aspiration": {
+        "natural": {
+          "cars": 211,
+          "torque": 211,
+          "power": 210,
+          "torque_1_percent": 211,
+          "power_1_percent": 211
+        },
+        "single_turbo": {
+          "cars": 70,
+          "torque": 63,
+          "power": 69,
+          "torque_1_percent": 65,
+          "power_1_percent": 69
+        },
+        "twin_turbo": {
+          "cars": 51,
+          "torque": 50,
+          "power": 49,
+          "torque_1_percent": 51,
+          "power_1_percent": 51
+        },
+        "dsc": {
+          "cars": 20,
+          "torque": 20,
+          "power": 20,
+          "torque_1_percent": 20,
+          "power_1_percent": 20
+        },
+        "csc": {
+          "cars": 1,
+          "torque": 1,
+          "power": 1,
+          "torque_1_percent": 1,
+          "power_1_percent": 1
+        }
+      },
+      "note": "Stock parts and stock induction only: says nothing about how part gains combine or about the intercooler. Five small turbo cars have a torque peak 1.4 to 27 % too high (the boost builds up with rpm in the game)."
+    },
+    "graph_limits": {
+      "reference": "Data_Engine.EngineGraphingMaxTorque and EngineGraphingMaxPower",
+      "tolerance": 0.003,
+      "engines": 355,
+      "engines_agreeing_under_at_least_one_option": 93,
+      "engines_agreeing_on_both_limits_under_at_least_one_option": 16,
+      "agree_by_option": {
+        "none": {
+          "engines": 355,
+          "torque": 65,
+          "power": 6,
+          "both": 4
+        },
+        "single_turbo": {
+          "engines": 156,
+          "torque": 7,
+          "power": 9,
+          "both": 7
+        },
+        "twin_turbo": {
+          "engines": 174,
+          "torque": 6,
+          "power": 5,
+          "both": 3
+        },
+        "csc": {
+          "engines": 83,
+          "torque": 0,
+          "power": 2,
+          "both": 0
+        },
+        "dsc": {
+          "engines": 133,
+          "torque": 6,
+          "power": 3,
+          "both": 2
+        }
+      },
+      "agree_with_stock_induction_under_stock_aspiration": {
+        "natural": {
+          "engines": 212,
+          "torque": 65,
+          "power": 5,
+          "both": 4
+        },
+        "single_turbo": {
+          "engines": 71,
+          "torque": 22,
+          "power": 1,
+          "both": 0
+        },
+        "twin_turbo": {
+          "engines": 51,
+          "torque": 14,
+          "power": 1,
+          "both": 0
+        },
+        "dsc": {
+          "engines": 20,
+          "torque": 8,
+          "power": 1,
+          "both": 0
+        },
+        "csc": {
+          "engines": 1,
+          "torque": 0,
+          "power": 0,
+          "both": 0
+        }
+      },
+      "note": "The other engines disagree; the data does not show which side is right for them. The intercooler term rests on very few engines."
+    },
+    "quad_turbo": "no engine has the option: the game's table has no rows",
+    "same_on_export_and_real_database": true
+  },
+  "release_metadata": {
+    "windows_version_info": true,
+    "signed": false,
+    "antivirus_checked": false
+  },
+  "in_game": {
+    "version_run": "1.1.0",
+    "runs": 1,
+    "game_sqlite_version": "3.6.19",
+    "settings": "AllEngineSwaps=1, AllTransmissionSwaps=1, SortSwaps=1, StrongestFirst=1",
+    "finished_without_error": true,
+    "plugin_ms": 6156,
+    "engines_in_power_table": 355,
+    "swap_rows_ordered": 124494,
+    "swap_list_order_checked": false,
+    "saved_swaps_checked": false,
+    "numbers_checked_against_upgrade_screen": false,
+    "note": "One launch of the earlier C and SQL build 1.1.0 on Windows. Version 0.0.1 has not run in the game."
+  }
+}
