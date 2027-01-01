@@ -1,20 +1,24 @@
-![Key art](https://i.imgur.com/KVz8DvA.png)
+![Key art](https://i.imgur.com/v3tGOl7.png)
 
 <div align="center">
 A quality-of-life mod for the Forza titles released on the Xbox One.
 </div>
 
-## Getting started
+## Intro
+
+Extra Options implements several quality-of-life features and tweaks to all 5 Forza titles currently available for play under the [Azimuth](https://almost-there-games.itch.io/azimuth) translation layer. The main goal with this mod is to enhance the vanilla experience by implementing these changes in a way that doesn't stick out and that feel like they belong in their respective game.
+
+## Installation
 
 1. Download the [latest release](https://github.com/RokkuDayo/ForzaHorizon2_ExtraOptions/releases/latest) and close Azimuth.
 2. Extract `winmm.dll`, the game INIs, and the `mods` folder and move them beside `azimuth.exe`.
 3. Launch Azimuth and your game of choice. Most of the new settings can be changed in the game itself through the vanilla setting menus.
 
-**Updating?** Keep your existing INIs and merge the `mods` folders. Extra Options adds missing settings on startup and imports older DAT settings.
+If you're updating, keep your existing INIs and merge the `mods` folders. Extra Options adds missing settings on startup and imports older DAT settings.
 
 **Linux / Wine** · Add `WINEDLLOVERRIDES="winmm.dll=n,b" %command%` to your launch options. [Linux setup guide](https://github.com/RokkuDayo/ForzaHorizon2_ExtraOptions/pull/35#issuecomment-6233015259)
 
-## Features at a glance
+## Features overview
 
 All five games support **mod loading, camera FOV adjustments, drift camera, unrestricted Photo Mode and skipping the intro**. Select a game below for its documentation or expand its section for more details.
 
