@@ -1,7 +1,7 @@
 #include "shared/garage_recovery.h"
 #include "shared/frame_present.h"
 /* FM6 retail 1.0.0.44. Based on PR 150 and Victor Alves' frontend
-   patches (LICENSE-Victor.txt). All RVAs refer to the mapped game. */
+   patches (licenses/LICENSE-Victor.txt). All RVAs refer to the mapped game. */
 #include "fm6/fm6.h"
 #include "shared/support.h"
 #include "shared/logging.h"

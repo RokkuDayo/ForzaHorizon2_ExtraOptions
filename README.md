@@ -130,7 +130,7 @@ The loader supports up to **1,024 mods** per game. It indexes installed mods and
 
 Thanks to @qiangqiang101 for the FH3 port and FH2FF support, @Trinculo54 for help with plugin loading, @byzyn4ik for Promo Quickshot and @pavankumar-dss for Launch Control.
 
-The FM6 integration builds on [Victor Alves’ Forza Motorsport Extra Options](https://github.com/victoralvesf/ForzaMotorsport_ExtraOptions). Keep the [MIT license notice](licenses/FM6-Victor.txt) with redistributed builds.
+The FM6 integration builds on [Victor Alves’ Forza Motorsport Extra Options](https://github.com/victoralvesf/ForzaMotorsport_ExtraOptions). Keep the [MIT license notice](licenses/LICENSE-Victor.txt) with redistributed builds.
 
 # AI Usage Disclosure
 Codex was used in this project to create the DLL. The actual research was done manually, mostly based on things I already toyed with in the other titles from the series, but I don't yet have the C language knowledge to code something like this fully from scratch (I was initially editing the raw executable). Leaving this here as I believe people have the right to know.

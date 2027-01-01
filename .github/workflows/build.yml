@@ -53,7 +53,7 @@ jobs:
           python fh2/plugins/weather-control/build.py $zig
           if ($LASTEXITCODE -ne 0) { throw 'Weather Control build failed' }
 
-          Copy-Item config/FH2_ExtraOptions.ini,config/FH2FF_ExtraOptions.ini,config/FM5_ExtraOptions.ini,config/FM6_ExtraOptions.ini,fm6/LICENSE-Victor.txt,config/FH3_ExtraOptions.ini dist/package
+          Copy-Item config/FH2_ExtraOptions.ini,config/FH2FF_ExtraOptions.ini,config/FM5_ExtraOptions.ini,config/FM6_ExtraOptions.ini,licenses/LICENSE-Victor.txt,config/FH3_ExtraOptions.ini dist/package
           Copy-Item release/mods dist/package -Recurse
           $mods = 'dist/package/mods/Forza Horizon 2'
           Copy-Item fh2/plugins/garage-engine-rev/dist/EO_GarageEngineRev.dll "$mods/Extra Options - Garage Revving/plugins"

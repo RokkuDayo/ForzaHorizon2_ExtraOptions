@@ -5,7 +5,7 @@ Conversion > Body Kit uses the Aero shop layout to preview kits on the car.
 Azimuth title 64F9397E supports Monument 1.0.0.44. Build with
 `--azimuth --fm5 --fm6 --fh3` and place the combined winmm.dll and
 FM6_ExtraOptions.ini next to Azimuth. No companion DLL is loaded.
-Keep LICENSE-Victor.txt with redistributed builds. Adapted from
+Keep [LICENSE-Victor.txt](../../licenses/LICENSE-Victor.txt) with redistributed builds. Adapted from
 [PR 150](https://github.com/RokkuDayo/ForzaHorizon2_ExtraOptions/pull/150).
 
 The proxy checks the executable SHA-256, mapped PE and enabled sites before
