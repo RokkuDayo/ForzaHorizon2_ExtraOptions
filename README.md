@@ -118,7 +118,7 @@ Both games offer unlocked menu and replay frame rates, cockpit motion blur, indi
 
 ## Mods and troubleshooting
 
-The loader supports up to **1,024 mods** per game. It indexes installed mods and caches merged data for faster launches. In one test with a large mod collection, loading with an empty cache dropped from 8 seconds to 1.5 seconds.
+The loader supports up to **1024 mods** per game. It indexes installed mods and caches merged data for faster launches. In one test with a large mod collection, loading with an empty cache dropped from 8 seconds to 1.5 seconds.
 
 - **Install mods** in the [folder for your game](docs/README.md). See [load order and caching](docs/common/Mods-and-Caching.md) for priorities and troubleshooting. Check the game’s `*_ExtraOptions.log` beside Azimuth for startup errors.
 - **Removing mods** · If your last car or a fitted part is missing in FH2, FH2FF, FM5 or FM6, Extra Options switches to another car at startup and preserves the original garage entry for reinstallation.
