@@ -130,6 +130,3 @@ The FM6 integration builds on [Victor Alves’ Forza Motorsport Extra Options](h
 
 # AI Usage Disclosure
 Codex was used in this project to create the DLL. The actual research was done manually, mostly based on things I already toyed with in the other titles from the series, but I don't yet have the C language knowledge to code something like this fully from scratch (I was initially editing the raw executable). Leaving this here as I believe people have the right to know.
-
-
-For the FM6 integration, ChatGPT was used to assist with code development, native camera and HUD integration, debugging, and documentation. In-game testing was performed by the FM6 contributor.
