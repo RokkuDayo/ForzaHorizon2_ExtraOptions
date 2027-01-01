@@ -7,10 +7,10 @@ A quality-of-life mod for the Forza titles released on the Xbox One.
 ## Getting started
 
 1. Download the [latest release](https://github.com/RokkuDayo/ForzaHorizon2_ExtraOptions/releases/latest) and close Azimuth.
-2. Extract `winmm.dll`, the game INIs, `mods` and the included license notice beside `azimuth.exe`. All five games use the same DLL.
-3. Launch your game. Change settings in the game menus or edit the matching INI while the game is closed. Restart after changing startup options.
+2. Extract `winmm.dll`, the game INIs, and the `mods` folder and move them beside `azimuth.exe`.
+3. Launch Azimuth and your game of choice. Most of the new settings can be changed in the game itself through the vanilla setting menus.
 
-**Updating?** Keep your existing INIs and merge the `mods` folders. Extra Options adds missing settings on startup and imports older DAT settings. If you used the standalone FM6 loader, remove `FM6ExtraOptions.dll` before updating.
+**Updating?** Keep your existing INIs and merge the `mods` folders. Extra Options adds missing settings on startup and imports older DAT settings.
 
 **Linux / Wine** · Add `WINEDLLOVERRIDES="winmm.dll=n,b" %command%` to your launch options. [Linux setup guide](https://github.com/RokkuDayo/ForzaHorizon2_ExtraOptions/pull/35#issuecomment-6233015259)
 
