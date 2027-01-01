@@ -1,4 +1,5 @@
 #include "fh3.h"
+#include "shared/sha256.h"
 #include "fh3_internal.h"
 #include "shared/support.h"
 #include "shared/logging.h"
@@ -9,7 +10,9 @@
    mounted with the native loose-file volume (like mediaoverride), plugins are
    loaded on the game thread after the file system is up, never under the
    loader lock. */
-enum { MAX_MODS = 64, MOD_MEDIA_PRIORITY = 0x7fffff00 };
+#include "shared/load_order.h"
+// Leave room for loose media, generated metadata and per-car mounts below mediaoverride.
+enum { MOD_MEDIA_PRIORITY = 0x7ffffffd - 2 * MAX_ADDONS };
 
 typedef struct Plugin {
     struct Plugin *next;
@@ -19,13 +22,13 @@ typedef struct Plugin {
 } Plugin;
 
 static wchar_t mods_root[PATH_CAPACITY];
-static wchar_t mod_names[MAX_MODS][MAX_PATH];
+static wchar_t (*mod_names)[MAX_PATH];
 /* The mod's folder in the media mirror. The game's archive open fails on a
    game: path with a space in it (the zip manifest loader then crashes), so
    the mirror uses the mod name with anything but letters, digits, . _ -
    turned into _, made unique with ~<n> on a clash. */
-static wchar_t mirror_names[MAX_MODS][MAX_PATH];
-static unsigned char media_ready[MAX_MODS];
+static wchar_t (*mirror_names)[MAX_PATH];
+static unsigned char *media_ready;
 static unsigned mod_count;
 static Plugin *plugins;
 static int plugins_loaded;
@@ -139,13 +142,19 @@ static int remove_tree(const wchar_t *path) {
     return RemoveDirectoryW(path);
 }
 
+// On a cache miss only reuse links that still name the same file.
 static int same_file(const wchar_t *a, const wchar_t *b) {
-    WIN32_FILE_ATTRIBUTE_DATA x, y;
-    return GetFileAttributesExW(a, GetFileExInfoStandard, &x) &&
-           GetFileAttributesExW(b, GetFileExInfoStandard, &y) &&
-           x.nFileSizeLow == y.nFileSizeLow && x.nFileSizeHigh == y.nFileSizeHigh &&
-           x.ftLastWriteTime.dwLowDateTime == y.ftLastWriteTime.dwLowDateTime &&
-           x.ftLastWriteTime.dwHighDateTime == y.ftLastWriteTime.dwHighDateTime;
+    BY_HANDLE_FILE_INFORMATION info[2];
+    for (unsigned i=0;i<2;++i) {
+        HANDLE h=CreateFileW(i?b:a,0,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
+                             NULL,OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,NULL);
+        if (h==INVALID_HANDLE_VALUE) return 0;
+        int ok=GetFileInformationByHandle(h,&info[i]);
+        CloseHandle(h);
+        if (!ok) return 0;
+    }
+    return info[0].dwVolumeSerialNumber==info[1].dwVolumeSerialNumber &&
+           info[0].nFileIndexHigh==info[1].nFileIndexHigh && info[0].nFileIndexLow==info[1].nFileIndexLow;
 }
 
 static int real_directory(DWORD attributes) {
@@ -158,9 +167,10 @@ static int ensure_directory(const wchar_t *path) {
 }
 
 /* Return failure for partial mirrors so stale files never mount. */
-static int mirror_tree(const wchar_t *source, const wchar_t *destination) {
+static int mirror_tree(const wchar_t *source, const wchar_t *destination, int overlay) {
     if (!real_directory(GetFileAttributesW(source))) return 0;
     DWORD attributes = GetFileAttributesW(destination);
+    if (overlay && attributes != INVALID_FILE_ATTRIBUTES && !real_directory(attributes)) return 0;
     if (attributes != INVALID_FILE_ATTRIBUTES && !real_directory(attributes) &&
         !remove_tree(destination)) return 0;
     if (!ensure_directory(destination)) return 0;
@@ -168,8 +178,9 @@ static int mirror_tree(const wchar_t *source, const wchar_t *destination) {
     int ready = 0;
     if (!pattern || !from || !to || !join_short(pattern, destination, L"*")) goto done;
     WIN32_FIND_DATAW data;
-    HANDLE search = FindFirstFileW(pattern, &data);
-    ready = search != INVALID_HANDLE_VALUE || GetLastError() == ERROR_FILE_NOT_FOUND;
+    // A combined tree starts empty. Keep earlier mods when overlaying the next one.
+    HANDLE search = overlay ? INVALID_HANDLE_VALUE : FindFirstFileW(pattern, &data);
+    ready = overlay || search != INVALID_HANDLE_VALUE || GetLastError() == ERROR_FILE_NOT_FOUND;
     if (search != INVALID_HANDLE_VALUE) {
         do {
             if (!lstrcmpW(data.cFileName, L".") || !lstrcmpW(data.cFileName, L"..")) continue;
@@ -205,7 +216,13 @@ static int mirror_tree(const wchar_t *source, const wchar_t *destination) {
             break;
         }
         if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-            ready = mirror_tree(from, to);
+            ready = mirror_tree(from, to, overlay);
+        } else if (overlay) {
+            // Link only. Never copy a second set of car packs or edit a source file.
+            DWORD existing = GetFileAttributesW(to);
+            ready = (existing == INVALID_FILE_ATTRIBUTES ||
+                     (!(existing & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) &&
+                      DeleteFileW(to))) && CreateHardLinkW(to, from, NULL);
         } else {
             DWORD existing = GetFileAttributesW(to);
             if (existing != INVALID_FILE_ATTRIBUTES &&
@@ -258,7 +275,109 @@ done:
     return ready;
 }
 
+#define COMBINED_FOLDER L"~eo_combined"
+// Index both sides of the native mount. Directory enumeration returns file
+// IDs in batches, so a replacement with a preserved size/date is detectable
+// without opening every texture. No paths from disk caches are trusted.
+typedef struct {
+    unsigned char input[32], output[32];
+} MediaIndex;
+static unsigned char media_key[32];
+static int indexed;
+
+static void hash_name(Sha256Context *hash, const wchar_t *name) {
+    sha256_update(hash,(const unsigned char *)name,(lstrlenW(name)+1)*sizeof(wchar_t));
+}
+
+static int index_folder(Sha256Context *hash, const wchar_t *root, unsigned depth) {
+    if (depth > 48 || !real_directory(GetFileAttributesW(root))) return 0;
+    HANDLE dir = CreateFileW(root,FILE_LIST_DIRECTORY,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
+                             NULL,OPEN_EXISTING,FILE_FLAG_BACKUP_SEMANTICS|FILE_FLAG_OPEN_REPARSE_POINT,NULL);
+    if (dir == INVALID_HANDLE_VALUE) return 0;
+    unsigned char *block = HeapAlloc(GetProcessHeap(),0,32768);
+    wchar_t *path = path_buffer();
+    int ok = block && path;
+    while (ok) {
+        if (!GetFileInformationByHandleEx(dir,FileIdBothDirectoryInfo,block,32768)) {
+            ok = GetLastError()==ERROR_NO_MORE_FILES;
+            break;
+        }
+        FILE_ID_BOTH_DIR_INFO *entry = (void *)block;
+        for (;;) {
+            unsigned n = entry->FileNameLength / sizeof(wchar_t);
+            wchar_t name[MAX_PATH];
+            if (!n || n>=MAX_PATH || (entry->FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) { ok=0; break; }
+            memory_copy(name,entry->FileName,entry->FileNameLength);
+            name[n]=0;
+            if (lstrcmpW(name,L".") && lstrcmpW(name,L"..")) {
+                int folder = !!(entry->FileAttributes & FILE_ATTRIBUTE_DIRECTORY);
+                hash_name(hash,name);
+                uint64_t fields[] = {depth,folder,entry->FileId.QuadPart,folder ? 0 : entry->EndOfFile.QuadPart,
+                                     folder ? 0 : entry->LastWriteTime.QuadPart,folder ? 0 : entry->CreationTime.QuadPart};
+                sha256_update(hash,(const unsigned char *)fields,sizeof(fields));
+                if (folder && (!join_short(path,root,name) || !index_folder(hash,path,depth+1))) { ok=0; break; }
+            }
+            if (!entry->NextEntryOffset) break;
+            entry = (void *)((unsigned char *)entry + entry->NextEntryOffset);
+        }
+    }
+    free_buffer(path);
+    free_buffer(block);
+    CloseHandle(dir);
+    return ok;
+}
+
+static int folder_digest(const wchar_t *folder,unsigned char out[32]) {
+    Sha256Context hash;
+    sha256_initialize(&hash);
+    hash_name(&hash,folder);
+    if (!index_folder(&hash,folder,0)) return 0;
+    sha256_finalize(&hash,out);
+    return 1;
+}
+
+// Fixed-length markers live outside the mounted media. A torn write is
+// harmless since both digests are independently recalculated on a hit.
+static int index_match(const wchar_t *path,const MediaIndex *index) {
+    HANDLE file=CreateFileW(path,GENERIC_READ,FILE_SHARE_READ,NULL,OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,NULL);
+    if (file==INVALID_HANDLE_VALUE) return 0;
+    unsigned char buf[sizeof(MediaIndex)+1];
+    DWORD n;
+    int match=ReadFile(file,buf,sizeof(buf),&n,NULL) && n==sizeof(*index) && memory_equal(buf,index,n);
+    CloseHandle(file);
+    return match;
+}
+
+static void save_index(const wchar_t *path,const MediaIndex *index) {
+    DeleteFileW(path);
+    HANDLE file=CreateFileW(path,GENERIC_WRITE,0,NULL,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,NULL);
+    if (file==INVALID_HANDLE_VALUE) return;
+    DWORD n;
+    int ok=WriteFile(file,index,sizeof(*index),&n,NULL) && n==sizeof(*index);
+    CloseHandle(file);
+    if (!ok) DeleteFileW(path);
+}
+
+static int sync_media(const wchar_t *source,const wchar_t *parent,const wchar_t *target,Sha256Context *order) {
+    wchar_t marker[MIRROR_PATH];
+    MediaIndex idx;
+    int valid=join_short(marker,parent,L".eo-index-v1") && folder_digest(source,idx.input);
+    if (valid && folder_digest(target,idx.output) && index_match(marker,&idx)) {
+        log_append("MODS: FH3 media index hit.\r\n");
+    } else {
+        if (!mirror_tree(source,target,0)) return 0;
+        if (valid && folder_digest(target,idx.output)) save_index(marker,&idx);
+        else valid=0;
+    }
+    if (valid) sha256_update(order,(const unsigned char *)&idx,sizeof(idx));
+    else indexed=0;
+    return 1;
+}
+
 static void mirror_media(const wchar_t *executable) {
+    Sha256Context order;
+    sha256_initialize(&order);
+    indexed=1;
     int prepared = 0;
     wchar_t *destination = path_buffer(), *media = path_buffer();
     if (!destination || !media) goto done;
@@ -266,6 +385,7 @@ static void mirror_media(const wchar_t *executable) {
         if (!has_directory(mod_names[i], L"media", scratch_folder)) continue;
         if (!prepared) {
             if (!prepare_mirror(executable)) {
+                mirror_root[0]=0;
                 log_append("MODS: could not open an owned FH3 media mirror. Plugins can still load.\r\n");
                 break;
             }
@@ -273,7 +393,8 @@ static void mirror_media(const wchar_t *executable) {
         }
         media_ready[i] = join_short(destination, mirror_root, mirror_names[i]) &&
             ensure_directory(destination) && join_short(media, destination, L"media") &&
-            mirror_tree(scratch_folder, media);
+            sync_media(scratch_folder, destination, media, &order);
+        if (!media_ready[i]) indexed=0;
         if (!media_ready[i]) log_wide("MODS: ", mod_names[i], " media mirror failed.\r\n");
     }
     /* Folders of mods that are gone, renamed or disabled: only hard links and
@@ -284,7 +405,7 @@ static void mirror_media(const wchar_t *executable) {
         if (search != INVALID_HANDLE_VALUE) {
             do {
                 if (!real_directory(data.dwFileAttributes) || data.cFileName[0] == L'.' ||
-                    !lstrcmpiW(data.cFileName, L"_eo_manifest"))
+                    !lstrcmpiW(data.cFileName, L"_eo_manifest") || !lstrcmpiW(data.cFileName, COMBINED_FOLDER))
                     continue;
                 unsigned i = 0;
                 while (i < mod_count && lstrcmpiW(data.cFileName, mirror_names[i])) ++i;
@@ -295,17 +416,17 @@ static void mirror_media(const wchar_t *executable) {
         }
     }
 done:
+    sha256_finalize(&order,media_key);
     free_buffer(destination);
     free_buffer(media);
 }
 
 /* loadorder.txt as in FH2 and FM5: mods\Forza Horizon 3\loadorder.txt is
-   created on the first run and lists one folder name per line (UTF-8, 64 KiB
+   created on the first run and lists one folder name per line (UTF-8, 2 MiB
    at most). Packages load in file order; later entries win when mounting. New
    folders are appended alphabetically, listed folders that no longer exist
    are removed, and a line starting with # is a disabled package (kept as is). */
-enum { MAX_ORDER_SIZE = 65536 };
-static char order_data[MAX_ORDER_SIZE + 1];
+static char *order_data;
 static wchar_t order_name[MAX_PATH];
 
 /* Next line of the file: [*start, *end) is its text without surrounding
@@ -350,13 +471,48 @@ static int order_wide(const char *name, DWORD length) {
     return lstrlenW(order_name) == count;
 }
 
-/* Is the folder named on any line, enabled or commented out? */
-static int order_listed(const char *data, DWORD length, const wchar_t *folder) {
-    DWORD cursor = length >= 3 && memory_equal(data, "\xef\xbb\xbf", 3) ? 3 : 0, start, end;
-    int comment;
-    while (order_line(data, length, &cursor, &start, &end, &comment))
-        if (order_wide(data + start, end - start) && !lstrcmpiW(order_name, folder)) return 1;
-    return 0;
+static unsigned char *unlisted;
+static int collect_enabled(const OrderNames *listed, const wchar_t *ini) {
+    unsigned names_capacity=0, flags_capacity=0;
+    wchar_t *pattern=scratch_base;
+    if (!path_join(pattern,mods_root,L"*")) return 0;
+    WIN32_FIND_DATAW data;
+    HANDLE search = FindFirstFileW(pattern, &data);
+    if (search == INVALID_HANDLE_VALUE) return 0;
+    do {
+        if (!real_directory(data.dwFileAttributes) || data.cFileName[0] == L'.') continue;
+        if (!GetPrivateProfileIntW(L"Mods", data.cFileName, 1, ini)) {
+            log_wide("MODS: ", data.cFileName, " disabled in FH3_ExtraOptions.ini.\r\n");
+            continue;
+        }
+        int status=order_status(listed,data.cFileName);
+        if (status==ORDER_DISABLED) {
+            log_wide("MODS: ",data.cFileName," disabled in loadorder.txt.\r\n");
+            continue;
+        }
+        if (mod_count == MAX_ADDONS) {
+            log_append("MODS: more than 1024 enabled mods; package loading skipped.\r\n");
+            mod_count = 0;
+            FindClose(search);
+            return 0;
+        }
+        void *names = order_reserve(mod_names,&names_capacity,mod_count+1,MAX_ADDONS,sizeof(*mod_names));
+        if (!names) { FindClose(search); return 0; }
+        mod_names = names;
+        unsigned char *flags = order_reserve(unlisted,&flags_capacity,mod_count+1,MAX_ADDONS,1);
+        if (!flags) { FindClose(search); return 0; }
+        unlisted = flags;
+        unsigned slot = mod_count++;
+        while (slot && lstrcmpiW(mod_names[slot - 1], data.cFileName) > 0) {
+            lstrcpyW(mod_names[slot], mod_names[slot - 1]);
+            unlisted[slot]=unlisted[slot-1];
+            --slot;
+        }
+        lstrcpyW(mod_names[slot], data.cFileName);
+        unlisted[slot]=status==ORDER_NEW;
+    } while (FindNextFileW(search, &data));
+    FindClose(search);
+    return 1;
 }
 
 /* Write the whole file through a temporary neighbour, so a crash leaves the
@@ -385,7 +541,7 @@ static int order_write(const wchar_t *path, const char *data, DWORD length) {
 
 /* Read (creating it if needed), prune and extend loadorder.txt. The result
    is in order_data; *length is its size. 0 when the file can't be used. */
-static int refresh_load_order(const wchar_t *path, DWORD *length) {
+static int refresh_load_order(const wchar_t *path, DWORD *length, const wchar_t *ini) {
     *length = 0;
     HANDLE file = CreateFileW(path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, NULL,
                               OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -393,7 +549,10 @@ static int refresh_load_order(const wchar_t *path, DWORD *length) {
     LARGE_INTEGER size;
     DWORD bytes = 0;
     int valid = GetFileSizeEx(file, &size) && size.QuadPart >= 0 &&
-                size.QuadPart <= MAX_ORDER_SIZE;
+                size.QuadPart <= MAX_LOAD_ORDER;
+    unsigned capacity = 0;
+    if (valid) order_data = order_reserve(NULL,&capacity,(unsigned)size.QuadPart+1,MAX_LOAD_ORDER+1,1);
+    if (!order_data) valid = 0;
     if (valid && size.QuadPart) {
         valid = ReadFile(file, order_data, (DWORD)size.QuadPart, &bytes, NULL) &&
                 bytes == (DWORD)size.QuadPart &&
@@ -429,14 +588,21 @@ static int refresh_load_order(const wchar_t *path, DWORD *length) {
     }
     bytes = written;
     /* Append every scanned folder that isn't on the list yet. */
+    OrderNames *listed=order_index(data,bytes);
+    if (!listed) return 0;
+    int collected=collect_enabled(listed, ini);
+    HeapFree(GetProcessHeap(),0,listed);
+    if (!collected) return 0;
     unsigned added = 0;
     for (unsigned i = 0; i < mod_count; ++i) {
-        if (order_listed(data, bytes, mod_names[i])) continue;
+        if (!unlisted[i]) continue;
         char name[MAX_PATH * 3];
         int size = WideCharToMultiByte(CP_UTF8, 0, mod_names[i], -1, name, sizeof(name), NULL, NULL);
         if (size <= 1) return 0;
         DWORD newline = bytes && data[bytes - 1] != '\n' && data[bytes - 1] != '\r' ? 2 : 0;
-        if (bytes + newline + (DWORD)size + 1 > MAX_ORDER_SIZE) return 0;
+        char *next = order_reserve(data,&capacity,bytes+newline+(DWORD)size+2,MAX_LOAD_ORDER+1,1);
+        if (!next) return 0;
+        data = order_data = next;
         if (newline) {
             data[bytes++] = '\r';
             data[bytes++] = '\n';
@@ -485,57 +651,67 @@ static int apply_load_order(DWORD length) {
     return 1;
 }
 
-void fh3_mods_configure(const wchar_t *directory, const wchar_t *executable) {
+static unsigned discover_mods(const wchar_t *directory, const wchar_t *ini) {
     wchar_t *folder = scratch_folder, *pattern = scratch_pattern;
     if (!path_join(folder, directory, L"mods") || !ensure_directory(folder) ||
-        !path_join(mods_root, folder, L"Forza Horizon 3") || !ensure_directory(mods_root) ||
-        !path_join(pattern, mods_root, L"*")) {
+        !path_join(mods_root, folder, L"Forza Horizon 3") || !ensure_directory(mods_root)) {
         log_append("MODS: could not open mods\\Forza Horizon 3.\r\n");
-        return;
+        return 0;
     }
-    WIN32_FIND_DATAW data;
-    HANDLE search = FindFirstFileW(pattern, &data);
-    if (search == INVALID_HANDLE_VALUE) return;
-    do {
-        if (!real_directory(data.dwFileAttributes) || data.cFileName[0] == L'.') continue;
-        if (!GetPrivateProfileIntW(L"Mods", data.cFileName, 1, fh3_ini_path())) {
-            log_wide("MODS: ", data.cFileName, " disabled in FH3_ExtraOptions.ini.\r\n");
-            continue;
-        }
-        if (mod_count == MAX_MODS) {
-            log_append("MODS: more than 64 mods; package loading skipped.\r\n");
-            mod_count = 0;
-            break;
-        }
-        unsigned slot = mod_count++;
-        while (slot && lstrcmpiW(mod_names[slot - 1], data.cFileName) > 0) {
-            lstrcpyW(mod_names[slot], mod_names[slot - 1]);
-            --slot;
-        }
-        lstrcpyW(mod_names[slot], data.cFileName);
-    } while (FindNextFileW(search, &data));
-    FindClose(search);
-    if (!mod_count) return;
+    if (mod_names) HeapFree(GetProcessHeap(),0,mod_names);
+    mod_names = NULL;
+    mod_count=0;
     DWORD order_length;
     if (!path_join(pattern, mods_root, L"loadorder.txt") ||
-        !refresh_load_order(pattern, &order_length)) {
-        log_append("MODS: cannot read/update UTF-8 loadorder.txt (64 KiB maximum); package loading "
+        !refresh_load_order(pattern, &order_length, ini)) {
+        log_append("MODS: cannot read/update UTF-8 loadorder.txt (2 MiB maximum); package loading "
                    "skipped.\r\n");
         mod_count = 0;
-        return;
+    } else if (!apply_load_order(order_length)) {
+        mod_count = 0;
     }
-    if (!apply_load_order(order_length) || !mod_count) {
+    if (order_data) HeapFree(GetProcessHeap(),0,order_data);
+    if (unlisted) HeapFree(GetProcessHeap(),0,unlisted);
+    order_data = NULL;
+    unlisted = NULL;
+    return mod_count;
+}
+
+#ifdef FH2_TWEAKS_TEST
+__declspec(dllexport) unsigned Fh3TestModCount(const wchar_t *directory, const wchar_t *ini) {
+    return discover_mods(directory, ini);
+}
+#endif
+
+void fh3_mods_configure(const wchar_t *directory, const wchar_t *executable) {
+    if (!discover_mods(directory, fh3_ini_path())) return;
+    // Published mirrors and package names stay fixed for the session.
+    mirror_names = HeapAlloc(GetProcessHeap(),HEAP_ZERO_MEMORY,mod_count*sizeof(*mirror_names)+mod_count);
+    if (!mirror_names) {
+        log_append("MODS: cannot allocate mirror records.\r\n");
         mod_count = 0;
         return;
     }
+    media_ready = (unsigned char *)(mirror_names + mod_count);
     name_mirrors();
+    mirror_root[0]=0;
     if (executable) mirror_media(executable);
-    if (executable) generate_manifest(executable);
+    if (executable && mirror_root[0]) {
+        // Both generated files share a volume. Don't expose an old audio
+        // mapping when this boot only needs the ZIP manifest.
+        static wchar_t stale[MIRROR_PATH];
+        if (join_short(stale,mirror_root,L"_eo_manifest\\media\\audio\\cars\\CarEngineEventMapping.xml"))
+            DeleteFileW(stale);
+        generate_manifest(executable);
+    }
     fh3_addons_configure(mods_root, (const wchar_t (*)[MAX_PATH])mod_names, mod_count);
     if (executable && mirror_root[0] && mapping_read_original(executable)) {
         fh3_addons_engine_audio(add_engine_mapping);
         write_engine_mapping();
     }
+#ifdef FH2_TWEAKS_TEST
+    if (!fh3_image()) return;
+#endif
     hook_manifest();
 }
 
@@ -545,8 +721,54 @@ static int has_directory(const wchar_t *mod, const wchar_t *child, wchar_t *out)
            path_join(out, base, child) && real_directory(GetFileAttributesW(out));
 }
 
-void fh3_mods_mount(void *filesystem) {
+// A leading '~' cannot be produced by name_mirrors. Only operate inside
+// the marked mirror, after at least two individual mirrors succeeded.
+static int mount_combined(void *filesystem) {
+    unsigned count = 0;
+    for (unsigned i = 0; i < mod_count; ++i) count += !!media_ready[i];
+    if (count < 2) return 0;
+    wchar_t *combined = path_buffer(), *mod = path_buffer(), *media = path_buffer();
+    int mounted = 0;
+    if (!combined || !mod || !media || !join_short(combined, mirror_root, COMBINED_FOLDER)) goto done;
+    wchar_t marker[MIRROR_PATH];
+    MediaIndex idx;
+    memory_copy(idx.input,media_key,32);
+    int cache=indexed && join_short(marker,mirror_root,L".eo-combined-v1");
+    if (cache && folder_digest(combined,idx.output) && index_match(marker,&idx)) {
+        log_append("MODS: FH3 combined media cache hit.\r\n");
+        goto mount;
+    }
+    if (!remove_tree(combined)) goto done;
     for (unsigned i = 0; i < mod_count; ++i) {
+        if (!media_ready[i]) continue;
+        if (!join_short(mod, mirror_root, mirror_names[i]) ||
+            !join_short(media, mod, L"media") || !mirror_tree(media, combined, 1)) goto done;
+    }
+    if (cache && folder_digest(combined,idx.output)) save_index(marker,&idx);
+mount:
+#ifdef FH2_TWEAKS_TEST
+    if (!filesystem) { mounted=1; goto done; }
+#endif
+    mounted = fh3_mount(filesystem, "game:\\__eo_fh3_media__\\~eo_combined\\",
+                        MOD_MEDIA_PRIORITY + mod_count - 1);
+done:
+    free_buffer(combined);
+    free_buffer(mod);
+    free_buffer(media);
+    log_append(mounted ? "MODS: combined loose media mount ready.\r\n"
+                       : "MODS: combined mount unavailable; using individual mirrors.\r\n");
+    return mounted;
+}
+
+#ifdef FH2_TWEAKS_TEST
+__declspec(dllexport) int Fh3TestMedia(const wchar_t *directory,const wchar_t *executable) {
+    fh3_mods_configure(directory,executable);
+    return mount_combined(NULL);
+}
+#endif
+void fh3_mods_mount(void *filesystem) {
+    int combined = mount_combined(filesystem);
+    for (unsigned i = 0; !combined && i < mod_count; ++i) {
         if (!media_ready[i]) continue;
         char source[MAX_PATH * 3];
         const char head[] = "game:\\__eo_fh3_media__\\";
@@ -715,19 +937,23 @@ static void manifest_add(const char *game_path, unsigned entries, unsigned size,
 }
 
 /* Every *.zip under folder (recursively); prefix is its game path so far, lower-case, ending in '\'. */
+static int manifest_incomplete;
 static void manifest_scan(const wchar_t *folder, const char *prefix, int depth) {
-    if (depth > 8) return;
+    if (depth > 8) { manifest_incomplete=1; return; }
     wchar_t *pattern = path_buffer(), *child = path_buffer();
-    if (!pattern || !child || !join_short(pattern, folder, L"*")) goto done;
+    if (!pattern || !child || !join_short(pattern, folder, L"*")) { manifest_incomplete=1; goto done; }
     WIN32_FIND_DATAW data;
     HANDLE search = FindFirstFileW(pattern, &data);
-    if (search == INVALID_HANDLE_VALUE) goto done;
+    if (search == INVALID_HANDLE_VALUE) {
+        if (GetLastError()!=ERROR_FILE_NOT_FOUND) manifest_incomplete=1;
+        goto done;
+    }
     do {
         if (data.cFileName[0] == L'.') continue;
         char path[MAX_PATH * 3];
         unsigned at = append_text(path, 0, sizeof(path), prefix);
         int n = WideCharToMultiByte(CP_UTF8, 0, data.cFileName, -1, path + at, (int)sizeof(path) - (int)at - 4, NULL, NULL);
-        if (n <= 0 || !join_short(child, folder, data.cFileName)) continue;
+        if (n <= 0 || !join_short(child, folder, data.cFileName)) { manifest_incomplete=1; continue; }
         for (char *c = path + at; *c; ++c) *c = ascii_lower(*c);
         at += (unsigned)n - 1;
         if (real_directory(data.dwFileAttributes)) {
@@ -738,7 +964,9 @@ static void manifest_scan(const wchar_t *folder, const char *prefix, int depth) 
         if (at < 4 || !memory_equal(path + at - 4, ".zip", 4)) continue;
         unsigned entries, size, start;
         if (zip_directory(child, &entries, &size, &start)) manifest_add(path, entries, size, start);
+        else manifest_incomplete=1;
     } while (FindNextFileW(search, &data));
+    if (GetLastError()!=ERROR_NO_MORE_FILES) manifest_incomplete=1;
     FindClose(search);
 done:
     free_buffer(pattern);
@@ -771,17 +999,48 @@ done:
 }
 
 static void generate_manifest(const wchar_t *executable) {
+    static wchar_t marker[MIRROR_PATH], output[MIRROR_PATH];
+    if (!join_short(marker,mirror_root,L".eo-manifest-v1") ||
+        !join_short(output,mirror_root,L"_eo_manifest\\media\\zipmanifest.xml")) return;
     if (!mirror_root[0] || !manifest_read_original(executable)) {
+        DeleteFileW(output);
         log_append("MODS: the game's zipmanifest.xml could not be read; mod car zips need their own manifest.\r\n");
         return;
     }
+    Sha256Context hash;
+    sha256_initialize(&hash);
+    sha256_update(&hash,media_key,32);
+    sha256_update(&hash,(const unsigned char *)manifest_text,manifest_length);
+    static unsigned char declared[MAX_ADDONS];
+    for (unsigned i=0;i<mod_count;++i) declared[i]=media_ready[i] && declares_fh3_cars(mod_names[i]);
+    sha256_update(&hash,declared,mod_count);
+    MediaIndex idx;
+    sha256_finalize(&hash,idx.input);
     wchar_t *folder = path_buffer(), *cars = path_buffer();
+    if (indexed) {
+        HANDLE old=CreateFileW(output,GENERIC_READ,FILE_SHARE_READ,NULL,OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,NULL);
+        if (old!=INVALID_HANDLE_VALUE) {
+            static unsigned char block[65536];
+            DWORD n;
+            sha256_initialize(&hash);
+            int ok;
+            while ((ok=ReadFile(old,block,sizeof(block),&n,NULL)) && n) sha256_update(&hash,block,n);
+            CloseHandle(old);
+            sha256_finalize(&hash,idx.output);
+            if (ok && index_match(marker,&idx)) {
+                manifest_ready=1;
+                log_append("MODS: FH3 ZIP manifest cache hit.\r\n");
+                goto done;
+            }
+        }
+    }
+    DeleteFileW(output);
     if (!folder || !cars) goto done;
     for (unsigned i = 0; i < mod_count; ++i) {
         if (!media_ready[i] || !join_short(folder, mirror_root, mirror_names[i]) || !join_short(cars, folder, L"media") ||
             !join_short(folder, cars, L"cars") || !real_directory(GetFileAttributesW(folder)))
             continue;
-        if (!declares_fh3_cars(mod_names[i])) {
+        if (!declared[i]) {
             if (join_short(cars, folder, L"*.zip") && GetFileAttributesW(folder) != INVALID_FILE_ATTRIBUTES) {
                 WIN32_FIND_DATAW probe;
                 HANDLE search = FindFirstFileW(cars, &probe);
@@ -799,11 +1058,18 @@ static void generate_manifest(const wchar_t *executable) {
     if (!join_short(folder, mirror_root, MANIFEST_MIRROR) || !ensure_directory(folder) || !join_short(cars, folder, L"media") ||
         !ensure_directory(cars) || !join_short(folder, cars, L"zipmanifest.xml"))
         goto done;
-    HANDLE file = CreateFileW(folder, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    HANDLE file = CreateFileW(folder, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
     if (file != INVALID_HANDLE_VALUE) {
         DWORD written;
         manifest_ready = WriteFile(file, manifest_text, (DWORD)manifest_length, &written, NULL) && written == manifest_length;
         CloseHandle(file);
+        if (manifest_ready && indexed && !manifest_incomplete) {
+            sha256_initialize(&hash);
+            sha256_update(&hash,(const unsigned char *)manifest_text,manifest_length);
+            sha256_finalize(&hash,idx.output);
+            save_index(marker,&idx);
+        }
+        if (!manifest_ready) DeleteFileW(output);
     }
     {
         char line[128];
@@ -1020,7 +1286,7 @@ void fh3_mods_mount_cars(void *filesystem) {
             if (n <= 0) continue;
             t += n - 1;
             target[t] = '\\', target[t + 1] = 0;
-            if (fh3_mount_at(filesystem, source, target, MOD_MEDIA_PRIORITY + 0x80 + i)) {
+            if (fh3_mount_at(filesystem, source, target, MOD_MEDIA_PRIORITY + MAX_ADDONS + 1 + i)) {
                 ++mounted;
             } else {
                 ++failed;

@@ -9,8 +9,7 @@ static GameShared zone;
 typedef void (*Action)(void *);
 
 static void release_weak(GameShared value) {
-    if (value.counter && InterlockedDecrement(
-            (volatile LONG *)((unsigned char *)value.counter + 12)) == 0) {
+    if (value.counter && InterlockedDecrement((volatile LONG *)((unsigned char *)value.counter + 12)) == 0) {
         ((Action)(*(void ***)value.counter)[1])(value.counter);
     }
 }
@@ -21,7 +20,8 @@ static void update_zone(void *self, float dt) {
     if (!*((unsigned char *)self + 0x3b9)) return;
     GameShared reference;
     if (!memory_read((unsigned char *)self + 0x30, &reference, sizeof(reference)) ||
-        reference.object != (unsigned char *)self + 0x28 || !reference.counter) return;
+        reference.object != (unsigned char *)self + 0x28 || !reference.counter)
+        return;
     AcquireSRWLockExclusive(&zone_lock);
     GameShared previous = zone;
     if (previous.counter == reference.counter && previous.object == reference.object) {
@@ -74,9 +74,8 @@ void speed_zone_car_selection(void *page) {
 static unsigned char original[8], replacement[8];
 static const unsigned char *accepted[] = {original, replacement};
 PatchDefinition speed_zone_car_change_patch = {
-    0x2cc38c0, 0, 8, GROUP_VIDEO_OPTIONS, "speed_zone_car_change",
-    original, replacement, replacement, accepted, 2
-};
+    0x2cc38c0,   0,        8, GROUP_VIDEO_OPTIONS, "speed_zone_car_change", original, replacement,
+    replacement, accepted, 2};
 
 void speed_zone_prepare(unsigned char *base) {
     GameShared previous = zone;

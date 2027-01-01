@@ -1,0 +1,90 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "1f1c33added73eadf1159d920efdf3181dba67ba502e039badab56bbe73b05f0",
+  "ordinal": 2147,
+  "media_name": "mg_metro6r4_86",
+  "parts": [
+    {
+      "op": "merge",
+      "key": 2,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "b39b19e2ad6a6645904a897771d6070f",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\mg_metro6r4_86\\scene\\exterior\\chassis\\bumperframef_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 126,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "Radiator_Grill",
+                "value": 0
+              },
+              {
+                "name": "Steel",
+                "value": 0
+              },
+              {
+                "name": "blkplastic_lgl",
+                "value": 0
+              },
+              {
+                "name": "carpaint_nocc",
+                "value": 0
+              },
+              {
+                "name": "plastic_smooth_colored",
+                "value": 0
+              },
+              {
+                "name": "rubberTrim",
+                "value": 0
+              },
+              {
+                "name": "rubber_embossed_NML",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\mg_metro6r4_86\\textures\\ao\\bumperframef_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 0,
+            "receives_splatter_mask": 0,
+            "receives_damage": 1,
+            "receives_dirt": 0,
+            "receives_oil": 1,
+            "receives_rubber": 0,
+            "part_name": "Chassis",
+            "guid": "b39b19e2ad6a6645904a897771d6070f",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [],
+            "receives_rain": 1,
+            "proxy_lod_id": 57
+          }
+        }
+      ]
+    }
+  ],
+  "groups": []
+}

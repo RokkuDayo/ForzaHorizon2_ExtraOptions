@@ -102,19 +102,21 @@ HANDLE media_files_open(LPCWSTR filename, DWORD access, DWORD sharing, DWORD dis
     if (found->temporary) {
         sharing |= FILE_SHARE_WRITE | FILE_SHARE_DELETE;
     }
-    HANDLE result=CreateFileW(found->physical, access, sharing,
-                       options ? options->lpSecurityAttributes : NULL, disposition,
-                       options ? options->dwFileAttributes | options->dwFileFlags |
-                                     options->dwSecurityQosFlags
-                               : FILE_ATTRIBUTE_NORMAL,
-                       options ? options->hTemplateFile : NULL);
-    DWORD error=result==INVALID_HANDLE_VALUE?GetLastError():0;
-    size_t length=(size_t)lstrlenW(found->physical);
+    HANDLE result = CreateFileW(
+        found->physical, access, sharing, options ? options->lpSecurityAttributes : NULL, disposition,
+        options ? options->dwFileAttributes | options->dwFileFlags | options->dwSecurityQosFlags
+                : FILE_ATTRIBUTE_NORMAL,
+        options ? options->hTemplateFile : NULL);
+    DWORD error = result == INVALID_HANDLE_VALUE ? GetLastError() : 0;
+    size_t length = (size_t)lstrlenW(found->physical);
     static volatile LONG bank_reports;
-    if(length>=5 && !lstrcmpiW(found->physical+length-5,L".bank") && InterlockedIncrement(&bank_reports)<=32){
-        log_append("AUDIO BANK: disk open: ");log_append(found->alias);log_append("\r\n");
-        log_append_value("AUDIO BANK: disk error=",(int)error);
+    if (length >= 5 && !lstrcmpiW(found->physical + length - 5, L".bank") &&
+        InterlockedIncrement(&bank_reports) <= 32) {
+        log_append("AUDIO BANK: disk open: ");
+        log_append(found->alias);
+        log_append("\r\n");
+        log_append_value("AUDIO BANK: disk error=", (int)error);
     }
-    if(error)SetLastError(error);
+    if (error) SetLastError(error);
     return result;
 }

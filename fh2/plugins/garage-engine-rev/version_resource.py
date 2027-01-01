@@ -1,7 +1,7 @@
 """Deterministic VERSIONINFO for the standalone garage revving plugin."""
 import struct
 
-VERSION = "1.0.3"
+VERSION = "1.0.8"
 
 def version_resource():
     version = VERSION

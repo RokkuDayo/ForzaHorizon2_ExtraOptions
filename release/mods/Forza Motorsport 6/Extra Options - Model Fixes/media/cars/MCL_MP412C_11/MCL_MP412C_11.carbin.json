@@ -1,0 +1,82 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "5376a1408e51e817bb09a6f28c4d23f1838e3896d8288181ae37d024e0087794",
+  "ordinal": 1130,
+  "media_name": "mcl_mp412c_11",
+  "parts": [
+    {
+      "op": "merge",
+      "key": 2,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "3744a712e65a5143812f9d66e3437063",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\mcl_mp412c_11\\scene\\exterior\\secondarylights\\taillightc_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "lbk_reverse",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "0000003f",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\mcl_mp412c_11\\textures\\ao\\taillightc_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 0,
+            "receives_splatter_mask": 0,
+            "receives_damage": 0,
+            "receives_dirt": 0,
+            "receives_oil": 0,
+            "receives_rubber": 0,
+            "part_name": "SecondaryLights",
+            "guid": "3744a712e65a5143812f9d66e3437063",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [
+              {
+                "guid": "50ab6c7bd272ec41b3dd40bc686f8802"
+              },
+              {
+                "guid": "11dcdc024f3efc419c987661b7aac684"
+              },
+              {
+                "guid": "db711a079cedfc4692648f91749376ec"
+              },
+              {
+                "guid": "d43e5698e7c4844091915d7d0360abfc"
+              },
+              {
+                "guid": "c7b5a8746ec6a94e85cbdef4c1271614"
+              }
+            ],
+            "receives_rain": 0,
+            "proxy_lod_id": 8
+          }
+        }
+      ]
+    }
+  ],
+  "groups": []
+}

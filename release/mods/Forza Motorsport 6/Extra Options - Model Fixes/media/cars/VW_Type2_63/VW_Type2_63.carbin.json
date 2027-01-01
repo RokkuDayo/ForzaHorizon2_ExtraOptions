@@ -1,0 +1,77 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "666faba41230122f3d897ec027633b49bef8f5492f7501fb935d711bbe932559",
+  "ordinal": 2151,
+  "media_name": "vw_type2_63",
+  "parts": [],
+  "groups": [
+    {
+      "op": "merge",
+      "key": 35,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "cc5b2bf9954eb146aa926b9de01b990a",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\vw_type2_63\\scene\\exterior\\chassis\\exhaust_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 31,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "Exhaust",
+                "value": 0
+              },
+              {
+                "name": "Steel",
+                "value": 0
+              }
+            ],
+            "is_droppable": 1,
+            "drop_value_hex": "0000803f",
+            "drop_part_id": 2907022925,
+            "break_amount_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\vw_type2_63\\textures\\ao\\exhaust_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 1,
+            "receives_splatter_mask": 1,
+            "receives_damage": 1,
+            "receives_dirt": 1,
+            "receives_oil": 1,
+            "receives_rubber": 1,
+            "part_name": "Chassis",
+            "guid": "cc5b2bf9954eb146aa926b9de01b990a",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [],
+            "receives_rain": 1,
+            "proxy_lod_id": 71,
+            "upgrade_ids": [
+              2151000,
+              2151001
+            ]
+          }
+        }
+      ],
+      "upgrades": []
+    }
+  ]
+}

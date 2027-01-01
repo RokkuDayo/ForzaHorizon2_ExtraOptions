@@ -58,8 +58,7 @@ static int restore_selection(void) {
     ((SelectCar)(*(void ***)choices)[0x1a8 / 8])(choices, garage, selected_garage_id);
     *((unsigned char *)choices + 0x26c) = 0;
     *(float *)((unsigned char *)choices + 0x270) = 0;
-    log_append_value("SHOWCASES: restored selected garage car before showcase load",
-                     selected_garage_id);
+    log_append_value("SHOWCASES: restored selected garage car before showcase load", selected_garage_id);
     return 1;
 }
 
@@ -67,8 +66,7 @@ static int restore_selection(void) {
    All ordinary IsShowcaseEvent instances keep their native implementation. */
 static void check_enabled(unsigned char *behavior) {
     int argument = *(int *)(behavior + 0xc0);
-    if ((argument != -141 && argument != -143 && argument != -145) ||
-        *(void **)(behavior + 0x90)) {
+    if ((argument != -141 && argument != -143 && argument != -145) || *(void **)(behavior + 0x90)) {
         ((Action)(image + 0x8b1fd0))(behavior);
         return;
     }
@@ -89,12 +87,11 @@ static void check_enabled(unsigned char *behavior) {
     ((void (*)(void *, void *))(image + 0x1925260))(behavior, behavior + (result ? 0x28 : 0x58));
 }
 
-static const char gate[] =
-    "<state id=\"_fh2_custom_showcases_enabled\">"
-    "<entry target=\".\"/><exit id=\"yes\"/><exit id=\"no\"/>"
-    "<behavior id=\"IsShowcaseEvent\" event=\"-141\">"
-    "<transition id=\"yes\" target=\".yes\"/><transition id=\"no\" target=\".no\"/>"
-    "</behavior></state>\n";
+static const char gate[] = "<state id=\"_fh2_custom_showcases_enabled\">"
+                           "<entry target=\".\"/><exit id=\"yes\"/><exit id=\"no\"/>"
+                           "<behavior id=\"IsShowcaseEvent\" event=\"-141\">"
+                           "<transition id=\"yes\" target=\".yes\"/><transition id=\"no\" target=\".no\"/>"
+                           "</behavior></state>\n";
 
 static const char selection[] =
     "<node id=\"_fh2_showcase_gate\" state=\"_fh2_custom_showcases_enabled\">"
@@ -115,14 +112,13 @@ static const char selection[] =
     "cutscene_component_id=\"FreeroamActivate\">"
     "<exit target=\".enter_showcase\"/></node>\n";
 
-static const char load_flow[] =
-    "<state id=\"_fh2_showcase_player_car\">"
-    "<node state=\"_fh2_showcase_restore_choice\"/>"
-    "<node state=\"route_switch.post_route_switch_prepare_for_race\"/></state>"
-    "<state id=\"_fh2_showcase_restore_choice\">"
-    "<entry target=\".\"/>"
-    "<behavior id=\"IsShowcaseEvent\" event=\"-143\">"
-    "<transition id=\"yes\"/><transition id=\"no\"/></behavior></state>\n";
+static const char load_flow[] = "<state id=\"_fh2_showcase_player_car\">"
+                                "<node state=\"_fh2_showcase_restore_choice\"/>"
+                                "<node state=\"route_switch.post_route_switch_prepare_for_race\"/></state>"
+                                "<state id=\"_fh2_showcase_restore_choice\">"
+                                "<entry target=\".\"/>"
+                                "<behavior id=\"IsShowcaseEvent\" event=\"-143\">"
+                                "<transition id=\"yes\"/><transition id=\"no\"/></behavior></state>\n";
 
 static int transform_load_flow(unsigned char *resource) {
     const char *source = *(char **)(resource + 0xe0);
@@ -132,10 +128,8 @@ static int transform_load_flow(unsigned char *resource) {
         return 0;
     }
     const char *state = text_find_unique(source, length, "<state id=\"showcase_prerace_prepare\">");
-    const char *end =
-        state ? text_find(state, length - (size_t)(state - source), "</state>") : NULL;
-    static const char old_node[] =
-        "<node state=\"route_switch.post_route_switch_prepare_for_race\" />";
+    const char *end = state ? text_find(state, length - (size_t)(state - source), "</state>") : NULL;
+    static const char old_node[] = "<node state=\"route_switch.post_route_switch_prepare_for_race\" />";
     static const char new_node[] = "<node state=\"_fh2_showcase_player_car\" />";
     const char *node = end ? text_find_unique(state, (size_t)(end - state), old_node) : NULL;
     const char *close = text_find(source, length, "</stategroup>");
@@ -178,15 +172,13 @@ int custom_showcases_transform(void *game_resource, unsigned kind) {
         return 0;
     }
     const char *state = text_find(source, length, "<state id=\"offline_race_entry_flow\">");
-    const char *end =
-        state ? text_find(state, length - (size_t)(state - source), "</state>") : NULL;
+    const char *end = state ? text_find(state, length - (size_t)(state - source), "</state>") : NULL;
     static const char old_exit[] = "<exit id=\"showcase\" target=\".enter_showcase\" />";
     static const char new_exit[] = "<exit id=\"showcase\" target=\"_fh2_showcase_gate\" />";
     const char *exit = end ? text_find(state, (size_t)(end - state), old_exit) : NULL;
     const char *close = text_find(source, length, "</stategroup>");
     if (!exit || !close || end >= close ||
-        text_find(exit + sizeof(old_exit) - 1, (size_t)(end - exit) - sizeof(old_exit) + 1,
-                  old_exit)) {
+        text_find(exit + sizeof(old_exit) - 1, (size_t)(end - exit) - sizeof(old_exit) + 1, old_exit)) {
         return 0;
     }
     size_t added = sizeof(new_exit) - sizeof(old_exit) + sizeof(selection) - 1 + sizeof(gate) - 1;
@@ -195,8 +187,7 @@ int custom_showcases_transform(void *game_resource, unsigned kind) {
         return 0;
     }
     char *output = replacement;
-    const char *parts[] = {source, new_exit, exit + sizeof(old_exit) - 1, selection, end,
-                           gate,   close};
+    const char *parts[] = {source, new_exit, exit + sizeof(old_exit) - 1, selection, end, gate, close};
     size_t sizes[] = {(size_t)(exit - source),
                       sizeof(new_exit) - 1,
                       (size_t)(end - exit) - sizeof(old_exit) + 1,
@@ -239,8 +230,7 @@ void custom_showcases_prepare_hooks(unsigned char *base) {
     }
     image = base;
     static const unsigned sites[] = {0x2d091d0, 0xccf5f4, 0xccf575};
-    static const char *const names[] = {"custom_showcases_condition",
-                                        "custom_showcases_selection_thunk",
+    static const char *const names[] = {"custom_showcases_condition", "custom_showcases_selection_thunk",
                                         "custom_showcases_selection"};
     for (unsigned i = 0; i < ARRAY_COUNT(sites); ++i) {
         unsigned size;

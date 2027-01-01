@@ -1,7 +1,7 @@
 #include "fh2/offline_event_division.h"
 #include "shared/support.h"
 #include "shared/logging.h"
-#include "shared/video_options_text.h"
+#include "shared/localization.h"
 
 typedef struct {
     const char *pointer;
@@ -92,16 +92,14 @@ void offline_event_division_add(void *page, int enabled) {
     if (!storage || *(int *)(storage + 0x30) <= 0) {
         return;
     }
-    static const char sql[] =
-        "SELECT B.Id,B.Name FROM CarBuckets B WHERE B.ParentBucketId<>0 AND EXISTS("
-        "SELECT 1 FROM Data_Car_Buckets D JOIN Drivable_Data_Car C ON C.Id=D.CarId "
-        "WHERE D.CarBucket=B.Id AND IsCarInstalled(C.Id) AND HasCarMedia(C.MediaName)) "
-        "ORDER BY (SELECT SortPriority FROM CarBuckets WHERE Id=B.ParentBucketId),"
-        "B.SortPriority,B.Id";
+    static const char sql[] = "SELECT B.Id,B.Name FROM CarBuckets B WHERE B.ParentBucketId<>0 AND EXISTS("
+                              "SELECT 1 FROM Data_Car_Buckets D JOIN Drivable_Data_Car C ON C.Id=D.CarId "
+                              "WHERE D.CarBucket=B.Id AND IsCarInstalled(C.Id) AND HasCarMedia(C.MediaName)) "
+                              "ORDER BY (SELECT SortPriority FROM CarBuckets WHERE Id=B.ParentBucketId),"
+                              "B.SortPriority,B.Id";
     QueryString query = borrowed(sql), id = borrowed("Id"), name = borrowed("Name");
     void *rows = NULL;
-    ((void *(*)(void *, void *, const QueryString *))(*(void ***)database)[9])(database, &rows,
-                                                                               &query);
+    ((void *(*)(void *, void *, const QueryString *))(*(void ***)database)[9])(database, &rows, &query);
     if (!rows) {
         return;
     }
@@ -119,8 +117,8 @@ void offline_event_division_add(void *page, int enabled) {
     for (int i = 0; i < count && division_count < ARRAY_COUNT(division_ids); ++i) {
         int value = ((int (*)(void *, const QueryString *))(*(void ***)rows)[0x110 / 8])(rows, &id);
         void *reference = NULL, *label = NULL;
-        ((void *(*)(void *, void *, const QueryString *))(*(void ***)rows)[0x100 / 8])(
-            rows, &reference, &name);
+        ((void *(*)(void *, void *, const QueryString *))(*(void ***)rows)[0x100 / 8])(rows, &reference,
+                                                                                       &name);
         if (value > 0 && reference) {
             ((void *(*)(void *, void *))(image + 0x140af10))(&label, &reference);
         }
@@ -134,8 +132,8 @@ void offline_event_division_add(void *page, int enabled) {
     }
     release_reference(rows);
     void *title = NULL;
-    ((void *(*)(void *, const wchar_t *))(image + 0x13fe8e0))(
-        &title, video_options_text(image)->division_label);
+    ((void *(*)(void *, const wchar_t *))(image + 0x13fe8e0))(&title,
+                                                              fh2_localized_text(image)->division_label);
     if (!title || division_count <= 1) {
         release_ui(title);
         release_ui(items);
@@ -146,8 +144,8 @@ void offline_event_division_add(void *page, int enabled) {
     // copy/move/destruction implementations retain the callback correctly.
     uintptr_t callback[4] = {(uintptr_t)(image + 0x2e105c0), (uintptr_t)division_changed, 0, 0};
     callback[3] = (uintptr_t)callback;
-    ((void *(*)(void *, void *, int, void *, void *))(image + 0xd709f0))(&division_item, &title, 0,
-                                                                         &items, callback);
+    ((void *(*)(void *, void *, int, void *, void *))(image + 0xd709f0))(&division_item, &title, 0, &items,
+                                                                         callback);
     if (division_item) {
         ((void (*)(void *, int, void *))(*(void ***)options)[0x40 / 8])(options, 1, division_item);
         log_append_value("EVENTS: available car divisions", (int)division_count - 1);
@@ -158,9 +156,8 @@ void offline_event_division_add(void *page, int enabled) {
 
 int offline_event_division_selected(void) {
     int index = -1;
-    if (division_item &&
-        memory_read((unsigned char *)division_item + 0x78, &index, sizeof(index)) && index >= 0 &&
-        (unsigned)index < division_count) {
+    if (division_item && memory_read((unsigned char *)division_item + 0x78, &index, sizeof(index)) &&
+        index >= 0 && (unsigned)index < division_count) {
         return division_ids[index];
     }
     return 0;

@@ -482,81 +482,54 @@ static const Text texts[] = {
       "максимальный угол отклонения камеры дрифта от машины.",
       "ドリフトカメラが車から振れる最大角度。", "드리프트 카메라가 차량에서 벗어나는 최대 각도.",
       "漂移镜头偏离车辆的最大角度。", "甩尾鏡頭偏離車輛的最大角度。"}},
-    {"render car liveries at 4096x4096 instead of 1024 or 2048. Applies after restarting the "
-     "game.",
-     {"rendert Lackierungen in 4096x4096 statt 1024 oder 2048. Gilt nach einem Neustart des "
-      "Spiels.",
-      "affiche les livrées en 4096x4096 au lieu de 1024 ou 2048. Prend effet au redémarrage du jeu.",
-      "renderizza le livree a 4096x4096 invece di 1024 o 2048. Valido dopo il riavvio del gioco.",
-      "renderiza los diseños a 4096x4096 en lugar de 1024 o 2048. Se aplica al reiniciar el juego.",
-      "renderiza los diseños a 4096x4096 en lugar de 1024 o 2048. Se aplica al reiniciar el juego.",
-      "renderiza as pinturas em 4096x4096 em vez de 1024 ou 2048. Vale após reiniciar o jogo.",
-      "rendert ontwerpen in 4096x4096 in plaats van 1024 of 2048. Werkt na het herstarten van de "
-      "game.",
-      "renderuje malowania w 4096x4096 zamiast 1024 lub 2048. Działa po ponownym uruchomieniu gry.",
-      "vykresluje polepy v rozlišení 4096x4096 místo 1024 nebo 2048. Projeví se po restartu hry.",
-      "a fényezéseket 4096x4096-os felbontásban rendereli 1024 vagy 2048 helyett. A játék "
-      "újraindítása után lép érvénybe.",
-      "раскраски рендерятся в 4096x4096 вместо 1024 или 2048. Вступает в силу после перезапуска "
-      "игры.",
-      "ペイントを1024/2048ではなく4096x4096で描画します。ゲームの再起動後に反映されます。",
-      "도색을 1024 또는 2048 대신 4096x4096으로 렌더링합니다. 게임을 다시 시작하면 적용됩니다.",
-      "以 4096x4096（而非 1024 或 2048）渲染涂装。重启游戏后生效。",
-      "以 4096x4096（而非 1024 或 2048）算繪塗裝。重新啟動遊戲後生效。"}},
-    {"smooth livery and vinyl edges with 4x MSAA instead of 2x. Applies after restarting the "
-     "game.",
-     {"glättet Lackierungs- und Vinylkanten mit 4x MSAA statt 2x. Gilt nach einem Neustart des "
-      "Spiels.",
-      "lisse les bords des livrées et des vinyles en MSAA 4x au lieu de 2x. Prend effet au "
-      "redémarrage du jeu.",
-      "smussa i bordi di livree e vinili con MSAA 4x invece di 2x. Valido dopo il riavvio del "
-      "gioco.",
-      "suaviza los bordes de diseños y vinilos con MSAA 4x en lugar de 2x. Se aplica al reiniciar "
-      "el juego.",
-      "suaviza los bordes de diseños y vinilos con MSAA 4x en lugar de 2x. Se aplica al reiniciar "
-      "el juego.",
-      "suaviza as bordas de pinturas e vinis com MSAA 4x em vez de 2x. Vale após reiniciar o jogo.",
-      "maakt randen van ontwerpen en vinyls glad met 4x MSAA in plaats van 2x. Werkt na het "
-      "herstarten van de game.",
-      "wygładza krawędzie malowań i naklejek za pomocą MSAA 4x zamiast 2x. Działa po ponownym "
-      "uruchomieniu gry.",
-      "vyhlazuje okraje polepů a vinylů pomocí 4x MSAA místo 2x. Projeví se po restartu hry.",
-      "a fényezések és matricák széleit 4x MSAA-val simítja 2x helyett. A játék újraindítása után "
-      "lép érvénybe.",
-      "сглаживает края раскрасок и винилов MSAA 4x вместо 2x. Вступает в силу после перезапуска "
-      "игры.",
-      "ペイントとバイナルの縁を2xではなく4x MSAAで滑らかにします。ゲームの再起動後に反映されます。",
-      "도색과 비닐 가장자리를 2x 대신 4x MSAA로 부드럽게 합니다. 게임을 다시 시작하면 적용됩니다.",
-      "使用 4x MSAA（而非 2x）平滑涂装和贴纸边缘。重启游戏后生效。",
-      "使用 4x MSAA（而非 2x）平滑塗裝和貼紙邊緣。重新啟動遊戲後生效。"}},
-    {"render liveries at twice the resolution before downsampling (heavier). Applies after "
-     "restarting the game.",
-     {"rendert Lackierungen vor dem Verkleinern in doppelter Auflösung (aufwendiger). Gilt nach "
-      "einem Neustart des Spiels.",
-      "affiche les livrées en double résolution avant réduction (plus lourd). Prend effet au "
-      "redémarrage du jeu.",
-      "renderizza le livree a risoluzione doppia prima del ridimensionamento (più pesante). Valido "
-      "dopo il riavvio del gioco.",
-      "renderiza los diseños al doble de resolución antes de reducirlos (más exigente). Se aplica "
-      "al reiniciar el juego.",
-      "renderiza los diseños al doble de resolución antes de reducirlos (más exigente). Se aplica "
-      "al reiniciar el juego.",
-      "renderiza as pinturas no dobro da resolução antes de reduzir (mais pesado). Vale após "
-      "reiniciar o jogo.",
-      "rendert ontwerpen op dubbele resolutie voor het verkleinen (zwaarder). Werkt na het "
-      "herstarten van de game.",
-      "renderuje malowania w podwójnej rozdzielczości przed zmniejszeniem (bardziej wymagające). "
-      "Działa po ponownym uruchomieniu gry.",
-      "vykresluje polepy ve dvojnásobném rozlišení před zmenšením (náročnější). Projeví se po "
-      "restartu hry.",
-      "a fényezéseket kicsinyítés előtt dupla felbontásban rendereli (erőforrásigényesebb). A "
-      "játék újraindítása után lép érvénybe.",
-      "раскраски рендерятся в двойном разрешении перед уменьшением (тяжелее). Вступает в силу "
-      "после перезапуска игры.",
-      "ペイントを2倍の解像度で描画してから縮小します（負荷大）。ゲームの再起動後に反映されます。",
-      "도색을 두 배 해상도로 렌더링한 뒤 축소합니다(부하 큼). 게임을 다시 시작하면 적용됩니다.",
-      "先以两倍分辨率渲染涂装再缩小（负载更高）。重启游戏后生效。",
-      "先以兩倍解析度算繪塗裝再縮小（負載更高）。重新啟動遊戲後生效。"}},
+    {"Render livery textures at 4096x4096. Default follows the translation layer. Restart the game to update.",
+     {"rendert Lackierungen in 4096x4096 statt 1024 oder 2048. Starte das Spiel neu, um die Änderungen zu übernehmen.",
+      "affiche les livrées en 4096x4096 au lieu de 1024 ou 2048. Redémarrez le jeu pour appliquer les modifications.",
+      "renderizza le livree a 4096x4096 invece di 1024 o 2048. Riavvia il gioco per applicare le modifiche.",
+      "renderiza los diseños a 4096x4096 en lugar de 1024 o 2048. Reinicia el juego para aplicar los cambios.",
+      "renderiza los diseños a 4096x4096 en lugar de 1024 o 2048. Reinicia el juego para aplicar los cambios.",
+      "renderiza as pinturas em 4096x4096 em vez de 1024 ou 2048. Reinicie o jogo para aplicar as alterações.",
+      "rendert ontwerpen in 4096x4096 in plaats van 1024 of 2048. Start het spel opnieuw om de wijzigingen toe te passen.",
+      "renderuje malowania w 4096x4096 zamiast 1024 lub 2048. Uruchom grę ponownie, aby zastosować zmiany.",
+      "vykresluje polepy v rozlišení 4096x4096 místo 1024 nebo 2048. Pro uplatnění změn restartujte hru.",
+      "a fényezéseket 4096x4096-os felbontásban rendereli 1024 vagy 2048 helyett. A módosítások alkalmazásához indítsd újra a játékot.",
+      "раскраски рендерятся в 4096x4096 вместо 1024 или 2048. Перезапустите игру, чтобы применить изменения.",
+      "ペイントを1024/2048ではなく4096x4096で描画します。変更を反映するにはゲームを再起動してください。",
+      "도색을 1024 또는 2048 대신 4096x4096으로 렌더링합니다. 변경 사항을 적용하려면 게임을 다시 시작하세요.",
+      "以 4096x4096（而非 1024 或 2048）渲染涂装。请重新启动游戏以应用更改。",
+      "以 4096x4096（而非 1024 或 2048）算繪塗裝。請重新啟動遊戲以套用變更。"}},
+    {"smooth livery and vinyl edges with 4x MSAA instead of 2x. Restart the game to update.",
+     {"glättet Lackierungs- und Vinylkanten mit 4x MSAA statt 2x. Starte das Spiel neu, um die Änderungen zu übernehmen.",
+      "lisse les bords des livrées et des vinyles en MSAA 4x au lieu de 2x. Redémarrez le jeu pour appliquer les modifications.",
+      "smussa i bordi di livree e vinili con MSAA 4x invece di 2x. Riavvia il gioco per applicare le modifiche.",
+      "suaviza los bordes de diseños y vinilos con MSAA 4x en lugar de 2x. Reinicia el juego para aplicar los cambios.",
+      "suaviza los bordes de diseños y vinilos con MSAA 4x en lugar de 2x. Reinicia el juego para aplicar los cambios.",
+      "suaviza as bordas de pinturas e vinis com MSAA 4x em vez de 2x. Reinicie o jogo para aplicar as alterações.",
+      "maakt randen van ontwerpen en vinyls glad met 4x MSAA in plaats van 2x. Start het spel opnieuw om de wijzigingen toe te passen.",
+      "wygładza krawędzie malowań i naklejek za pomocą MSAA 4x zamiast 2x. Uruchom grę ponownie, aby zastosować zmiany.",
+      "vyhlazuje okraje polepů a vinylů pomocí 4x MSAA místo 2x. Pro uplatnění změn restartujte hru.",
+      "a fényezések és matricák széleit 4x MSAA-val simítja 2x helyett. A módosítások alkalmazásához indítsd újra a játékot.",
+      "сглаживает края раскрасок и винилов MSAA 4x вместо 2x. Перезапустите игру, чтобы применить изменения.",
+      "ペイントとバイナルの縁を2xではなく4x MSAAで滑らかにします。変更を反映するにはゲームを再起動してください。",
+      "도색과 비닐 가장자리를 2x 대신 4x MSAA로 부드럽게 합니다. 변경 사항을 적용하려면 게임을 다시 시작하세요.",
+      "使用 4x MSAA（而非 2x）平滑涂装和贴纸边缘。请重新启动游戏以应用更改。",
+      "使用 4x MSAA（而非 2x）平滑塗裝和貼紙邊緣。請重新啟動遊戲以套用變更。"}},
+    {"render liveries at twice the resolution before downsampling (heavier). Restart the game to update.",
+     {"rendert Lackierungen vor dem Verkleinern in doppelter Auflösung (aufwendiger). Starte das Spiel neu, um die Änderungen zu übernehmen.",
+      "affiche les livrées en double résolution avant réduction (plus lourd). Redémarrez le jeu pour appliquer les modifications.",
+      "renderizza le livree a risoluzione doppia prima del ridimensionamento (più pesante). Riavvia il gioco per applicare le modifiche.",
+      "renderiza los diseños al doble de resolución antes de reducirlos (más exigente). Reinicia el juego para aplicar los cambios.",
+      "renderiza los diseños al doble de resolución antes de reducirlos (más exigente). Reinicia el juego para aplicar los cambios.",
+      "renderiza as pinturas no dobro da resolução antes de reduzir (mais pesado). Reinicie o jogo para aplicar as alterações.",
+      "rendert ontwerpen op dubbele resolutie voor het verkleinen (zwaarder). Start het spel opnieuw om de wijzigingen toe te passen.",
+      "renderuje malowania w podwójnej rozdzielczości przed zmniejszeniem (bardziej wymagające). Uruchom grę ponownie, aby zastosować zmiany.",
+      "vykresluje polepy ve dvojnásobném rozlišení před zmenšením (náročnější). Pro uplatnění změn restartujte hru.",
+      "a fényezéseket kicsinyítés előtt dupla felbontásban rendereli (erőforrásigényesebb). A módosítások alkalmazásához indítsd újra a játékot.",
+      "раскраски рендерятся в двойном разрешении перед уменьшением (тяжелее). Перезапустите игру, чтобы применить изменения.",
+      "ペイントを2倍の解像度で描画してから縮小します（負荷大）。変更を反映するにはゲームを再起動してください。",
+      "도색을 두 배 해상도로 렌더링한 뒤 축소합니다(부하 큼). 변경 사항을 적용하려면 게임을 다시 시작하세요.",
+      "先以两倍分辨率渲染涂装再缩小（负载更高）。请重新启动游戏以应用更改。",
+      "先以兩倍解析度算繪塗裝再縮小（負載更高）。請重新啟動遊戲以套用變更。"}},
 };
 
 static int fallback_language = EN;

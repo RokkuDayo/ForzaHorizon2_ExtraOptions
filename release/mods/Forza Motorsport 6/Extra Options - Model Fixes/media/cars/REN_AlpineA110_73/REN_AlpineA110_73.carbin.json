@@ -1,0 +1,81 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "c1d1dd2dc746c540dc6685327aa236292dfa9ff64f32d1f60526f48a6510a982",
+  "ordinal": 1536,
+  "media_name": "ren_alpinea110_73",
+  "parts": [
+    {
+      "op": "merge",
+      "key": 2,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "9fa7e40e0a9b6a45911024706954a095",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\ren_alpinea110_73\\scene\\exterior\\primarylights\\headlightl_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "LBK_smoothChrome",
+                "value": 0
+              },
+              {
+                "name": "chrome",
+                "value": 0
+              },
+              {
+                "name": "gls_sealedbeam_014",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "0000003f",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\ren_alpinea110_73\\textures\\ao\\headlightl_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 0,
+            "receives_splatter_mask": 0,
+            "receives_damage": 1,
+            "receives_dirt": 0,
+            "receives_oil": 1,
+            "receives_rubber": 0,
+            "part_name": "PrimaryLights",
+            "guid": "9fa7e40e0a9b6a45911024706954a095",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [
+              {
+                "guid": "20c38dba6c1f814c8c1fcb953975fda2"
+              },
+              {
+                "guid": "eb7d62da366b8542889c2a25ba64988f"
+              }
+            ],
+            "receives_rain": 0,
+            "proxy_lod_id": 5
+          }
+        }
+      ]
+    }
+  ],
+  "groups": []
+}

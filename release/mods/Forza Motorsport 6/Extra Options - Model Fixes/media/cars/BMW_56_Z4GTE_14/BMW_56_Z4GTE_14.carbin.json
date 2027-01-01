@@ -1,0 +1,170 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "8bd67e06c412805b6652d91b878652c42f874da7401779bc1ce45e7d295821f2",
+  "ordinal": 2336,
+  "media_name": "bmw_56_z4gte_14",
+  "parts": [
+    {
+      "op": "merge",
+      "key": 2,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "beb1ad1944a2e54199a262e805197599",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\bmw_56_z4gte_14\\scene\\_library\\scene\\bmw_z4gte_alt_001\\scene\\exterior\\secondarylights\\taillightc_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 63,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "LBK_smoothChrome",
+                "value": 0
+              },
+              {
+                "name": "chrome_satin",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "0000003f",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\bmw_56_z4gte_14\\textures\\ao\\taillightc_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 1,
+            "receives_splatter_mask": 1,
+            "receives_damage": 0,
+            "receives_dirt": 0,
+            "receives_oil": 0,
+            "receives_rubber": 0,
+            "part_name": "SecondaryLights",
+            "guid": "beb1ad1944a2e54199a262e805197599",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [
+              {
+                "guid": "7b7dcc05d850414eb3429416357fc944"
+              },
+              {
+                "guid": "192faa0d1a7a1c40ab18782aff51281f"
+              }
+            ],
+            "receives_rain": 0,
+            "proxy_lod_id": 11
+          }
+        },
+        {
+          "op": "upsert",
+          "key": "3739fd9be6f4494ba27a3936e8fc606c",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\bmw_56_z4gte_14\\scene\\_library\\scene\\bmw_z4gte_alt_001\\scene\\exterior\\secondarylights\\taillightl_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "LBK_BrakeLight",
+                "value": 0
+              },
+              {
+                "name": "LBK_BrakeLight_01",
+                "value": 0
+              },
+              {
+                "name": "LBK_HeadLight",
+                "value": 0
+              },
+              {
+                "name": "LBK_ReverseLight",
+                "value": 0
+              },
+              {
+                "name": "aluminum_alpha_gloss",
+                "value": 0
+              },
+              {
+                "name": "backfacinggeo",
+                "value": 0
+              },
+              {
+                "name": "chrome_alpha",
+                "value": 0
+              },
+              {
+                "name": "chrome_satin",
+                "value": 0
+              },
+              {
+                "name": "gls_opaque",
+                "value": 0
+              },
+              {
+                "name": "nullBrake",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "0000003f",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\bmw_56_z4gte_14\\textures\\ao\\taillightl_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 1,
+            "receives_splatter_mask": 1,
+            "receives_damage": 0,
+            "receives_dirt": 0,
+            "receives_oil": 0,
+            "receives_rubber": 0,
+            "part_name": "SecondaryLights",
+            "guid": "3739fd9be6f4494ba27a3936e8fc606c",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [
+              {
+                "guid": "d0616dce00c9624d95f1d0ddaedce951"
+              },
+              {
+                "guid": "073ed034f8e264409d3ad4fb36605d2c"
+              }
+            ],
+            "receives_rain": 0,
+            "proxy_lod_id": 46
+          }
+        }
+      ]
+    }
+  ],
+  "groups": []
+}

@@ -76,8 +76,7 @@ void world_drivatars_prepare_hooks(unsigned char *base) {
     image = base;
     static const unsigned slots[] = {0x2c98c18, 0x2c98c00};
     static const unsigned native[] = {0x55e9a0, 0x547e20};
-    static const uintptr_t callbacks[] = {(uintptr_t)update_population,
-                                          (uintptr_t)delete_population};
+    static const uintptr_t callbacks[] = {(uintptr_t)update_population, (uintptr_t)delete_population};
     for (unsigned i = 0; i < ARRAY_COUNT(slots); ++i) {
         uintptr_t original = (uintptr_t)(base + native[i]);
         memory_copy(originals[i], &original, 8);

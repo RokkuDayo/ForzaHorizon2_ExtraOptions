@@ -1,0 +1,273 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "6877b788fab293bbbe6b0f2a0488fc10f36bd836c691d8d124f0978ddb0b56eb",
+  "ordinal": 1428,
+  "media_name": "vw_sciroccor_11",
+  "parts": [
+    {
+      "op": "merge",
+      "key": 2,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "bb899985954cd34fbaa3013df3f16c64",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\vw_sciroccor_11\\scene\\exterior\\chassis\\undercarriage_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 7,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "Aluminum_Satin",
+                "value": 0
+              },
+              {
+                "name": "black_plastic",
+                "value": 0
+              },
+              {
+                "name": "blkplastic_rgh_lgl",
+                "value": 0
+              },
+              {
+                "name": "dranPlug",
+                "value": 0
+              },
+              {
+                "name": "steel",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\vw_sciroccor_11\\textures\\ao\\undercarriage_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 1,
+            "receives_splatter_mask": 1,
+            "receives_damage": 0,
+            "receives_dirt": 1,
+            "receives_oil": 1,
+            "receives_rubber": 1,
+            "part_name": "Chassis",
+            "guid": "bb899985954cd34fbaa3013df3f16c64",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [],
+            "receives_rain": 1,
+            "proxy_lod_id": 22
+          }
+        }
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "op": "merge",
+      "key": 35,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "fef83adf672fcb43ba666f1468399d09",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\vw_sciroccor_11\\scene\\exterior\\chassis\\exhaust_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 63,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "aluminum_machined",
+                "value": 0
+              },
+              {
+                "name": "chrome_satin",
+                "value": 0
+              },
+              {
+                "name": "exhausthole",
+                "value": 0
+              }
+            ],
+            "is_droppable": 1,
+            "drop_value_hex": "0000803f",
+            "drop_part_id": 1934896213,
+            "break_amount_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\vw_sciroccor_11\\textures\\ao\\exhaust_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 1,
+            "receives_splatter_mask": 1,
+            "receives_damage": 1,
+            "receives_dirt": 1,
+            "receives_oil": 1,
+            "receives_rubber": 1,
+            "part_name": "Chassis",
+            "guid": "fef83adf672fcb43ba666f1468399d09",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [],
+            "receives_rain": 1,
+            "proxy_lod_id": 97,
+            "upgrade_ids": [
+              1428000
+            ]
+          }
+        },
+        {
+          "op": "upsert",
+          "key": "ca41c81aefb79b4dba54a8cbb23d965b",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\vw_sciroccor_11\\scene\\exterior\\chassis\\exhaust_b.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 63,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "chrome",
+                "value": 0
+              },
+              {
+                "name": "exhaustHole",
+                "value": 0
+              },
+              {
+                "name": "metalPainted_001",
+                "value": 0
+              }
+            ],
+            "is_droppable": 1,
+            "drop_value_hex": "0000803f",
+            "drop_part_id": 125671163,
+            "break_amount_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\vw_sciroccor_11\\textures\\ao\\exhaust_b_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 1,
+            "receives_splatter_mask": 1,
+            "receives_damage": 1,
+            "receives_dirt": 1,
+            "receives_oil": 1,
+            "receives_rubber": 1,
+            "part_name": "Chassis",
+            "guid": "ca41c81aefb79b4dba54a8cbb23d965b",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [],
+            "receives_rain": 1,
+            "proxy_lod_id": 98,
+            "upgrade_ids": [
+              1428001
+            ]
+          }
+        },
+        {
+          "op": "upsert",
+          "key": "084e13ae7db70a4189178c38e08eaa94",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\vw_sciroccor_11\\scene\\exterior\\chassis\\exhaust_c.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 31,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "chrome_polished",
+                "value": 0
+              },
+              {
+                "name": "frame",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\vw_sciroccor_11\\textures\\ao\\exhaust_c_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 1,
+            "receives_splatter_mask": 1,
+            "receives_damage": 1,
+            "receives_dirt": 1,
+            "receives_oil": 1,
+            "receives_rubber": 1,
+            "part_name": "Chassis",
+            "guid": "084e13ae7db70a4189178c38e08eaa94",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [],
+            "receives_rain": 1,
+            "proxy_lod_id": 99,
+            "upgrade_ids": [
+              1428002
+            ]
+          }
+        }
+      ],
+      "upgrades": []
+    }
+  ]
+}

@@ -17,7 +17,7 @@ KEYS = ["help.forzavista", "help.back", "help.gas", "vista.look", "vista.walk", 
         "vista.wipers_off", "vista.hazards", "vista.open", "vista.close", "vista.part.doorLF", "vista.part.doorRF",
         "vista.part.doorLR", "vista.part.doorRR", "vista.part.window", "vista.part.hood", "vista.part.trunk",
         "vista.part.roof", "vista.part.aero", "vista.part.storage", "vista.part.vents"]
-# Extra Options' language codes (shared/video_options_text.c) for Furious Garage's .po files
+# Extra Options' language codes (shared/localization.c) for Furious Garage's .po files
 LANGS = [("EN", None), ("BR", "pt_BR"), ("DE", "de"), ("FR", "fr"), ("ES", "es_ES"), ("MX", "es_MX"), ("IT", "it"),
          ("JP", "ja"), ("KO", "ko"), ("CHT", "zh_Hant"), ("CZ", "cs"), ("HU", "hu"), ("PL", "pl"), ("RU", "ru"),
          ("NL", "nl")]

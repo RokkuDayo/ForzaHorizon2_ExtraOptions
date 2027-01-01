@@ -2,6 +2,7 @@
 #include "shared/adapters/azimuth_proxy.h"
 #include "shared/adapters/azimuth_host.h"
 #include "shared/logging.h"
+#include "shared/addons.h"
 #include "fh2/runtime.h"
 #include "fh2/settings.h"
 #include "shared/sha256.h"
@@ -10,6 +11,9 @@
 #include "fm5/fm5.h"
 #endif
 
+#ifdef EO_ENABLE_FM6
+#include "fm6/fm6.h"
+#endif
 #ifdef EO_ENABLE_FH3
 #include "fh3/fh3.h"
 #endif
@@ -30,18 +34,18 @@ static const HostProfile host_profiles[] = {
     {AZIMUTH_101, 9692672u, 0x400e0u, 0xa027bu, 0x91170u, 0x9e950u,
      {0x6e,0x9a,0x22,0x90,0x97,0x15,0x00,0xa1,0x33,0x69,0x99,0x99,0xb3,0x02,0x4e,0xec,
       0x7b,0xe9,0x3c,0xf5,0xd4,0x11,0x6d,0x18,0xd5,0x4b,0x83,0x72,0xd1,0x11,0x72,0xf7},
-     "AZIMUTH: 1.0.1 initialized for FH2 (1A96545B); native game loader and TLS retained.\r\n"},
+     "AZIMUTH: 1.0.1 initialized for FH2 (1A96545B).\r\n"},
     {AZIMUTH_102, 9715712u, 0x3f2e0u, 0x9f4ebu, 0x903e0u, 0x9dbc0u,
      {0x42,0x52,0x79,0x64,0xf4,0x8c,0x90,0xa5,0x37,0xf2,0x41,0x42,0x00,0xb8,0x59,0x8a,
       0xb9,0xa6,0xf9,0x29,0x19,0xbf,0xbe,0x04,0x6d,0xbe,0xcc,0xcb,0x36,0xe7,0xc5,0x97},
-     "AZIMUTH: 1.0.2 initialized for FH2 (1A96545B); native game loader and TLS retained.\r\n"},
+     "AZIMUTH: 1.0.2 initialized for FH2 (1A96545B).\r\n"},
     {AZIMUTH_103, 9887232u, 0x3fd50u, 0xa697bu, 0xa0454u, 0xa5150u,
      {0xeb,0xfd,0x5d,0x43,0xa1,0x65,0xdc,0xec,0x5d,0x40,0x07,0xb9,0xd4,0x1e,0xd5,0xb2,0xed,0x12,0x2f,0xcd,0x02,0xec,0xfe,0xf7,0xe4,0xed,0x35,0xb4,0x08,0x26,0x82,0x1f},
-     "AZIMUTH: 1.0.3 initialized for FH2 (1A96545B); native game loader and TLS retained.\r\n"},
+     "AZIMUTH: 1.0.3 initialized for FH2 (1A96545B).\r\n"},
     {AZIMUTH_104, 8613376u, 0x3f2c0u, 0xa684bu, 0xa1384u, 0xa4e09u,
      {0x56,0xd2,0xc9,0xcb,0x6c,0xcf,0x3a,0xe1,0x83,0x6d,0xee,0x96,0x76,0xb6,0x42,0x85,
       0xf3,0xa2,0x47,0xef,0xa2,0xd1,0x2c,0xf0,0x2c,0x6c,0x74,0x26,0x96,0xb3,0xb0,0x92},
-     "AZIMUTH: 1.0.4 initialized for FH2 (1A96545B); native game loader and TLS retained.\r\n"},
+     "AZIMUTH: 1.0.4 initialized for FH2 (1A96545B).\r\n"},
     /* 1.0.4 with the FH3 DLC patch. .text is byte-identical to 1.0.4; the patch
        only adds a .fh3dlc data section, one .rdata pointer to it (0x6c4a18) and
        the matching header and relocation entries, so the offsets are 1.0.4's. */
@@ -166,11 +170,11 @@ static unsigned package_title(const void *package) {
 
 static int supported_title(unsigned title) {
     if (title == FH2_TITLE_ID) return 1;
-#ifdef EO_ENABLE_FM6
-    if (title == FM6_TITLE_ID) return 1;
-#endif
 #ifdef FH2_ENABLE_FM5
     if (title == FM5_TITLE_ID) return 1;
+#endif
+#ifdef EO_ENABLE_FM6
+    if (title == FM6_TITLE_ID) return 1;
 #endif
 #ifdef EO_ENABLE_FH3
     if (title == FH3_TITLE_ID) return 1;
@@ -261,17 +265,17 @@ static void *on_map_game(void *output, const void *folder, const void *package, 
         IMAGE_NT_HEADERS64 nt;
         int mapped = memory_read_pointer(result, (void **)&context) &&
                      memory_read_pointer(context, (void **)&game);
-#ifdef EO_ENABLE_FM6
-        if (title == FM6_TITLE_ID) {
-            if (!fm6_initialize(title, mapped ? game : NULL, mod_directory))
-                refuse("FM6: integration module missing or incompatible; no FM6 patches applied.");
-        } else
-#endif
 #ifdef FH2_ENABLE_FM5
         if (title == FM5_TITLE_ID) {
             /* Never enter FH2's runtime, settings, save adapter or DLL loader.
                FM5 owns its verification, INI and diagnostic log. */
             if (!fm5_initialize(title, mapped ? game : NULL, game_path, mod_directory))
+                notify_refusal();
+        } else
+#endif
+#ifdef EO_ENABLE_FM6
+        if (title == FM6_TITLE_ID) {
+            if (!fm6_initialize(title, mapped ? game : NULL, game_path, mod_directory))
                 notify_refusal();
         } else
 #endif
@@ -298,7 +302,9 @@ static void *on_map_game(void *output, const void *folder, const void *package, 
             nt.OptionalHeader.SizeOfImage != GAME_IMAGE_SIZE || !game_image_is_readable(game)) {
             refuse("REFUSED: Azimuth's mapped game does not match FH2. No game patches applied.");
         } else if (runtime_initialize(game, game_path, mod_directory)) {
+            log_append(EO_LOG_SECTION("INITIALIZATION"));
             log_append(host_profile->success);
+            addons_layout_log();
         } else {
             notify_refusal();
         }

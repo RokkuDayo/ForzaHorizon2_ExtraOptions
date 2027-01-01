@@ -1,0 +1,86 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "56f8827fcb27d65a59b2c55cd603ca56946ba4c6b87d382147a540844ea46c5c",
+  "ordinal": 2246,
+  "media_name": "toy_12_b1260_14",
+  "parts": [
+    {
+      "op": "merge",
+      "key": 2,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "8269aa0ba826734eb8786ff8451cee0c",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\toy_12_b1260_14\\scene\\_library\\scene\\z_toy_b1260_race_alt_001\\scene\\exterior\\secondarylights\\taillightl_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "gls_customLitNormOpaCH1_001",
+                "value": 0
+              },
+              {
+                "name": "gls_customLitNormOpaCH1_001_a",
+                "value": 0
+              },
+              {
+                "name": "gls_customLitNormOpaCH1_001_b",
+                "value": 0
+              },
+              {
+                "name": "gls_tintLit_001",
+                "value": 0
+              },
+              {
+                "name": "gls_tintLit_001_a",
+                "value": 0
+              },
+              {
+                "name": "gls_tintLit_001_b",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "0000003f",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\toy_12_b1260_14\\textures\\ao\\taillightl_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 1,
+            "receives_splatter_mask": 1,
+            "receives_damage": 1,
+            "receives_dirt": 0,
+            "receives_oil": 0,
+            "receives_rubber": 0,
+            "part_name": "SecondaryLights",
+            "guid": "8269aa0ba826734eb8786ff8451cee0c",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [],
+            "receives_rain": 0,
+            "proxy_lod_id": 3
+          }
+        }
+      ]
+    }
+  ],
+  "groups": []
+}

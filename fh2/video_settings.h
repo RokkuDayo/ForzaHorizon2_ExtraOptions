@@ -42,7 +42,7 @@ enum {
     LIVERY_MSAA,
     LIVERY_SAMPLING,
     SHOW_ALL_EVENTS,
-    AUTODRIVE_EVENTS,
+    LEGACY_AUTODRIVE_EVENTS,
     CUSTOM_SHOWCASES,
     BEN_PHOTO_DIALOGUE,
     ASHLEY_GARAGE_DIALOGUE,
@@ -59,12 +59,27 @@ enum {
     VIGNETTE_EFFECT,
     SWITCH_HAZARDS_PHOTO,
     SWITCH_RADIO_SIGNALS,
+    RECOMMENDED_CARS,
+    HEAD_TO_HEAD_DIALOGUE,
+    AUTODRIVE_MODE,
+    LAUNCH_CONTROL_ENABLED,
+    HEADLIGHT_SHADOWS,
+    MOTION_BLUR_SHUTTER,
     VIDEO_SETTING_COUNT
 };
 
-enum { VIDEO_PAGE, HUD_PAGE, AUDIO_PAGE, XP_PAGE, DIFFICULTY_PAGE, PHOTO_PAGE, CONTROLS_PAGE, SETTINGS_PAGE_COUNT };
+enum {
+    VIDEO_PAGE,
+    HUD_PAGE,
+    AUDIO_PAGE,
+    XP_PAGE,
+    DIFFICULTY_PAGE,
+    PHOTO_PAGE,
+    CONTROLS_PAGE,
+    SETTINGS_PAGE_COUNT
+};
 
-enum { SHADOWS_DEFAULT, SHADOWS_OFF, SHADOWS_ON };
+enum { SHADOWS_DEFAULT, SHADOWS_ON };
 
 void video_settings_seed(const ModOptions *legacy);
 void video_settings_apply(ModOptions *options);
@@ -75,6 +90,7 @@ void video_settings_refresh_hud(void);
 #define FOV_MIN_DEGREES 20
 #define FOV_MAX_DEGREES 120
 
+void video_shutter_start(unsigned char *game);
 void video_settings_load(const wchar_t *directory);
 int video_setting_get(unsigned index);
 int video_setting_set(unsigned index, int value);

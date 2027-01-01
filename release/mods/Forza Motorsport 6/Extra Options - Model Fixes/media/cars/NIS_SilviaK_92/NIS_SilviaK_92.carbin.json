@@ -1,0 +1,78 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "0ab7b9ee16f579eee25c3adbc63db028b90876e57e5b65f0a0447a5538850024",
+  "ordinal": 439,
+  "media_name": "nis_silviak_92",
+  "parts": [],
+  "groups": [
+    {
+      "op": "merge",
+      "key": 36,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "22a79d2a734ae445bf29ac7ddb28e44b",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\nis_silviak_92\\scene\\exterior\\hood\\hood_b.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 15,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "backfacinggeo",
+                "value": 0
+              },
+              {
+                "name": "blkplastic_mgl",
+                "value": 0
+              },
+              {
+                "name": "carpaint",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\nis_silviak_92\\textures\\ao\\hood_b_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 1,
+            "receives_splatter_mask": 1,
+            "receives_damage": 1,
+            "receives_dirt": 1,
+            "receives_oil": 1,
+            "receives_rubber": 1,
+            "part_name": "Hood",
+            "guid": "22a79d2a734ae445bf29ac7ddb28e44b",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [],
+            "receives_rain": 1,
+            "proxy_lod_id": 95,
+            "upgrade_ids": [
+              439001
+            ]
+          }
+        }
+      ],
+      "upgrades": []
+    }
+  ]
+}

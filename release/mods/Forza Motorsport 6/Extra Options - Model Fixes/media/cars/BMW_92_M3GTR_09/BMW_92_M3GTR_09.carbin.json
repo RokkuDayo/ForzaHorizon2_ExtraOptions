@@ -1,0 +1,78 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "631c02daffa463a178ed0b4545435f991e1b5a7dfdc278187c4455eea6ac3e9e",
+  "ordinal": 1111,
+  "media_name": "bmw_92_m3gtr_09",
+  "parts": [
+    {
+      "op": "merge",
+      "key": 2,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "8286978ac43dae4b90aa5af4915bf399",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\bmw_92_m3gtr_09\\scene\\exterior\\windows\\glassr_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "blackglass",
+                "value": 0
+              },
+              {
+                "name": "gls_window",
+                "value": 128
+              },
+              {
+                "name": "plastic_mgl",
+                "value": 0
+              },
+              {
+                "name": "screwpainted_003",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "0000003f",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\bmw_92_m3gtr_09\\textures\\ao\\glassr_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 1,
+            "receives_splatter_mask": 1,
+            "receives_damage": 1,
+            "receives_dirt": 1,
+            "receives_oil": 1,
+            "receives_rubber": 1,
+            "part_name": "Windows",
+            "guid": "8286978ac43dae4b90aa5af4915bf399",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [],
+            "receives_rain": 1,
+            "proxy_lod_id": 41
+          }
+        }
+      ]
+    }
+  ],
+  "groups": []
+}

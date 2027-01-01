@@ -2,8 +2,9 @@
 #include "shared/boot_diagnostics.h"
 #include "shared/addons.h"
 #ifdef FH2_ENABLE_FM5
-#include "fm5/fm5_carbin.h"
-#include "fm5/fm5_mods.h"
+#include "fm5/carbin.h"
+#include "fm5/mods.h"
+#include "fm5/badge.h"
 #endif
 #include "shared/logging.h"
 #include "fh2/video_redirect.h"
@@ -19,17 +20,16 @@ typedef struct {
 
 typedef void *(*Allocate)(size_t);
 typedef void (*Reference)(void *);
-typedef void *(*ConstructZip)(void *, const ArchiveString *, const ArchiveString *, unsigned,
-                              unsigned, unsigned, unsigned);
-typedef unsigned char (*Mount)(void *, const ArchiveString *, void **, unsigned, unsigned char,
-                               unsigned char, const ArchiveString *);
+typedef void *(*ConstructZip)(void *, const ArchiveString *, const ArchiveString *, unsigned, unsigned,
+                              unsigned, unsigned);
+typedef unsigned char (*Mount)(void *, const ArchiveString *, void **, unsigned, unsigned char, unsigned char,
+                               const ArchiveString *);
 
 static unsigned char *image;
 static int fm5_archives;
-// Fast & Furious (fh2ff/fh2ff_media.c): FH2's code at the 27 Jul 2015 exe's addresses.
+// Fast & Furious (fh2ff/media.c): FH2's code at the 27 Jul 2015 exe's addresses.
 static int fh2ff_archives;
 static unsigned mounted_count;
-static unsigned char scanned[128];
 
 typedef struct ArchiveDiagnostic {
     struct ArchiveDiagnostic *next;
@@ -43,10 +43,9 @@ typedef struct ArchiveDiagnostic {
 } ArchiveDiagnostic;
 
 static ArchiveDiagnostic *volatile diagnostics;
-typedef HANDLE(WINAPI *OpenArchive)(LPCWSTR, DWORD, DWORD, DWORD,
-                                    LPCREATEFILE2_EXTENDED_PARAMETERS);
+typedef HANDLE(WINAPI *OpenArchive)(LPCWSTR, DWORD, DWORD, DWORD, LPCREATEFILE2_EXTENDED_PARAMETERS);
 static OpenArchive original_open;
-typedef HANDLE(WINAPI *OpenAnsi)(LPCSTR,DWORD,DWORD,LPSECURITY_ATTRIBUTES,DWORD,DWORD,HANDLE);
+typedef HANDLE(WINAPI *OpenAnsi)(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
 static OpenAnsi original_ansi_open;
 static int io_hook_ready, ansi_hook_ready;
 static SRWLOCK io_lock = SRWLOCK_INIT;
@@ -54,8 +53,7 @@ static SRWLOCK io_lock = SRWLOCK_INIT;
 static char *utf8_path(const wchar_t *path) {
     int bytes = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, path, -1, NULL, 0, NULL, NULL);
     char *text = bytes ? HeapAlloc(GetProcessHeap(), 0, bytes) : NULL;
-    if (text &&
-        !WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, path, -1, text, bytes, NULL, NULL)) {
+    if (text && !WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, path, -1, text, bytes, NULL, NULL)) {
         HeapFree(GetProcessHeap(), 0, text);
         return NULL;
     }
@@ -100,10 +98,9 @@ static void track_archive(void *volume, const wchar_t *physical, const ArchiveSt
         record->prefix_length = prefix->length;
         memory_copy((char *)record->prefix, prefix->data, prefix->length + 1);
         do {
-            record->next =
-                InterlockedCompareExchangePointer((void *volatile *)&diagnostics, NULL, NULL);
-        } while (InterlockedCompareExchangePointer((void *volatile *)&diagnostics, record,
-                                                   record->next) != record->next);
+            record->next = InterlockedCompareExchangePointer((void *volatile *)&diagnostics, NULL, NULL);
+        } while (InterlockedCompareExchangePointer((void *volatile *)&diagnostics, record, record->next) !=
+                 record->next);
     }
     HeapFree(GetProcessHeap(), 0, path);
 }
@@ -118,17 +115,34 @@ static char path_character(char value) {
 static HANDLE WINAPI open_archive(LPCWSTR filename, DWORD access, DWORD sharing, DWORD disposition,
                                   LPCREATEFILE2_EXTENDED_PARAMETERS options) {
 #ifdef FH2_ENABLE_FM5
-    wchar_t *mapped=fm5_archives?fm5_mods_alias_path(filename):NULL;
-    if(mapped){HANDLE result=CreateFileW(mapped,access,sharing,options?options->lpSecurityAttributes:NULL,disposition,options?(options->dwFileAttributes|options->dwFileFlags|options->dwSecurityQosFlags):FILE_ATTRIBUTE_NORMAL,options?options->hTemplateFile:NULL);HeapFree(GetProcessHeap(),0,mapped);return result;}
+    wchar_t *mapped = fm5_archives ? fm5_mods_alias_path(filename) : NULL;
+    if (mapped) {
+        HANDLE result = CreateFileW(
+            mapped, access,
+            fm5_picture_path(mapped) ? sharing | FILE_SHARE_WRITE | FILE_SHARE_DELETE : sharing,
+            options ? options->lpSecurityAttributes : NULL, disposition,
+            options ? (options->dwFileAttributes | options->dwFileFlags | options->dwSecurityQosFlags)
+                    : FILE_ATTRIBUTE_NORMAL,
+            options ? options->hTemplateFile : NULL);
+        HeapFree(GetProcessHeap(), 0, mapped);
+        return result;
+    }
 #endif
-    if(fm5_archives && addons_physical_path(filename))return CreateFileW(filename,access,sharing|FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,options?options->lpSecurityAttributes:NULL,disposition,options?(options->dwFileAttributes|options->dwFileFlags|options->dwSecurityQosFlags):FILE_ATTRIBUTE_NORMAL,options?options->hTemplateFile:NULL);
+    if (fm5_archives && addons_physical_path(filename))
+        return CreateFileW(
+            filename, access, sharing | FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            options ? options->lpSecurityAttributes : NULL, disposition,
+            options ? (options->dwFileAttributes | options->dwFileFlags | options->dwSecurityQosFlags)
+                    : FILE_ATTRIBUTE_NORMAL,
+            options ? options->hTemplateFile : NULL);
     int handled = 0;
     HANDLE asset = media_files_open(filename, access, sharing, disposition, options, &handled);
     if (handled) {
         return asset;
     }
     HANDLE video =
-        (fm5_archives ? INVALID_HANDLE_VALUE : video_redirect_open_file(filename, access, sharing, disposition, options, &handled));
+        (fm5_archives ? INVALID_HANDLE_VALUE
+                      : video_redirect_open_file(filename, access, sharing, disposition, options, &handled));
     if (handled) {
         return video;
     }
@@ -157,10 +171,12 @@ static HANDLE WINAPI open_archive(LPCWSTR filename, DWORD access, DWORD sharing,
                                                 : FILE_ATTRIBUTE_NORMAL,
                                         options ? options->hTemplateFile : NULL);
             DWORD error = result == INVALID_HANDLE_VALUE ? GetLastError() : 0;
-            if (!(InterlockedOr(&record->reported, 8) & 8)) {
-                archive_log(record->physical_path,
-                            "reopened from mod folder; Windows error=", error);
-            }
+            if (result == INVALID_HANDLE_VALUE && !(InterlockedOr(&record->reported, 16) & 16))
+                archive_log(record->physical_path, "reopen failed; Windows error=", error);
+#ifdef EO_RUNTIME_DIAGNOSTICS
+            if (result != INVALID_HANDLE_VALUE && !(InterlockedOr(&record->reported, 8) & 8))
+                archive_log(record->physical_path, "reopened from mod folder; Windows error=", error);
+#endif
             HeapFree(GetProcessHeap(), 0, path);
             SetLastError(error);
             return result;
@@ -175,52 +191,69 @@ static HANDLE WINAPI open_archive(LPCWSTR filename, DWORD access, DWORD sharing,
 // AudioManager installs its own FMOD file callbacks. Its open callback uses
 // CreateFileA, not FMOD's default CreateFile2 routine. Only our short ASCII
 // aliases are translated here; ordinary paths keep the host's ANSI semantics.
-static HANDLE WINAPI open_registered_ansi(LPCSTR filename,DWORD access,DWORD sharing,
-    LPSECURITY_ATTRIBUTES security,DWORD disposition,DWORD flags,HANDLE template_file){
-    if(fm5_archives && filename){
-        int n=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,filename,-1,NULL,0);
-        wchar_t *wide=n?HeapAlloc(GetProcessHeap(),0,n*sizeof(wchar_t)):NULL;
+static HANDLE WINAPI open_registered_ansi(LPCSTR filename, DWORD access, DWORD sharing,
+                                          LPSECURITY_ATTRIBUTES security, DWORD disposition, DWORD flags,
+                                          HANDLE template_file) {
+    if (fm5_archives && filename) {
+        int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, filename, -1, NULL, 0);
+        wchar_t *wide = n ? HeapAlloc(GetProcessHeap(), 0, n * sizeof(wchar_t)) : NULL;
 #ifdef FH2_ENABLE_FM5
-        if(wide && MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,filename,-1,wide,n)){
-            wchar_t *mapped=fm5_mods_alias_path(wide);
-            if(mapped){HANDLE result=CreateFileW(mapped,access,sharing,security,disposition,flags,template_file);HeapFree(GetProcessHeap(),0,mapped);HeapFree(GetProcessHeap(),0,wide);return result;}
+        if (wide && MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, filename, -1, wide, n)) {
+            wchar_t *mapped = fm5_mods_alias_path(wide);
+            if (mapped) {
+                HANDLE result = CreateFileW(
+                    mapped, access,
+                    fm5_picture_path(mapped) ? sharing | FILE_SHARE_WRITE | FILE_SHARE_DELETE : sharing,
+                    security, disposition, flags, template_file);
+                HeapFree(GetProcessHeap(), 0, mapped);
+                HeapFree(GetProcessHeap(), 0, wide);
+                return result;
+            }
         }
 #endif
-        if(wide && MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,filename,-1,wide,n) && addons_physical_path(wide)){
-            HANDLE result=CreateFileW(wide,access,sharing,security,disposition,flags,template_file);HeapFree(GetProcessHeap(),0,wide);return result;
+        if (wide && MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, filename, -1, wide, n) &&
+            addons_physical_path(wide)) {
+            HANDLE result = CreateFileW(wide, access, sharing, security, disposition, flags, template_file);
+            HeapFree(GetProcessHeap(), 0, wide);
+            return result;
         }
-        if(wide)HeapFree(GetProcessHeap(),0,wide);
+        if (wide) HeapFree(GetProcessHeap(), 0, wide);
     }
-    static const char prefix[]="game:\\__fh2_mod_file__\\";
-    if(filename){
-        unsigned i=0;
-        while(i<sizeof(prefix)-1 && path_character(filename[i])==prefix[i])++i;
-        if(i==sizeof(prefix)-1){
+    static const char prefix[] = "game:\\__fh2_mod_file__\\";
+    if (filename) {
+        unsigned i = 0;
+        while (i < sizeof(prefix) - 1 && path_character(filename[i]) == prefix[i])
+            ++i;
+        if (i == sizeof(prefix) - 1) {
             wchar_t wide[48];
-            for(i=0;i<ARRAY_COUNT(wide);++i){
-                unsigned char ch=(unsigned char)filename[i];
-                if(ch>127)break;
-                wide[i]=(wchar_t)ch;
-                if(!ch){
-                    CREATEFILE2_EXTENDED_PARAMETERS options={0};
-                    options.dwSize=sizeof(options);options.dwFileAttributes=flags;
-                    options.lpSecurityAttributes=security;options.hTemplateFile=template_file;
-                    int handled=0;
-                    HANDLE result=media_files_open(wide,access,sharing,disposition,&options,&handled);
-                    if(handled)return result;
+            for (i = 0; i < ARRAY_COUNT(wide); ++i) {
+                unsigned char ch = (unsigned char)filename[i];
+                if (ch > 127) break;
+                wide[i] = (wchar_t)ch;
+                if (!ch) {
+                    CREATEFILE2_EXTENDED_PARAMETERS options = {0};
+                    options.dwSize = sizeof(options);
+                    options.dwFileAttributes = flags;
+                    options.lpSecurityAttributes = security;
+                    options.hTemplateFile = template_file;
+                    int handled = 0;
+                    HANDLE result = media_files_open(wide, access, sharing, disposition, &options, &handled);
+                    if (handled) return result;
                     break;
                 }
             }
         }
     }
-    return original_ansi_open(filename,access,sharing,security,disposition,flags,template_file);
+    return original_ansi_open(filename, access, sharing, security, disposition, flags, template_file);
 }
 
 int addon_archives_prepare_io(void) {
     AcquireSRWLockExclusive(&io_lock);
     int ready = io_hook_ready;
     if (!ready && image) {
-        void *volatile *slot = (void *volatile *)(image + (fm5_archives?0x101bf60:fh2ff_archives?0x1df8150:0x1dd1148));
+        void *volatile *slot = (void *volatile *)(image + (fm5_archives     ? 0x101bf60
+                                                           : fh2ff_archives ? 0x1df8150
+                                                                            : 0x1dd1148));
         DWORD protection;
         if (VirtualProtect((void *)slot, sizeof(void *), PAGE_READWRITE, &protection)) {
             original_open = (OpenArchive)*slot;
@@ -228,22 +261,24 @@ int addon_archives_prepare_io(void) {
             DWORD ignored;
             VirtualProtect((void *)slot, sizeof(void *), protection, &ignored);
             ready = io_hook_ready = 1;
-            log_append(
-                "MODS: registered asset I/O redirect installed after host initialization.\r\n");
+            log_append("MODS: asset redirect enabled.\r\n");
         }
     }
-    if(!ansi_hook_ready && image){
-        void *volatile *slot=(void *volatile *)(image+(fm5_archives?0x101bfd0:fh2ff_archives?0x1df81b0:0x1dd11b0));
+    if (!ansi_hook_ready && image) {
+        void *volatile *slot = (void *volatile *)(image + (fm5_archives     ? 0x101bfd0
+                                                           : fh2ff_archives ? 0x1df81b0
+                                                                            : 0x1dd11b0));
         DWORD protection;
-        if(*slot && VirtualProtect((void *)slot,sizeof(void *),PAGE_READWRITE,&protection)){
-            original_ansi_open=(OpenAnsi)*slot;
-            InterlockedExchangePointer(slot,(void *)open_registered_ansi);
-            DWORD ignored;VirtualProtect((void *)slot,sizeof(void *),protection,&ignored);
-            ansi_hook_ready=1;
-            log_append("MODS: registered asset ANSI I/O redirect ready for native FMOD callbacks.\r\n");
+        if (*slot && VirtualProtect((void *)slot, sizeof(void *), PAGE_READWRITE, &protection)) {
+            original_ansi_open = (OpenAnsi)*slot;
+            InterlockedExchangePointer(slot, (void *)open_registered_ansi);
+            DWORD ignored;
+            VirtualProtect((void *)slot, sizeof(void *), protection, &ignored);
+            ansi_hook_ready = 1;
+            log_append("MODS: FMOD redirect enabled.\r\n");
         }
     }
-    ready=ready && ansi_hook_ready;
+    ready = ready && ansi_hook_ready;
     ReleaseSRWLockExclusive(&io_lock);
     return ready;
 }
@@ -258,20 +293,26 @@ void addon_archives_log_lookup(const char *path, size_t length, int found, void 
             return;
         }
     }
-    ArchiveDiagnostic *record =
-        InterlockedCompareExchangePointer((void *volatile *)&diagnostics, NULL, NULL);
+    ArchiveDiagnostic *record = InterlockedCompareExchangePointer((void *volatile *)&diagnostics, NULL, NULL);
     for (; record; record = record->next) {
         if (length <= record->prefix_length) {
             continue;
         }
         size_t i = 0;
-        while (i < record->prefix_length &&
-               path_character(path[i]) == path_character(record->prefix[i])) {
+        while (i < record->prefix_length && path_character(path[i]) == path_character(record->prefix[i])) {
             ++i;
         }
         if (i != record->prefix_length) {
             continue;
         }
+#ifndef EO_RUNTIME_DIAGNOSTICS
+        (void)volume;
+        if (!found && !(InterlockedOr(&record->reported, 2) & 2)) {
+            log_append("MODS CAR: ");
+            log_append(record->physical);
+            log_append(" | carbin lookup FAILED\r\n");
+        }
+#else
         LONG flag = !found ? 2 : volume == record->volume ? 1 : 4;
         if (InterlockedOr(&record->reported, flag) & flag) {
             continue;
@@ -311,6 +352,7 @@ void addon_archives_log_lookup(const char *path, size_t length, int found, void 
             DWORD error = valid ? 0 : GetLastError();
             log_append_value("MODS CAR ZIP handle error=", (int)error);
         }
+#endif
     }
 }
 
@@ -352,14 +394,13 @@ static int directory_info(HANDLE file, unsigned *offset, unsigned *span, unsigne
     int valid = 0;
     if (read_at(file, (uint64_t)size.QuadPart - tail_size, tail, tail_size)) {
         for (size_t at = tail_size - 22;; --at) {
-            if (little32(tail + at) == 0x06054b50 &&
-                at + 22 + little16(tail + at + 20) == tail_size) {
+            if (little32(tail + at) == 0x06054b50 && at + 22 + little16(tail + at + 20) == tail_size) {
                 unsigned count = little16(tail + at + 10), start = little32(tail + at + 16);
                 unsigned bytes = little32(tail + at + 12);
                 uint64_t end = (uint64_t)size.QuadPart - tail_size + at;
                 valid = !little16(tail + at + 4) && !little16(tail + at + 6) &&
-                        little16(tail + at + 8) == count && count && count != 65535 && start &&
-                        bytes && bytes < MAX_DIRECTORY_BYTES && (uint64_t)start + bytes == end;
+                        little16(tail + at + 8) == count && count && count != 65535 && start && bytes &&
+                        bytes < MAX_DIRECTORY_BYTES && (uint64_t)start + bytes == end;
                 if (valid) {
                     *offset = start;
                     *span = (unsigned)size.QuadPart - start;
@@ -376,8 +417,7 @@ static int directory_info(HANDLE file, unsigned *offset, unsigned *span, unsigne
     return valid;
 }
 
-static int mount_archive(void *filesystem, const wchar_t *physical, const wchar_t *relative,
-                         unsigned addon) {
+static int mount_archive(void *filesystem, const wchar_t *physical, const wchar_t *relative, unsigned addon) {
     if (!addon_archives_prepare_io()) {
         archive_log(physical, "archive I/O redirect failed; Windows error=", GetLastError());
         return 0;
@@ -386,9 +426,8 @@ static int mount_archive(void *filesystem, const wchar_t *physical, const wchar_
         archive_log(physical, "skipped: archive limit=", MAX_ARCHIVES);
         return 0;
     }
-    HANDLE file =
-        CreateFileW(physical, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
-                    FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OVERLAPPED | FILE_FLAG_SEQUENTIAL_SCAN, NULL);
+    HANDLE file = CreateFileW(physical, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
+                              FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OVERLAPPED | FILE_FLAG_SEQUENTIAL_SCAN, NULL);
     if (file == INVALID_HANDLE_VALUE) {
         DWORD error = GetLastError();
         archive_log(physical, "open failed: Windows error=", error);
@@ -401,8 +440,7 @@ static int mount_archive(void *filesystem, const wchar_t *physical, const wchar_
         return 0;
     }
     CloseHandle(file);
-    int bytes =
-        WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, relative, -1, NULL, 0, NULL, NULL);
+    int bytes = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, relative, -1, NULL, 0, NULL, NULL);
     char *path = bytes ? HeapAlloc(GetProcessHeap(), 0, (size_t)bytes + 12) : NULL;
     if (!path) {
         archive_log(physical, "path conversion/allocation failed; mod index=", addon);
@@ -423,29 +461,34 @@ static int mount_archive(void *filesystem, const wchar_t *physical, const wchar_
         serial /= 10;
     }
     ArchiveString archive_file = {backing, 0, sizeof(backing) - 1, sizeof(backing) + 15};
-    Allocate allocate = (Allocate)(image + (fm5_archives?0x1cdbb0:fh2ff_archives?0x3286d0:0x3229c0));
-    void *storage = allocate(fm5_archives?0x188:0x1e8);
+    Allocate allocate = (Allocate)(image + (fm5_archives ? 0x1cdbb0 : fh2ff_archives ? 0x3286d0 : 0x3229c0));
+    void *storage = allocate(fm5_archives ? 0x188 : 0x1e8);
     if (!storage) {
         archive_log(physical, "ZIP allocation failed; mod index=", addon);
         HeapFree(GetProcessHeap(), 0, path);
         return 0;
     }
-    void *volume = ((ConstructZip)(image + (fm5_archives?0x78dc50:fh2ff_archives?0x1205c20:0x11dfda0)))(storage, &archive_file, &source, 0x8000001b,
-                                                       offset, span, entries);
+    void *volume = ((ConstructZip)(image + (fm5_archives     ? 0x78dc50
+                                            : fh2ff_archives ? 0x1205c20
+                                                             : 0x11dfda0)))(
+        storage, &archive_file, &source, 0x8000001b, offset, span, entries);
     void **methods = *(void ***)volume;
-    ((Reference)methods[(fm5_archives?0x08:0x10) / 8])(volume);
+    ((Reference)methods[(fm5_archives ? 0x08 : 0x10) / 8])(volume);
     path[source.length - 4] = '\\';
     path[source.length - 3] = 0;
     source.length -= 3;
     void **fs_methods = *(void ***)filesystem;
-    int mounted = ((Mount)fs_methods[(fm5_archives?0x1a8:0x1e8) / 8])(filesystem, &source, &volume,
-                                                 0x70000000u + addon * 2, 0, 0, NULL);
+    int mounted = ((Mount)fs_methods[(fm5_archives ? 0x1a8 : 0x1e8) / 8])(
+        filesystem, &source, &volume, 0x70000000u + addon * 2, 0, 0, NULL);
     if (mounted) {
         track_archive(volume, physical, &source, backing, addon);
+#ifdef EO_RUNTIME_DIAGNOSTICS
+        archive_log(physical, "mounted; entries=", entries);
+#endif
+    } else {
+        archive_log(physical, "native mount rejected; entries=", entries);
     }
-    archive_log(physical,
-                mounted ? "mounted; entries=" : "native mount rejected; entries=", entries);
-    ((Reference)methods[(fm5_archives?0x10:0x18) / 8])(volume);
+    ((Reference)methods[(fm5_archives ? 0x10 : 0x18) / 8])(volume);
     HeapFree(GetProcessHeap(), 0, path);
     if (mounted) {
         ++mounted_count;
@@ -454,8 +497,7 @@ static int mount_archive(void *filesystem, const wchar_t *physical, const wchar_
 }
 
 int addon_archives_volume_addon(void *volume) {
-    ArchiveDiagnostic *record =
-        InterlockedCompareExchangePointer((void *volatile *)&diagnostics, NULL, NULL);
+    ArchiveDiagnostic *record = InterlockedCompareExchangePointer((void *volatile *)&diagnostics, NULL, NULL);
     for (; record; record = record->next) {
         if (record->volume == volume) {
             return (int)record->addon;
@@ -464,8 +506,8 @@ int addon_archives_volume_addon(void *volume) {
     return -1;
 }
 
-static int scan_folder(void *filesystem, const wchar_t *folder, const wchar_t *relative,
-                       unsigned addon, unsigned depth) {
+static int scan_folder(void *filesystem, const wchar_t *folder, const wchar_t *relative, unsigned addon,
+                       unsigned depth) {
     if (depth > MAX_ARCHIVE_DEPTH || mounted_count == MAX_ARCHIVES) {
         return 0;
     }
@@ -475,20 +517,17 @@ static int scan_folder(void *filesystem, const wchar_t *folder, const wchar_t *r
     }
     int mounted = 0;
     WIN32_FIND_DATAW entry;
-    HANDLE find =
-        path_join(search, folder, L"*") ? FindFirstFileW(search, &entry) : INVALID_HANDLE_VALUE;
+    HANDLE find = path_join(search, folder, L"*") ? FindFirstFileW(search, &entry) : INVALID_HANDLE_VALUE;
     if (find != INVALID_HANDLE_VALUE) {
         do {
-            if (entry.cFileName[0] == L'.' ||
-                (entry.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
+            if (entry.cFileName[0] == L'.' || (entry.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
                 continue;
             }
             wchar_t *next = HeapAlloc(GetProcessHeap(), 0, PATH_CAPACITY * sizeof(wchar_t));
             if (!next) {
                 break;
             }
-            if (path_join(search, folder, entry.cFileName) &&
-                path_join(next, relative, entry.cFileName)) {
+            if (path_join(search, folder, entry.cFileName) && path_join(next, relative, entry.cFileName)) {
                 if (entry.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
                     mounted += scan_folder(filesystem, search, next, addon, depth + 1);
                 } else {
@@ -511,24 +550,30 @@ int addon_archives_mount(void *filesystem) {
     int mounted = 0;
     for (unsigned i = 0; i < count; ++i) {
         const wchar_t *folder = addons_media_folder(i);
-        if (!scanned[i] && folder && addons_media_active(i)) {
-            scanned[i] = 1;
-            uint64_t begin=boot_diag_now();
+        if (!addon_runtime[i].scanned && folder && addons_media_active(i)) {
+            addon_runtime[i].scanned = 1;
+            uint64_t begin = boot_diag_now();
             mounted += scan_folder(filesystem, folder, L"", i, 0);
-            boot_diag_end_w("assets.scan_mount_mod_archives",folder,begin);
+            boot_diag_end_w("assets.scan_mount_mod_archives", folder, begin);
         }
     }
     if (mounted) {
-        log_append("MODS: addon ZIP archives registered with the native reader.\r\n");
+        log_append("MODS: ZIP archives registered.\r\n");
     }
     return mounted;
 }
 
-void addon_archives_bind_fm5(unsigned char *base){addon_archives_bind(base);fm5_archives=1;}
-void addon_archives_bind_fh2ff(unsigned char *base){addon_archives_bind(base);fh2ff_archives=1;}
+void addon_archives_bind_fm5(unsigned char *base) {
+    addon_archives_bind(base);
+    fm5_archives = 1;
+}
+void addon_archives_bind_fh2ff(unsigned char *base) {
+    addon_archives_bind(base);
+    fh2ff_archives = 1;
+}
 
 void addon_archives_bind(unsigned char *base) {
-    fm5_archives=fh2ff_archives=0;
+    fm5_archives = fh2ff_archives = 0;
     if (image != base) {
         io_hook_ready = ansi_hook_ready = 0;
     }
@@ -538,8 +583,8 @@ void addon_archives_bind(unsigned char *base) {
 void addon_archives_reset(void) {
     mounted_count = 0;
     InterlockedExchangePointer((void *volatile *)&diagnostics, NULL);
-    for (unsigned i = 0; i < ARRAY_COUNT(scanned); ++i) {
-        scanned[i] = 0;
+    for (unsigned i = 0; i < addon_runtime_count; ++i) {
+        addon_runtime[i].scanned = 0;
     }
 }
 

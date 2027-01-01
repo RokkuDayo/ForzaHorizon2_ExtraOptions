@@ -1,0 +1,136 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "f1d526266339697b4b7c821cb3457a9c2c9e4fe896fbd88c46e2dc3010f04efc",
+  "ordinal": 342,
+  "media_name": "fer_f50_95",
+  "parts": [
+    {
+      "op": "merge",
+      "key": 2,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "34c814acb7d71644923535985403d83f",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\fer_f50_95\\scene\\exterior\\chassis\\undercarriage_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 7,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "black_plastic",
+                "value": 0
+              },
+              {
+                "name": "cast_aluminum",
+                "value": 0
+              },
+              {
+                "name": "dranPlug",
+                "value": 0
+              },
+              {
+                "name": "oil_pan",
+                "value": 0
+              },
+              {
+                "name": "painted_allum",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\fer_f50_95\\textures\\ao\\undercarriage_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 0,
+            "receives_splatter_mask": 0,
+            "receives_damage": 1,
+            "receives_dirt": 1,
+            "receives_oil": 1,
+            "receives_rubber": 1,
+            "part_name": "Chassis",
+            "guid": "34c814acb7d71644923535985403d83f",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [],
+            "receives_rain": 1,
+            "proxy_lod_id": 45
+          }
+        },
+        {
+          "op": "upsert",
+          "key": "02851bea19792c47b0f850fca2c499dc",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\fer_f50_95\\scene\\exterior\\windows\\glassr_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "blackGlass",
+                "value": 0
+              },
+              {
+                "name": "gls_window",
+                "value": 128
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "0000003f",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\fer_f50_95\\textures\\ao\\glassr_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 1,
+            "receives_splatter_mask": 1,
+            "receives_damage": 1,
+            "receives_dirt": 1,
+            "receives_oil": 1,
+            "receives_rubber": 1,
+            "part_name": "Windows",
+            "guid": "02851bea19792c47b0f850fca2c499dc",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [],
+            "receives_rain": 1,
+            "proxy_lod_id": 67
+          }
+        }
+      ]
+    }
+  ],
+  "groups": []
+}

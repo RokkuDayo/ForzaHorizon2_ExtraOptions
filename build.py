@@ -21,12 +21,15 @@ COMMON_SOURCES = [
     "fh2/runtime.c",
     "fh2/settings.c",
     "shared/support.c",
+    "shared/ini_upgrade.c",
+    "shared/ingame.c",
     "shared/logging.c",
     "fh2/patch_engine.c",
     "fh2/verification.c",
     "shared/sha256.c",
     "fh2/patches_generated.c",
     "fh2/garage.c",
+    "fh2/garage_recovery.c",
     "fh2/road_placement.c",
     "fh2/treasure_map.c",
     "fh2/minimap.c",
@@ -45,18 +48,21 @@ COMMON_SOURCES = [
     "fh2/video_settings.c",
     "fh2/camera_fov.c",
     "fh2/video_options.c",
-    "shared/video_options_text.c",
+    "shared/localization.c",
     "fh2/video_options_xaml.c",
     "fh2/photo_sampling.c",
     "fh2/photo_scan.c",
     "fh2/sun_shadows.c",
     "fh2/livery.c",
     "fh2/media_overrides.c",
-    "fh2/loose_media_index.c",
+    "shared/loose_media_index.c",
+    "shared/addon_xml.c",
     "shared/media_files.c",
     "fh2/video_redirect.c",
     "fh2/showroom_photo.c",
     "fh2/manufacturer_jump.c",
+    "shared/favorites.c",
+    "fh2/garage_favorites.c",
     "fh2/presentation_controls.c",
     "fh2/driver_options.c",
     "fh2/photo_environment.c",
@@ -67,6 +73,7 @@ COMMON_SOURCES = [
     "shared/addon_database.c",
     "shared/addon_cache.c", "shared/addon_cache_io.c",
     "shared/addons.c",
+    "shared/garage_recovery.c",
     "shared/addon_archives.c",
     "shared/addon_strings.c",
     "shared/addon_wheels.c",
@@ -90,20 +97,62 @@ COMMON_SOURCES = [
     "fh2/autodrive_ui.c",
     "fh2/ui_controls.c",
 ]
-FM5_SOURCES = ["fm5/fm5.c", "fm5/fm5_mods.c", "fm5/fm5_carbin.c", "fm5/fm5_rims.c", "fm5/fm5_camera.c",
-               "fm5/fm5_camera_menu.c", "fm5/fm5_manufacturer.c", "fm5/fm5_video.c", "fm5/fm5_vehicle.c", "fm5/fm5_ui.c", "fm5/fm5_settings.c", "fm5/fm5_driver.c", "fm5/fm5_audio.c", "fm5/fm5_badge.c", "fm5/fm5_start.c", "fm5/fm5_designs.c", "fm5/fm5_local_liveries.c"]
+FM5_SOURCES = [
+    "fm5/fm5.c",
+    "fm5/mods.c",
+    "fm5/carbin.c",
+    "fm5/rims.c",
+    "fm5/camera.c",
+    "fm5/camera_menu.c",
+    "fm5/manufacturer.c",
+    "fm5/video.c",
+    "fm5/vehicle.c",
+    "fm5/ui.c",
+    "fm5/settings.c",
+    "fm5/driver.c",
+    "fm5/audio.c",
+    "fm5/badge.c",
+    "fm5/start.c",
+    "fm5/designs.c",
+    "fm5/local_liveries.c",
+]
 
 FH3_SOURCES = ["fh3/fh3.c", "fh3/fh3_mods.c", "fh3/fh3_text.c", "fh3/fh3_addons.c"]
-FH2FF_SOURCES = ["fh2ff/fh2ff.c", "fh2ff/fh2ff_hook.c", "fh2ff/fh2ff_skip_intro.c", "fh2ff/fh2ff_minimap_camera.c", "fh2ff/fh2ff_camera_fov.c", "fh2ff/fh2ff_presentation.c", "fh2ff/fh2ff_sun_shadows.c", "fh2ff/fh2ff_drift_camera.c", "fh2ff/fh2ff_photo_samples.c", "fh2ff/fh2ff_driver_model.c", "fh2ff/fh2ff_unlocks.c", "fh2ff/fh2ff_photo_mode.c", "fh2ff/fh2ff_display_units.c", "fh2ff/fh2ff_audio_volume.c", "fh2ff/fh2ff_return_garage.c", "fh2ff/fh2ff_nitrous.c", "fh2ff/fh2ff_garage_photo.c", "fh2ff/fh2ff_media.c", "fh2ff/fh2ff_mods.c", "fh2ff/fh2ff_settings.c"]
+FH2FF_SOURCES = [
+    "fh2ff/launch.c",
+    "fh2ff/shadows.c",
+    "fh2ff/bindings.c",
+    "fh2ff/fh2ff.c",
+    "fh2ff/hook.c",
+    "fh2ff/skip_intro.c",
+    "fh2ff/minimap_camera.c",
+    "fh2ff/camera_fov.c",
+    "fh2ff/presentation.c",
+    "fh2ff/sun_shadows.c",
+    "fh2ff/drift_camera.c",
+    "fh2ff/photo_samples.c",
+    "fh2ff/driver_model.c",
+    "fh2ff/unlocks.c",
+    "fh2ff/photo_mode.c",
+    "fh2ff/display_units.c",
+    "fh2ff/audio_volume.c",
+    "fh2ff/return_garage.c",
+    "fh2ff/nitrous.c",
+    "fh2ff/garage_photo.c",
+    "fh2ff/media.c",
+    "fh2ff/mods.c",
+    "fh2ff/settings.c",
+]
 
 
 def parse_arguments():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("zig", type=Path)
     parser.add_argument("--test", action="store_true")
+    parser.add_argument("--runtime-diagnostics", action="store_true", help="Trace mod assets, audio banks and Autodrive cameras")
     parser.add_argument("--boot-diagnostics", action="store_true", help="Instrument boot/mod loading in a separate diagnostic DLL")
     parser.add_argument("--azimuth", action="store_true", help="Build the Azimuth winmm proxy")
-    parser.add_argument("--fm6", action="store_true", help="Enable FM6 companion dispatch (Azimuth only)")
+    parser.add_argument("--fm6", action="store_true", help="Include Motorsport 6 (Azimuth only)")
     parser.add_argument("--fm5", action="store_true", help="Opt into the unfinished FM5 title profile (Azimuth only)")
     parser.add_argument("--fh3", action="store_true", help="Include the FH3 title profile (Azimuth only)")
     parser.add_argument("--fh2ff", action="store_true", help="Include the Fast & Furious title profile (Azimuth only)")
@@ -148,16 +197,18 @@ def compiler_arguments(compiler, options):
         "-isystem",
         str(compiler.parent / "lib/libc/include/any-windows-any"),
     ]
+    if options.runtime_diagnostics:
+        arguments.append("-DEO_RUNTIME_DIAGNOSTICS=1")
     if options.boot_diagnostics:
         arguments.append("-DEO_BOOT_DIAGNOSTICS=1")
     if options.test:
         arguments.append("-DFH2_TWEAKS_TEST=1")
     if options.azimuth:
         arguments.append("-DFH2_AZIMUTH=1")
-    if options.fm6:
-        arguments.append("-DEO_ENABLE_FM6=1")
     if options.fm5:
         arguments.append("-DFH2_ENABLE_FM5=1")
+    if options.fm6:
+        arguments.append("-DEO_ENABLE_FM6=1")
     if options.fh3:
         arguments.append("-DEO_ENABLE_FH3=1")
     if options.fh2ff:
@@ -165,7 +216,7 @@ def compiler_arguments(compiler, options):
     return arguments
 
 
-def version_resource(filename, fm5=False, fh3=False, fh2ff=False):
+def version_resource(filename, fm5=False, fh3=False, fm6=False, fh2ff=False):
     version = re.search(r'#define MOD_VERSION "([\d.]+)"',
                         (SOURCE / "shared/extra_options.h").read_text()).group(1)
     manifest_version = json.loads((SOURCE / "fh2/patches.json").read_text())["version"]
@@ -192,6 +243,9 @@ def version_resource(filename, fm5=False, fh3=False, fh2ff=False):
     if fm5:
         names.append("Motorsport 5")
         titles.append("FM5: 7B35D917")
+    if fm6:
+        names.append("Motorsport 6")
+        titles.append("FM6: 64F9397E")
     if fh3:
         names.append("Horizon 3")
         titles.append("FH3: 4CE1DFAB")
@@ -260,6 +314,8 @@ def build(compiler, output, directory, options):
     sources = [*COMMON_SOURCES]
     if options.fm5:
         sources.extend(FM5_SOURCES)
+    if options.fm6:
+        sources.extend(["fm6/fm6.c", "fm6/mods.c"])
     if options.fh3:
         sources.extend(FH3_SOURCES)
     if options.fh2ff:
@@ -275,13 +331,26 @@ def build(compiler, output, directory, options):
         if options.azimuth
         else ["fh2/adapters/mezcal.c"]
     )
+    # Embed the same defaults shipped with the release. Keep generated files
+    # in the build directory and invalidate only the migration object.
+    defaults = directory / "eo_ini_defaults.h"
+    lines = []
+    for game in ("FH2", "FM5", "FH3", "FM6", "FH2FF"):
+        ini = (SOURCE / "config" / f"{game}_ExtraOptions.ini").read_text(encoding="utf-8-sig")
+        data = ini.replace("\n", "\r\n").encode("utf-8")
+        lines.append(f"static const char {game}_ini[] = {{" + ",".join(map(str, data)) + ",0};")
+    defaults.write_text("\n".join(lines), encoding="ascii")
     arguments = compiler_arguments(compiler, options)
     def compile_source(filename):
-        object_file = directory / (Path(filename).stem + ".obj")
+        object_file = directory / ("_".join(Path(filename).with_suffix("").parts) + ".obj")
         command = ([str(compiler), "clang", "-target", "x86_64-w64-windows-gnu", "-c"]
                    if filename.endswith(".s") else arguments)
         command = [*command, str(SOURCE / filename), "-o", str(object_file)]
-        compiled = cached_command(command, project_dependencies(SOURCE / filename), object_file,
+        dependencies = project_dependencies(SOURCE / filename)
+        if filename == "shared/ini_upgrade.c":
+            command.extend(["-I", str(directory)])
+            dependencies.add(defaults)
+        compiled = cached_command(command, dependencies, object_file,
                                   compiler, options.rebuild)
         return str(object_file), compiled
 
@@ -307,7 +376,7 @@ def build(compiler, output, directory, options):
                     str(SOURCE / "shared/ntdll.def"), "-l", str(exception_library)],
                    [SOURCE / "shared/ntdll.def"], exception_library, compiler, options.rebuild)
     resource = directory / "version.res"
-    resource.write_bytes(version_resource("winmm.dll" if options.azimuth else "xg.dll", options.fm5, options.fh3, options.fh2ff))
+    resource.write_bytes(version_resource("winmm.dll" if options.azimuth else "xg.dll", options.fm5, options.fh3, options.fm6, options.fh2ff))
     link_arguments = [
         str(compiler),
         "lld-link",
@@ -335,18 +404,30 @@ def build(compiler, output, directory, options):
 def main():
     options = parse_arguments()
     generate()
+    if options.fm6:
+        layout = (SOURCE / "fm6/video_options.xaml").read_text(encoding="utf-8")
+        parts = layout.split("@CALIBRATION@")
+        if len(parts) != 2:
+            raise ValueError("FM6 Video layout needs one calibration slot")
+        header = "/* Generated from video_options.xaml. */\n"
+        for name, part in zip(("video_start", "video_end"), parts):
+            header += f"static const char {name}[]=\n" + "\n".join(
+                json.dumps(line.strip()) for line in part.splitlines() if line.strip()) + ";\n"
+        target = SOURCE / "fm6/video_layout.h"
+        if not target.exists() or target.read_text(encoding="utf-8") != header:
+            target.write_text(header, encoding="utf-8")
     if options.fm5:
         layout = (SOURCE / "fm5/ui/video_options.xaml").read_text(encoding="utf-8")
         header = "/* Generated from ui/video_options.xaml. */\nstatic const char video_layout[]=\n" + "\n".join(
             json.dumps(line + "\n", ensure_ascii=True) for line in layout.splitlines()) + ";\n"
-        target = SOURCE / "fm5/fm5_video_layout.h"
+        target = SOURCE / "fm5/video_layout.h"
         if not target.exists() or target.read_text(encoding="utf-8") != header:
             target.write_text(header, encoding="utf-8")
     if options.fm5:
         layout = (SOURCE / "fm5/ui/e3_start.xaml").read_text(encoding="utf-8")
         header = "/* Generated from ui/e3_start.xaml. */\nstatic const char e3_start_layout[]=\n" + "\n".join(
             json.dumps(line + "\n", ensure_ascii=True) for line in layout.splitlines()) + ";\n"
-        target = SOURCE / "fm5/fm5_start_layout.h"
+        target = SOURCE / "fm5/start_layout.h"
         if not target.exists() or target.read_text(encoding="utf-8") != header:
             target.write_text(header, encoding="utf-8")
     compiler = options.zig.resolve()

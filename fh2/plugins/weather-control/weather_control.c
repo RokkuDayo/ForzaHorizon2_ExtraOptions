@@ -26,8 +26,14 @@ static void *hidden_pause,*pause_visibility,*pause_opacity;
 static int pause_fade;
 static ULONGLONG pause_fade_at;
 static float pause_alpha,pause_fade_from,pause_saved_alpha;
-static unsigned xbox=0x8000,keyboard;
-static int footer=3;
+typedef struct {const wchar_t *name;unsigned mask;int id;} Binding;
+enum {Y_BUTTON=3, RIGHT_STICK=11};
+static const Binding choices[]={
+    {L"Y",0x8000,Y_BUTTON},{L"RightStick",0x80,RIGHT_STICK},
+    {L"None",0,-1},{L"A",0x1000,0},{L"B",0x2000,1},{L"X",0x4000,2},{L"View",0x20,5}
+};
+static const Binding *primary=choices,*secondary=choices+1,*active=choices;
+static unsigned keyboard;
 #ifdef WEATHER_CONTROL_TEST
 static int test_focus=1,test_key;
 static ULONGLONG test_time;
@@ -105,7 +111,7 @@ static int available(void *page){
     return free_roam_context();
 }
 
-static void move_last(void *panel){
+static void move_last(void *panel,int footer){
     void *button=((void *(*)(void *,int))(game+0xb2aae0))(panel,footer);
     unsigned char *children=((void *(*)(void *))(game+0x14a8e60))(panel);
     if(!button || !children)return;
@@ -121,10 +127,7 @@ static void move_last(void *panel){
         ((void (*)(void *,void *))methods[0])(list,button);
     release_ui(button);
 }
-static void prompt(void *page){
-    if(!xbox)return;
-    void *panel=((void *(*)(void *))(game+0xced910))(page);
-    if(!panel)return;
+static int own_prompt(void *panel,int footer){
     void *button=((void *(*)(void *,int))(game+0xb2aae0))(panel,footer);
     if(button){
         void *attached=NULL,*description=NULL;
@@ -135,12 +138,35 @@ static void prompt(void *page){
         ((void **(*)(void *,void **,void *))(game+0x15e0f10))(xaml?panel:button,&description,key);
         const wchar_t *text=description?*(const wchar_t **)((unsigned char *)description+0x28):NULL;
         int own=text&&!wcscmp(text,language()->prompt);release_ui(description);
-        if(own){move_last(panel);return;}
+        return own;
     }
+    return 0;
+}
+static void prompt(void *page){
+    if(!primary->mask)return;
+    // FH2's pause footer at +0xddb591 sets Game Party on Y when both
+    // flags are set, and clears Y otherwise. Follow the native update.
+    unsigned char *p=page;
+    int party=primary->id==Y_BUTTON && p[0x538] && p[0x537];
+    const Binding *next=party?secondary:primary;
+    if(active!=next){
+        active=next;
+        // Don't count a stick/button already held during the handoff.
+        pressed=1;
+    }
+    void *panel=((void *(*)(void *))(game+0xced910))(page);
+    if(!panel)return;
+    // Never clear a native prompt that replaced ours.
+    const Binding *other=party?primary:secondary;
+    if(primary->id==Y_BUTTON && other->mask && other!=active && own_prompt(panel,other->id))
+        ((void (*)(void *,int))(game+0xb5f0a0))(panel,other->id);
+    if(!active->mask)return;
+    int footer=active->id;
+    if(own_prompt(panel,footer)){move_last(panel,footer);return;}
     void *label=NULL;
     ((void **(*)(void **,const wchar_t *))(game+0x13fe8e0))(&label,language()->prompt);
     if(label)((void (*)(void *,int,void **))(game+0xb00010))(panel,footer,&label);
-    move_last(panel);
+    move_last(panel,footer);
 }
 // UIPage is a native controller; LayoutRoot is its rendered visual. Hide that
 // named element, retaining its exact visibility until the separate modal closes.
@@ -203,6 +229,7 @@ static void hide_pause(void *page){
         hidden_pause=root;pause_visibility=before;pause_opacity=opacity;
         pause_saved_alpha=*(float *)((unsigned char *)opacity+0x28);
         pause_alpha=pause_saved_alpha;fade_pause(1);
+#ifdef EO_RUNTIME_DIAGNOSTICS
         if(log_file!=INVALID_HANDLE_VALUE){
             void *shown=NULL,*amount=NULL;char line[192];
             ((void **(*)(void *,void **,void *))(game+0x15e0f10))(root,&shown,key);
@@ -212,6 +239,7 @@ static void hide_pause(void *page){
                      amount?(double)*(float *)((unsigned char *)amount+0x28):-1.0);
             log_line(line);release_ui(shown);release_ui(amount);
         }
+#endif
     }else{release_ui(before);release_ui(opacity);}
 }
 static void open_menu(void *page){
@@ -233,11 +261,13 @@ static void open_menu(void *page){
     else weather_page=NULL;
     if(weather_page && *(void **)((unsigned char *)page+0x2a0)==dialog)hide_pause(page);
     release_ui(dialog);
+#ifdef EO_RUNTIME_DIAGNOSTICS
     log_line("WEATHER CONTROL: native standalone time/weather page requested.\r\n");
+#endif
 }
 static void sample_input(void *page,int initial){
     void *selected=NULL;unsigned state=buttons(&selected);
-    int down=(xbox && (state&xbox)==xbox);
+    int down=(state&active->mask)!=0;
 #ifdef WEATHER_CONTROL_TEST
     down=down || (keyboard && test_key);
 #else
@@ -286,15 +316,18 @@ static int install_menu(void){
     }
     return 1;
 }
+static const Binding *read_binding(const wchar_t *key,const Binding *fallback){
+    wchar_t value[32];
+    GetPrivateProfileStringW(L"Bindings",key,fallback->name,value,32,ini_path);
+    for(unsigned i=0;i<sizeof(choices)/sizeof(*choices);++i)
+        if(!_wcsicmp(value,choices[i].name))return choices+i;
+    log_line("WEATHER CONTROL: invalid controller binding; using default.\r\n");
+    return fallback;
+}
 static void load_binding(void){
-    static const struct {const wchar_t *name;unsigned mask;int id;} choices[]={
-        {L"None",0,3},{L"A",0x1000,0},{L"B",0x2000,1},{L"X",0x4000,2},{L"Y",0x8000,3},{L"View",0x20,5}};
-    wchar_t value[32];GetPrivateProfileStringW(L"Bindings",L"ChangeTimeXbox",L"Y",value,32,ini_path);
-    int found=0;
-    for(unsigned i=0;i<sizeof(choices)/sizeof(*choices);++i){
-        if(!_wcsicmp(value,choices[i].name)){xbox=choices[i].mask;footer=choices[i].id;found=1;break;}
-    }
-    if(!found)log_line("WEATHER CONTROL: invalid ChangeTimeXbox; using Y.\r\n");
+    active=primary=read_binding(L"ChangeTimeXbox",choices);
+    secondary=read_binding(L"ChangeTimeXboxSecondary",choices+1);
+    if(secondary->id==Y_BUTTON)secondary=choices+1;
     int key=GetPrivateProfileIntW(L"Bindings",L"ChangeTimeKeyboard",0,ini_path);
     keyboard=key>=0 && key<=255?(unsigned)key:0;
 }
@@ -315,7 +348,7 @@ __declspec(dllexport) BOOL WINAPI FH2PluginInitialize(const FH2PluginContext *ct
     int weather=weather_hold_init(game,ctx->game_image_size,log_line);
     int clock=weather && clock_hold_install(game,ctx->game_image_size,log_line);
     ready=clock && install_menu();
-    log_line(ready?"EO Weather Control 1.0.9 ready. Pause menu shortcut; standalone native page.\r\n":
+    log_line(ready?"WEATHER CONTROL: 1.0.9 ready.\r\n":
                    "WEATHER CONTROL: UI or clock hook refused; standalone menu unavailable.\r\n");
     return TRUE;
 }

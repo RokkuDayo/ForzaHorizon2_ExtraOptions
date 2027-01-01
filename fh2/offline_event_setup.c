@@ -1,7 +1,7 @@
 #include "fh2/offline_event_setup.h"
 #include "fh2/autodrive_game.h"
 #include "shared/support.h"
-#include "shared/video_options_text.h"
+#include "shared/localization.h"
 
 static unsigned char *image;
 static void *selectors[4];
@@ -36,8 +36,7 @@ static void *label(const wchar_t *text) {
 
 static void *localized(unsigned key) {
     void *reference = NULL, *result = NULL;
-    ((void *(*)(void *, const char *, unsigned))(image + 0x123a570))(&reference, "GameOptions2",
-                                                                     key);
+    ((void *(*)(void *, const char *, unsigned))(image + 0x123a570))(&reference, "GameOptions2", key);
     if (reference) {
         ((void *(*)(void *, void *))(image + 0x140af10))(&result, &reference);
         ((void (*)(void *))(*(void ***)reference)[3])(reference);
@@ -73,14 +72,14 @@ static void changed(void *setup, int index) {
     (void)index;
 }
 
-static void add(void *options, unsigned index, unsigned position, const wchar_t *title,
-                void *values, int selected) {
+static void add(void *options, unsigned index, unsigned position, const wchar_t *title, void *values,
+                int selected) {
     void *text = label(title);
     if (values && text) {
         uintptr_t callback[4] = {(uintptr_t)(image + 0x2e105c0), (uintptr_t)changed, 0, 0};
         callback[3] = (uintptr_t)callback;
-        ((void *(*)(void *, void *, int, void *, void *))(image + 0xd709f0))(
-            &selectors[index], &text, selected, &values, callback);
+        ((void *(*)(void *, void *, int, void *, void *))(image + 0xd709f0))(&selectors[index], &text,
+                                                                             selected, &values, callback);
         if (selectors[index]) {
             unsigned char *storage = *(void **)((unsigned char *)options + 0x50);
             unsigned count = *(unsigned *)(storage + 0x30);
@@ -101,8 +100,7 @@ static int equal_label(void *left, void *right) {
     }
     int length = *(int *)((unsigned char *)left + 0x30);
     return length > 0 && length <= 256 && length == *(int *)((unsigned char *)right + 0x30) &&
-           memory_equal(*(void **)((unsigned char *)left + 0x28),
-                        *(void **)((unsigned char *)right + 0x28),
+           memory_equal(*(void **)((unsigned char *)left + 0x28), *(void **)((unsigned char *)right + 0x28),
                         (size_t)length * sizeof(wchar_t));
 }
 
@@ -142,7 +140,7 @@ void offline_event_setup_add(void *page, int enabled) {
     autodrive_game_release_shared(&route);
     remove_unsupported(options);
 
-    const VideoOptionsText *text = video_options_text(image);
+    const LocalizedText *text = fh2_localized_text(image);
     void *items = choices();
     if (items) {
         static const wchar_t *numbers[] = {L"0", L"1", L"2", L"3", L"4",  L"5",
@@ -176,8 +174,7 @@ OfflineEventSetup offline_event_setup_selected(void) {
     const int maximum[] = {11, 3, 1, 1};
     for (unsigned i = 0; i < ARRAY_COUNT(selectors); ++i) {
         int selected;
-        if (selectors[i] &&
-            memory_read((unsigned char *)selectors[i] + 0x78, &selected, sizeof(selected)) &&
+        if (selectors[i] && memory_read((unsigned char *)selectors[i] + 0x78, &selected, sizeof(selected)) &&
             selected >= 0 && selected <= maximum[i]) {
             indices[i] = selected;
         }

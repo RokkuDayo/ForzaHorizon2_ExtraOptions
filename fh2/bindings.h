@@ -20,6 +20,8 @@ typedef enum {
     BIND_COUNT
 } GameAction;
 
+int binding_parse_keyboard(const char *text, unsigned *value);
+int binding_parse_xbox(const char *text, unsigned *value);
 void bindings_reset(void);
 int bindings_parse(const char *key, const char *value);
 unsigned binding_xbox(GameAction action);

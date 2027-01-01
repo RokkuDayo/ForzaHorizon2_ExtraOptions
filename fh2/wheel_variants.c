@@ -17,8 +17,7 @@ PatchDefinition wheel_variants_hook_patch = {
 
 static const char wheel_rows[] =
     "(/*FH2_WHEEL_VARIANTS*/SELECT * FROM List_Wheels UNION ALL "
-    "SELECT " FF_WHEEL_ID_TEXT ", '" FF_WHEEL_MEDIA
-    "', DisplayName, PartManufacturerID, Mass, Price, "
+    "SELECT " FF_WHEEL_ID_TEXT ", '" FF_WHEEL_MEDIA "', DisplayName, PartManufacturerID, Mass, Price, "
     "IsStock, Type, Lip, CenterCap, Logo, ActualColor, WheelColor, RGB, "
     "BrakeDrawOffset, IconPath "
     "FROM List_Wheels WHERE ID=91 AND EXISTS (SELECT 1 FROM Data_Car WHERE "
@@ -26,8 +25,7 @@ static const char wheel_rows[] =
     "(SELECT 1 FROM List_Wheels WHERE ID=" FF_WHEEL_ID_TEXT "))";
 
 static int word_char(char ch) {
-    return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') ||
-           ch == '_';
+    return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '_';
 }
 
 static int equals(const char *text, size_t length, const char *word) {
@@ -69,8 +67,7 @@ static int implicit_alias(const char *sql, size_t size, size_t after) {
 }
 
 static size_t expand_query(const char *sql, size_t size, char *out, size_t capacity, int indexed) {
-    if (!sql || !out || !size || size >= MAX_SQL ||
-        text_find(sql, size, "/*FH2_WHEEL_VARIANTS*/")) {
+    if (!sql || !out || !size || size >= MAX_SQL || text_find(sql, size, "/*FH2_WHEEL_VARIANTS*/")) {
         return 0;
     }
     size_t first = 0;
@@ -138,13 +135,11 @@ static size_t expand_query(const char *sql, size_t size, char *out, size_t capac
                 read = i;
                 changed = 1;
             }
-            source =
-                equals(sql + begin, i - begin, "FROM") || equals(sql + begin, i - begin, "JOIN");
+            source = equals(sql + begin, i - begin, "FROM") || equals(sql + begin, i - begin, "JOIN");
         } else {
             if (ch == ';') {
                 for (size_t rest = i + 1; rest < size; ++rest) {
-                    if (sql[rest] != ' ' && sql[rest] != '\t' && sql[rest] != '\n' &&
-                        sql[rest] != '\r') {
+                    if (sql[rest] != ' ' && sql[rest] != '\t' && sql[rest] != '\n' && sql[rest] != '\r') {
                         return 0;
                     }
                 }
@@ -194,15 +189,14 @@ static int build_wheel_cache(void *database) {
         run_sql(database, "DETACH DATABASE fh2_wheel_cache");
         return 0;
     }
-    int complete =
-        run_sql(database, create) &&
-        run_sql(database, "CREATE UNIQUE INDEX fh2_wheel_cache.Wheel_ID ON Wheels(ID)") &&
-        run_sql(database, "CREATE INDEX fh2_wheel_cache.Wheel_Media ON "
-                          "Wheels(MediaName COLLATE NOCASE)") &&
-        run_sql(database, "CREATE TABLE fh2_wheel_cache.Cars AS SELECT * FROM Data_Car") &&
-        run_sql(database, "CREATE UNIQUE INDEX fh2_wheel_cache.Car_ID ON Cars(ID)") &&
-        run_sql(database, "CREATE INDEX fh2_wheel_cache.Car_Wheel ON "
-                          "Cars(StockWheelID,MediaName COLLATE NOCASE,ID)");
+    int complete = run_sql(database, create) &&
+                   run_sql(database, "CREATE UNIQUE INDEX fh2_wheel_cache.Wheel_ID ON Wheels(ID)") &&
+                   run_sql(database, "CREATE INDEX fh2_wheel_cache.Wheel_Media ON "
+                                     "Wheels(MediaName COLLATE NOCASE)") &&
+                   run_sql(database, "CREATE TABLE fh2_wheel_cache.Cars AS SELECT * FROM Data_Car") &&
+                   run_sql(database, "CREATE UNIQUE INDEX fh2_wheel_cache.Car_ID ON Cars(ID)") &&
+                   run_sql(database, "CREATE INDEX fh2_wheel_cache.Car_Wheel ON "
+                                     "Cars(StockWheelID,MediaName COLLATE NOCASE,ID)");
     if (!complete) {
         run_sql(database, "ROLLBACK TO fh2_wheel_build");
     }

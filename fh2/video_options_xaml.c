@@ -1,6 +1,7 @@
 #include "fh2/video_options_xaml.h"
+#include "shared/shutter.h"
 #include "shared/support.h"
-#include "shared/video_options_text.h"
+#include "shared/localization.h"
 #include "fh2/video_settings.h"
 
 typedef struct {
@@ -81,7 +82,7 @@ static void append_attribute(XamlBuffer *buffer, const char *text) {
     }
 }
 
-static void append_heading(XamlBuffer *buffer, const VideoOptionsText *text, unsigned index) {
+static void append_heading(XamlBuffer *buffer, const LocalizedText *text, unsigned index) {
     append_attribute(buffer, text->camera);
     if (index) {
         if (index > 3) {
@@ -94,7 +95,7 @@ static void append_heading(XamlBuffer *buffer, const VideoOptionsText *text, uns
     }
 }
 
-static void append_resources(XamlBuffer *buffer, const VideoOptionsText *text) {
+static void append_resources(XamlBuffer *buffer, const LocalizedText *text) {
     for (unsigned index = 0; index < ARRAY_COUNT(drift_rows); ++index) {
         append_text(buffer, "<local:TileMenuDataItem x:Key=\"");
         append_text(buffer, drift_rows[index].resource);
@@ -106,7 +107,7 @@ static void append_resources(XamlBuffer *buffer, const VideoOptionsText *text) {
     }
 }
 
-static void append_drift_rows(XamlBuffer *buffer, const VideoOptionsText *text) {
+static void append_drift_rows(XamlBuffer *buffer, const LocalizedText *text) {
     append_text(buffer, "<local:SpinnerControl Tag=\"{StaticResource EO_DriftMode}\" "
                         "Style=\"{StaticResource A_Style_SpinnerControl_Default}\" Label=\"");
     append_attribute(buffer, text->camera);
@@ -173,7 +174,7 @@ static const char fov_style[] =
     "</ControlTemplate></Setter.Value></Setter>"
     "</Style>";
 
-static void append_fov_resources(XamlBuffer *buffer, const VideoOptionsText *text) {
+static void append_fov_resources(XamlBuffer *buffer, const LocalizedText *text) {
     append_text(buffer, fov_style);
     for (unsigned index = 0; index < ARRAY_COUNT(fov_rows); ++index) {
         append_text(buffer, "<local:TileMenuDataItem x:Key=\"");
@@ -189,25 +190,26 @@ static void append_fov_resources(XamlBuffer *buffer, const VideoOptionsText *tex
 }
 
 static const char *const settings_properties[] = {"RealtimeShadows",
-                                                  NULL,
+                                                  "HeadlightShadows",
                                                   "PhotoSamplesPreset",
                                                   NULL,
                                                   "MinimapOrientation",
                                                   "AutodriveCinematic",
-                                                  "SkipChampionshipDialogue",
+                                                  "IneligibleCarDialogue",
                                                   "SpawnLocation",
                                                   "CarChangePosition",
                                                   "LiveryResolution",
                                                   "LiveryMsaa",
                                                   "LiverySampling",
                                                   "ShowAllEvents",
-                                                  "AutodriveEvents",
+                                                  NULL,
                                                   "CustomShowcases",
                                                   "BenPhotoDialogue",
                                                   "AshleyGarageDialogue",
                                                   "WheelspinNotification",
-                                                  "CheckpointSound"};
-static const char *const settings_collections[] = {"ShadowChoices",      NULL,
+                                                  "CheckpointSound",
+                                                  "HeadToHeadDialogue", "AutodriveMode", "MotionBlurShutter"};
+static const char *const settings_collections[] = {"ShadowChoices",      "ToggleChoices",
                                                    "PhotoChoices",       NULL,
                                                    "MinimapChoices",     "ToggleChoices",
                                                    "ToggleChoices",      "SpawnChoices",
@@ -216,9 +218,9 @@ static const char *const settings_collections[] = {"ShadowChoices",      NULL,
                                                    "ToggleChoices",      "ToggleChoices",
                                                    "ToggleChoices",      "ToggleChoices",
                                                    "ToggleChoices",      "ToggleChoices",
-                                                   "ToggleChoices"};
+                                                   "ToggleChoices",      "ToggleChoices", "ToggleChoices", "ShutterChoices"};
 
-static void append_settings_resources(XamlBuffer *buffer, const VideoOptionsText *text,
+static void append_settings_resources(XamlBuffer *buffer, const LocalizedText *text,
                                       unsigned first, unsigned end) {
     for (unsigned index = first; index < end; ++index) {
         if (!settings_properties[index]) {
@@ -227,14 +229,14 @@ static void append_settings_resources(XamlBuffer *buffer, const VideoOptionsText
         append_text(buffer, "<local:TileMenuDataItem x:Key=\"EO_");
         append_text(buffer, settings_properties[index]);
         append_text(buffer, "\" Heading=\"");
-        append_attribute(buffer, text->settings_names[index]);
+        append_attribute(buffer, index==21?text->motion_label:text->settings_names[index]);
         append_text(buffer, "\" Description=\"");
-        append_attribute(buffer, text->settings_descriptions[index]);
+        append_attribute(buffer, index==21?text->motion_description:text->settings_descriptions[index]);
         append_text(buffer, "\"/>");
     }
 }
 
-static void append_settings_rows(XamlBuffer *buffer, const VideoOptionsText *text, unsigned first,
+static void append_settings_rows(XamlBuffer *buffer, const LocalizedText *text, unsigned first,
                                  unsigned end) {
     for (unsigned index = first; index < end; ++index) {
         if (!settings_properties[index]) {
@@ -244,7 +246,7 @@ static void append_settings_rows(XamlBuffer *buffer, const VideoOptionsText *tex
         append_text(buffer, settings_properties[index]);
         append_text(buffer, "}\" Style=\"{StaticResource "
                             "A_Style_SpinnerControl_Default}\" Label=\"");
-        append_attribute(buffer, text->settings_names[index]);
+        append_attribute(buffer, index==21?text->motion_label:text->settings_names[index]);
         append_text(buffer, "\" SelectedIndex=\"{Binding ");
         append_text(buffer, settings_properties[index]);
         append_text(buffer, "}\" ItemsSource=\"{Binding ");
@@ -253,11 +255,9 @@ static void append_settings_rows(XamlBuffer *buffer, const VideoOptionsText *tex
     }
 }
 
-static void append_skill_notification(XamlBuffer *buffer, const VideoOptionsText *text, int row) {
-    const char *label = text->skill_point_notification ? text->skill_point_notification
-        : "Skill Point Earned Notification";
-    const char *description = text->skill_point_description ? text->skill_point_description
-        : "Show the Skill Point Earned notification and play its accompanying dialogue. Skill points are still awarded when disabled.";
+static void append_skill_notification(XamlBuffer *buffer, const LocalizedText *text, int row) {
+    const char *label = text->skill_point_notification;
+    const char *description = text->skill_point_description;
     append_text(buffer, row ? "<local:SpinnerControl Tag=\"{StaticResource EO_SkillPointNotification}\" Style=\"{StaticResource A_Style_SpinnerControl_Default}\" Label=\""
                             : "<local:TileMenuDataItem x:Key=\"EO_SkillPointNotification\" Heading=\"");
     append_attribute(buffer, label);
@@ -269,10 +269,9 @@ static void append_skill_notification(XamlBuffer *buffer, const VideoOptionsText
     }
 }
 
-static void append_skill_counter_shake(XamlBuffer *buffer, const VideoOptionsText *text, int row) {
-    const char *label = text->skill_counter_shake ? text->skill_counter_shake : "Skill Counter Shake";
-    const char *description = text->skill_counter_shake_description ? text->skill_counter_shake_description
-        : "Enable the shaking effect on the skill-chain counter.";
+static void append_skill_counter_shake(XamlBuffer *buffer, const LocalizedText *text, int row) {
+    const char *label = text->skill_counter_shake;
+    const char *description = text->skill_counter_shake_description;
     append_text(buffer, row ? "<local:SpinnerControl Tag=\"{StaticResource EO_SkillCounterShake}\" Style=\"{StaticResource A_Style_SpinnerControl_Default}\" Label=\""
                             : "<local:TileMenuDataItem x:Key=\"EO_SkillCounterShake\" Heading=\"");
     append_attribute(buffer, label);
@@ -281,10 +280,9 @@ static void append_skill_counter_shake(XamlBuffer *buffer, const VideoOptionsTex
     if (!row) {append_attribute(buffer, description);append_text(buffer,"\"/>");}
 }
 
-static void append_vignette_effect(XamlBuffer *buffer, const VideoOptionsText *text, int row) {
-    const char *label = text->vignette_effect ? text->vignette_effect : "Vignette Effect";
-    const char *description = text->vignette_effect_description ? text->vignette_effect_description
-        : "Enable the main vignette effect that darkens the edges of the screen.";
+static void append_vignette_effect(XamlBuffer *buffer, const LocalizedText *text, int row) {
+    const char *label = text->vignette_effect;
+    const char *description = text->vignette_effect_description;
     append_text(buffer, row ? "<local:SpinnerControl Tag=\"{StaticResource EO_VignetteEffect}\" Style=\"{StaticResource A_Style_SpinnerControl_Default}\" Label=\""
                             : "<local:TileMenuDataItem x:Key=\"EO_VignetteEffect\" Heading=\"");
     append_attribute(buffer, label);
@@ -293,10 +291,9 @@ static void append_vignette_effect(XamlBuffer *buffer, const VideoOptionsText *t
     if (!row) {append_attribute(buffer, description);append_text(buffer,"\"/>");}
 }
 
-static void append_speed_zone_vignette(XamlBuffer *buffer, const VideoOptionsText *text, int row) {
-    const char *label = text->speed_zone_vignette ? text->speed_zone_vignette : "Speed Zone Vignette";
-    const char *description = text->speed_zone_vignette_description ? text->speed_zone_vignette_description
-        : "Enable the extra vignette shown during speed zones.";
+static void append_speed_zone_vignette(XamlBuffer *buffer, const LocalizedText *text, int row) {
+    const char *label = text->speed_zone_vignette;
+    const char *description = text->speed_zone_vignette_description;
     append_text(buffer, row ? "<local:SpinnerControl Tag=\"{StaticResource EO_SpeedZoneVignette}\" Style=\"{StaticResource A_Style_SpinnerControl_Default}\" Label=\""
                             : "<local:TileMenuDataItem x:Key=\"EO_SpeedZoneVignette\" Heading=\"");
     append_attribute(buffer, label);
@@ -305,7 +302,7 @@ static void append_speed_zone_vignette(XamlBuffer *buffer, const VideoOptionsTex
     if (!row) {append_attribute(buffer, description);append_text(buffer,"\"/>");}
 }
 
-static void append_player_character(XamlBuffer *buffer, const VideoOptionsText *text, int row) {
+static void append_player_character(XamlBuffer *buffer, const LocalizedText *text, int row) {
     append_text(buffer, row ? "<local:SpinnerControl Tag=\"{StaticResource EO_PlayerCharacter}\" Style=\"{StaticResource A_Style_SpinnerControl_Default}\" Label=\""
                             : "<local:TileMenuDataItem x:Key=\"EO_PlayerCharacter\" Heading=\"");
     append_attribute(buffer, text->player_character);
@@ -318,21 +315,17 @@ static void append_player_character(XamlBuffer *buffer, const VideoOptionsText *
     }
 }
 
-static void append_unit_selectors(XamlBuffer *buffer, const VideoOptionsText *text, int rows) {
+static void append_unit_selectors(XamlBuffer *buffer, const LocalizedText *text, int rows) {
     static const char *const keys[] = {"EO_PowerUnits", "EO_SpringUnits"};
     static const char *const properties[] = {"PowerUnits", "SpringUnits"};
     static const char *const choices[] = {"PowerUnitChoices", "SpringUnitChoices"};
-    static const char *const labels[] = {"Power Units", "Spring Units"};
-    static const char *const descriptions[] = {
-        "Choose the units used to display engine power. Default follows the Units setting.",
-        "Choose the units used to display spring stiffness. Default follows the Units setting."};
     for (unsigned i = 0; i < 2; ++i) {
         append_text(buffer, rows ? "<local:SpinnerControl Tag=\"{StaticResource "
                                 : "<local:TileMenuDataItem x:Key=\"");
         append_text(buffer, keys[i]);
         append_text(buffer, rows ? "}\" Style=\"{StaticResource A_Style_SpinnerControl_Default}\" Label=\""
                                 : "\" Heading=\"");
-        append_attribute(buffer, text->unit_names[i] ? text->unit_names[i] : labels[i]);
+        append_attribute(buffer, text->unit_names[i]);
         if (rows) {
             append_text(buffer, "\" SelectedIndex=\"{Binding ");
             append_text(buffer, properties[i]);
@@ -341,7 +334,7 @@ static void append_unit_selectors(XamlBuffer *buffer, const VideoOptionsText *te
             append_text(buffer, "}\"/>");
         } else {
             append_text(buffer, "\" Description=\"");
-            append_attribute(buffer, text->unit_descriptions[i] ? text->unit_descriptions[i] : descriptions[i]);
+            append_attribute(buffer, text->unit_descriptions[i]);
             append_text(buffer, "\"/>");
         }
     }
@@ -383,7 +376,11 @@ static size_t extend_list_xaml(unsigned page, unsigned char *image, const char *
     const char *units_end = units ? text_find(units, (size_t)(end-units), "/>") : NULL;
     if (page == HUD_PAGE && !units_end) return 0;
     if (units_end) units_end += 2;
-    const VideoOptionsText *localized = video_options_text(image);
+    const char *designs = page == HUD_PAGE ? text_find_unique(list, (size_t)(end-list),
+        "SelectedIndex=\"{Binding EnableDrivatarLiveries}\"") : NULL;
+    const char *designs_end = designs ? text_find(designs, (size_t)(end-designs), "/>") : NULL;
+    if (designs_end) designs_end += 2;
+    const LocalizedText *localized = fh2_localized_text(image);
     XamlBuffer buffer = {output, 0, capacity, 1};
     if (length < 3 || !memory_equal(text, "\xef\xbb\xbf", 3)) {
         append_bytes(&buffer, "\xef\xbb\xbf", 3);
@@ -393,9 +390,15 @@ static size_t extend_list_xaml(unsigned page, unsigned char *image, const char *
             if (page == HUD_PAGE) {
                 append_resources(&buffer, localized);
                 append_fov_resources(&buffer, localized);
-                append_settings_resources(&buffer, localized, 4, 9);
+                append_settings_resources(&buffer, localized, 4, 6);
+                append_settings_resources(&buffer, localized, 7, 9);
                 append_settings_resources(&buffer, localized, 12, 15);
                 append_settings_resources(&buffer, localized, 17, 18);
+                append_text(&buffer, "<local:TileMenuDataItem x:Key=\"EO_RecommendedCars\" Heading=\"");
+                append_attribute(&buffer, localized->recommended_cars);
+                append_text(&buffer, "\" Description=\"");
+                append_attribute(&buffer, localized->recommended_cars_description);
+                append_text(&buffer, "\"/>");
                 append_skill_notification(&buffer, localized, 0);
                 append_skill_counter_shake(&buffer, localized, 0);
                 append_vignette_effect(&buffer, localized, 0);
@@ -404,6 +407,8 @@ static size_t extend_list_xaml(unsigned page, unsigned char *image, const char *
                 append_unit_selectors(&buffer, localized, 0);
             } else {
                 append_settings_resources(&buffer, localized, 15, 17);
+                append_settings_resources(&buffer, localized, 19, 20);
+                append_settings_resources(&buffer, localized, 6, 7);
                 append_settings_resources(&buffer, localized, 18, 19);
                 append_text(&buffer,
                             "<local:TileMenuDataItem x:Key=\"EO_MasterVolume\" Heading=\"");
@@ -423,6 +428,12 @@ static size_t extend_list_xaml(unsigned page, unsigned char *image, const char *
                         "Tag=\"{StaticResource EO_MasterVolume}\" Style=\"{StaticResource "
                         "EO_AudioSlider}\"/>");
         }
+        if (page == HUD_PAGE && text + index == (designs_end ? designs_end : end)) {
+            append_text(&buffer, "<local:SpinnerControl Tag=\"{StaticResource EO_RecommendedCars}\" "
+                        "Style=\"{StaticResource A_Style_SpinnerControl_Default}\" Label=\"");
+            append_attribute(&buffer, localized->recommended_cars);
+            append_text(&buffer, "\" SelectedIndex=\"{Binding RecommendedCars}\" ItemsSource=\"{Binding ToggleChoices}\"/>");
+        }
         if (page == HUD_PAGE && text + index == units_end) {
             append_unit_selectors(&buffer, localized, 1);
         }
@@ -431,8 +442,8 @@ static size_t extend_list_xaml(unsigned page, unsigned char *image, const char *
                 append_drift_rows(&buffer, localized);
                 append_fov_rows(&buffer);
                 append_settings_rows(&buffer, localized, 4, 5);
-                append_settings_rows(&buffer, localized, 13, 14);
-                append_settings_rows(&buffer, localized, 5, 9);
+                append_settings_rows(&buffer, localized, 5, 6);
+                append_settings_rows(&buffer, localized, 7, 9);
                 append_settings_rows(&buffer, localized, 12, 13);
                 append_settings_rows(&buffer, localized, 14, 15);
                 append_settings_rows(&buffer, localized, 17, 18);
@@ -443,6 +454,8 @@ static size_t extend_list_xaml(unsigned page, unsigned char *image, const char *
                 append_player_character(&buffer, localized, 1);
             } else {
                 append_settings_rows(&buffer, localized, 15, 17);
+                append_settings_rows(&buffer, localized, 19, 20);
+                append_settings_rows(&buffer, localized, 6, 7);
                 append_settings_rows(&buffer, localized, 18, 19);
             }
         }
@@ -472,7 +485,7 @@ static size_t extend_difficulty(unsigned char *image, const char *text, size_t l
     const char *end = row ? text_find(row, length - (size_t)(row - text), "/>") : NULL;
     if (!end || text_find(text, length, "EO_OpenWorldDrivatars")) return 0;
     end += 2;
-    const VideoOptionsText *localized = video_options_text(image);
+    const LocalizedText *localized = fh2_localized_text(image);
     XamlBuffer buffer = {output, 0, capacity, 1};
     if (length < 3 || !memory_equal(text, "\xef\xbb\xbf", 3))
         append_bytes(&buffer, "\xef\xbb\xbf", 3);
@@ -483,10 +496,22 @@ static size_t extend_difficulty(unsigned char *image, const char *text, size_t l
     append_text(&buffer, "\" ItemsSource=\"{Binding ToggleChoices}\" Style=\"{StaticResource A_Style_SpinnerControl_Default}\" SelectedIndex=\"{Binding OpenWorldDrivatars}\" Tag=\"");
     append_attribute(&buffer, localized->open_world_drivatars_description);
     append_text(&buffer, "\"/>");
-    append_bytes(&buffer, end, length - before);
+    const char *tail = text_find(end, length - before, "</local:CommonListBox>");
+    if (!tail) return 0;
+    append_bytes(&buffer, end, (size_t)(tail - end));
+    append_text(&buffer, "<local:SpinnerControl x:Name=\"EO_LaunchControl\" Label=\"@eo:launch@\" "
+                         "ItemsSource=\"{Binding ToggleChoices}\" Style=\"{StaticResource A_Style_SpinnerControl_Default}\" "
+                         "SelectedIndex=\"{Binding LaunchControlEnabled}\" "
+                         "Tag=\"@eo:launchHelp@\"/>");
+    append_text(&buffer, "<local:SpinnerControl x:Name=\"EO_AutodriveMode\" Label=\"");
+    append_attribute(&buffer, localized->settings_names[20]);
+    append_text(&buffer, "\" ItemsSource=\"{Binding AutodriveChoices}\" Style=\"{StaticResource A_Style_SpinnerControl_Default}\" SelectedIndex=\"{Binding AutodriveMode}\" Tag=\"");
+    append_attribute(&buffer, localized->settings_descriptions[20]);
+    append_text(&buffer, "\"/>");
+    append_bytes(&buffer, tail, length - (size_t)(tail - text));
     if (!buffer.valid) return 0;
     output[buffer.length] = 0;
-    return buffer.length;
+    return localize_markup(output, buffer.length, capacity, localized);
 }
 
 size_t video_options_extend_xaml(unsigned char *game_image, const char *text, size_t length,
@@ -500,7 +525,7 @@ size_t video_options_extend_xaml(unsigned char *game_image, const char *text, si
         XamlBuffer b={output,0,capacity,1};
         if(length<3 || !memory_equal(text,"\xef\xbb\xbf",3))append_bytes(&b,"\xef\xbb\xbf",3);
         append_bytes(&b,text,(size_t)(end-text));
-        const VideoOptionsText *localized=video_options_text(game_image);
+        const LocalizedText *localized=fh2_localized_text(game_image);
         static const char *const properties[]={"SwitchHazardsPhoto","SwitchRadioSignals"};
         for(unsigned i=0;i<2;++i){
             append_text(&b,"<local:SpinnerControl Style=\"{StaticResource A_Style_SpinnerControl_Default}\" Label=\"");
@@ -535,7 +560,7 @@ size_t video_options_extend_xaml(unsigned char *game_image, const char *text, si
         text_find(text, length, "EO_RealtimeShadows")) {
         return 0;
     }
-    const VideoOptionsText *localized = video_options_text(game_image);
+    const LocalizedText *localized = fh2_localized_text(game_image);
     XamlBuffer buffer = {output, 0, capacity, 1};
     // FH2's XML reader only enables UTF-8 decoding after seeing its byte-order
     // mark.
@@ -546,11 +571,15 @@ size_t video_options_extend_xaml(unsigned char *game_image, const char *text, si
     for (size_t index = 0; index < length && buffer.valid;) {
         if (text + index == resources) {
             append_settings_resources(&buffer, localized, 0, 4);
+            append_settings_resources(&buffer, localized, 21, 22);
             append_settings_resources(&buffer, localized, 9, 12);
         }
         if (text + index == rows) {
-            append_settings_rows(&buffer, localized, 0, 4);
+            append_settings_rows(&buffer, localized, 1, 2); // Night Shadows
+            append_settings_rows(&buffer, localized, 21, 22);
             append_settings_rows(&buffer, localized, 9, 12);
+            append_settings_rows(&buffer, localized, 2, 3); // Photo Mode Samples
+            append_settings_rows(&buffer, localized, 0, 1); // Real-time Shadows
         }
         if (text + index == preview) {
             append_text(&buffer, "<StackPanel Width=\"806\" HorizontalAlignment=\"Center\" "
@@ -560,10 +589,10 @@ size_t video_options_extend_xaml(unsigned char *game_image, const char *text, si
                                  "Background=\"Black\">");
             index += sizeof(brightness_preview_tag) - 1;
         } else if (text + index == description) {
-            append_text(&buffer, "Height=\"100\"");
+            append_text(&buffer, "Height=\"125\"");
             index += sizeof("Height=\"100\"") - 1;
         } else if (text + index == height) {
-            append_text(&buffer, "Height=\"275\"");
+            append_text(&buffer, "Height=\"385\"");
             index += 12;
         } else {
             append_bytes(&buffer, text + index, 1);

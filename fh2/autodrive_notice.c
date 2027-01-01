@@ -1,3 +1,4 @@
+#include "shared/localization.h"
 #include "fh2/autodrive_notice.h"
 #include "fh2/autodrive_game.h"
 #include "shared/support.h"
@@ -10,10 +11,12 @@
 
 typedef void **(*ConverterFn)(void *, void **, void *, void *, void *, void *);
 typedef void **(*StatusFactory)(void **);
+typedef void **(*HudStringFactory)(void **, const char *);
+typedef void (*TextSetter)(void *, void *);
 typedef void (*StatusCategory)(void *, void *);
 typedef void **(*StringFactory)(void **, const char **);
 typedef unsigned short (*StringTableId)(void *, const char *);
-typedef const wchar_t *(*LocalizedText)(void *, unsigned short, unsigned);
+typedef const wchar_t *(*NativeTextLookup)(void *, unsigned short, unsigned);
 typedef void **(*WideStringFactory)(void **, const wchar_t **);
 typedef void (*StatusConfigure)(void *, int, void **);
 typedef void (*StatusSubmit)(void *, void **);
@@ -33,12 +36,12 @@ static struct {
     void *status;
 } notice;
 
-static int owner_registered(void) {
+static int owner_registered(void *candidate) {
     unsigned char *begin, *end;
     unsigned char *hud = notice.hud.object.object;
     if (!hud || !memory_read(hud + 0x78, &begin, sizeof(begin)) ||
-        !memory_read(hud + 0x80, &end, sizeof(end)) || end < begin ||
-        (size_t)(end - begin) % 0x48 || (size_t)(end - begin) / 0x48 > 256) {
+        !memory_read(hud + 0x80, &end, sizeof(end)) || end < begin || (size_t)(end - begin) % 0x48 ||
+        (size_t)(end - begin) / 0x48 > 256) {
         return 0;
     }
     for (unsigned char *entry = begin; entry < end; entry += 0x48) {
@@ -46,7 +49,7 @@ static int owner_registered(void) {
         if (!memory_read(entry, &owner, sizeof(owner))) {
             return 0;
         }
-        if (owner == notice.hud.wrapper.object) {
+        if (owner == candidate) {
             return 1;
         }
     }
@@ -61,8 +64,7 @@ static void release_ui(void *object) {
 
 static int is_notice_value(void *value, void *parameter) {
     int amount;
-    if (!value || !parameter ||
-        !memory_read((unsigned char *)value + 0x28, &amount, sizeof(amount)) ||
+    if (!value || !parameter || !memory_read((unsigned char *)value + 0x28, &amount, sizeof(amount)) ||
         amount != NOTICE_VALUE) {
         return 0;
     }
@@ -85,8 +87,7 @@ static void **notice_convert(void *self, void **out, void *value, void *type, vo
         // GameOptionValues:IDS_DisplayName_29 is the singular "On" option value.
         if (memory_read(game + 0x3662990, &manager, sizeof(manager)) && manager) {
             unsigned short table = ((StringTableId)(game + 0x123d940))(manager, "GameOptionValues");
-            const wchar_t *text =
-                ((LocalizedText)(game + 0x123d780))(manager, table, ENABLED_TEXT_KEY);
+            const wchar_t *text = ((NativeTextLookup)(game + 0x123d780))(manager, table, ENABLED_TEXT_KEY);
             wchar_t first;
             if (text && memory_read(text, &first, sizeof(first)) && first) {
                 ((WideStringFactory)(game + 0xb943d0))(out, &text);
@@ -119,15 +120,88 @@ void autodrive_notice_prepare(unsigned char *image) {
     memory_copy(replacement_pointer, &replacement, sizeof(replacement));
 }
 
+static void submit_notice(void *status) {
+    notice.status = status;
+    InterlockedIncrement((volatile LONG *)((unsigned char *)status + 0x10));
+    ((StatusSubmit)(game + 0x777db0))(notice.hud.wrapper.object, &status);
+}
+
+// The HUD stores 0x30-byte lanes with a vector of (status, provider, priority).
+// Native removal consumes one reference and may invalidate both iterators.
+static void dismiss_visible_minor(void *replacement) {
+    unsigned char *hud = notice.hud.object.object;
+    uintptr_t lanes[2];
+    if (!memory_read(hud + 0x60, lanes, sizeof(lanes)) || lanes[1] - lanes[0] > 256 * 0x30 ||
+        (lanes[1] - lanes[0]) % 0x30)
+        return;
+    for (uintptr_t lane = lanes[0]; lane < lanes[1]; lane += 0x30) {
+        uintptr_t entries[2];
+        if (!memory_read((void *)(lane + 0x18), entries, sizeof(entries)) ||
+            entries[1] - entries[0] > 256 * 0x18 || (entries[1] - entries[0]) % 0x18)
+            continue;
+        for (uintptr_t entry = entries[0]; entry < entries[1]; entry += 0x18) {
+            void *pair[2], *vtable;
+            unsigned char visible;
+            if (!memory_read((void *)entry, pair, sizeof(pair)) || !pair[0] || !pair[1] ||
+                !memory_read(pair[0], &vtable, sizeof(vtable)) || vtable != *(void **)replacement ||
+                !memory_read((unsigned char *)pair[0] + 0x111, &visible, 1) || !visible ||
+                !owner_registered(pair[1]))
+                continue;
+            InterlockedIncrement((volatile LONG *)((unsigned char *)pair[0] + 0x10));
+            ((StatusRemove)(game + 0x7858f0))(hud, pair[1], &pair[0], 0);
+            return;
+        }
+    }
+}
+
 int autodrive_notice_show(void) {
-    return autodrive_notice_show_label("AUTODRIVE");
+    autodrive_notice_clear();
+    if (!autodrive_game_get_hud(&notice.hud) || !owner_registered(notice.hud.wrapper.object)) {
+        autodrive_notice_clear();
+        return 0;
+    }
+
+    // HUDStatusMinorNotification factory initializes the native HUD category.
+    // Its setters retain their strings. Autodrive has its own icon trigger.
+    void *status = 0;
+    ((StatusFactory)(game + 0xaaed00))(&status);
+    if (status) {
+        const LocalizedText *language = fh2_localized_text(game);
+        char enabled[128], title[128];
+        localized_upper_utf8(language->ui[UI_enabled], enabled, sizeof(enabled));
+        localized_upper_utf8(language->settings_names[20], title, sizeof(title));
+        const struct {
+            unsigned setter;
+            const char *text;
+        } fields[] = {
+            {0x51b520, title},
+            {0x51b590, enabled},
+            {0x51b4b0, "Autodrive"},
+        };
+        for (unsigned i = 0; i < sizeof(fields) / sizeof(fields[0]); ++i) {
+            void *text = 0;
+            ((HudStringFactory)(game + 0x140cf20))(&text, fields[i].text);
+            if (!text) {
+                release_ui(status);
+                autodrive_notice_clear();
+                return 0;
+            }
+            ((TextSetter)(game + fields[i].setter))(status, text);
+            release_ui(text);
+        }
+        dismiss_visible_minor(status);
+        submit_notice(status);
+        return 1;
+    }
+    autodrive_notice_clear();
+    return 0;
 }
 
 int autodrive_notice_show_label(const char *label) {
     autodrive_notice_clear();
     unsigned category_ready;
-    if (!memory_read(game + 0x34e1e38, &category_ready, sizeof(category_ready)) ||
-        !(category_ready & 1) || !autodrive_game_get_hud(&notice.hud) || !owner_registered()) {
+    if (!memory_read(game + 0x34e1e38, &category_ready, sizeof(category_ready)) || !(category_ready & 1) ||
+        !autodrive_game_get_hud(&notice.hud) || !owner_registered(notice.hud.wrapper.object)) {
         autodrive_notice_clear();
         return 0;
     }
@@ -144,9 +218,7 @@ int autodrive_notice_show_label(const char *label) {
     ((StatusCategory)(game + 0xaa8920))(status, game + 0x34e1e18);
     // Configure and submit both consume their AVUI pointer arguments.
     ((StatusConfigure)(game + 0xacc240))(status, NOTICE_VALUE, &title);
-    notice.status = status;
-    InterlockedIncrement((volatile LONG *)((unsigned char *)status + 0x10));
-    ((StatusSubmit)(game + 0x777db0))(notice.hud.wrapper.object, &status);
+    submit_notice(status);
     return 1;
 }
 
@@ -159,12 +231,11 @@ void autodrive_notice_update(float elapsed) {
 void autodrive_notice_clear(void) {
     if (notice.status) {
         void *status = notice.status;
-        if (!owner_registered()) {
+        if (!owner_registered(notice.hud.wrapper.object)) {
             ((StatusVisibility)(game + 0xaaccc0))(status, 0);
         }
         InterlockedIncrement((volatile LONG *)((unsigned char *)notice.status + 0x10));
-        ((StatusRemove)(game + 0x7858f0))(notice.hud.object.object, notice.hud.wrapper.object,
-                                          &status, 0);
+        ((StatusRemove)(game + 0x7858f0))(notice.hud.object.object, notice.hud.wrapper.object, &status, 0);
         release_ui(notice.status);
         notice.status = 0;
     }

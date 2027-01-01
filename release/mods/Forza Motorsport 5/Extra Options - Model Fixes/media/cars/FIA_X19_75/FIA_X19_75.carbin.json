@@ -1,0 +1,61 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "6ff13853319e1ca63a07ce3e0e98c02ab82d28304962c0aa186588160bbfc679",
+  "ordinal": 1579,
+  "media_name": "fia_x19_75",
+  "parts": [],
+  "groups": [
+    {
+      "op": "merge",
+      "key": 9,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "6a9e58516287c04a896778ba306aab87",
+          "value": {
+            "version": 14,
+            "path": "game:\\media\\cars\\fia_x19_75\\scene\\exterior\\trunk\\wing_race.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "BlkPlasticMGL",
+                "value": 0
+              },
+              {
+                "name": "Steel",
+                "value": 0
+              }
+            ],
+            "has_hash": 1,
+            "hash_hex": "0000003fbb857b36",
+            "unknown8_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\_library\\textures\\genericassetao\\wing_historic_ao.swatchbin",
+                "data_hex": "ffffffffffffffff0000000000000000000000000000000001001f"
+              }
+            ],
+            "unknown10_hex": "00",
+            "unknown11_hex": "010101000000010000000100000001000000",
+            "part_name": "Trunk",
+            "guid": "6a9e58516287c04a896778ba306aab87",
+            "unknown14_hex": "0000000000000000000000000000000000000000",
+            "unknown15_hex": "",
+            "upgrade_ids": [
+              1579001
+            ]
+          }
+        }
+      ],
+      "upgrades": []
+    }
+  ]
+}

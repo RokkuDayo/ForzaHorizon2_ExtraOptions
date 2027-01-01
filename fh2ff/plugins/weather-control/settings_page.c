@@ -98,7 +98,7 @@ static const int island_weather_modes[] = {
 };
 
 
-static volatile LONG set_logs;
+static volatile LONG refusal_logs;
 
 static const float HOUR_MIN = 0.0f, HOUR_MAX = 23.75f, HOUR_STEP = 0.25f;
 
@@ -168,7 +168,10 @@ static void **get_weather_list(void **output, NativeProperty *property, void *pa
 }
 
 static void log_set(const char *what, double value, int ok) {
-    if (InterlockedIncrement(&set_logs) > 40 || !log_message) return;
+#ifndef EO_RUNTIME_DIAGNOSTICS
+    if (ok) return;
+#endif
+    if (!log_message || (!ok && InterlockedIncrement(&refusal_logs) > 40)) return;
     char line[160];
     snprintf(line, sizeof line, "TIME LOCK PAGE: set %s %.2f -> %s\r\n", what, value, ok ? "saved" : "refused");
     log_message(line);

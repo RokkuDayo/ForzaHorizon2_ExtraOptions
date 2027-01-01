@@ -48,6 +48,7 @@ static int layout_directory(const wchar_t *path) {
 static int layout_reserved(const wchar_t *name) {
     return !lstrcmpiW(name, L".") || !lstrcmpiW(name, L"..") ||
         !lstrcmpiW(name, L"Forza Horizon 2") || !lstrcmpiW(name, L"Forza Motorsport 5") ||
+        !lstrcmpiW(name, L"Forza Motorsport 6") ||
         !lstrcmpiW(name, L"Forza Horizon 3") || !lstrcmpiW(name, L"Forza Horizon 2 Presents Fast & Furious") ||
         !lstrcmpiW(name, L"Cache");
 }
@@ -133,6 +134,12 @@ int addons_layout_prepare(void) {
     if (!layout_pending) return layout_ready;
     layout_pending = 0;
     loader_requested = 0;
+    // Fast & Furious has no legacy root. Leave FH2 folders and load order alone.
+    if(fh2ff_mode){
+        if(!layout_directory(layout_root) || !layout_directory(mods_directory))
+            return layout_fail("cannot create Fast & Furious mod folder",mods_directory,GetLastError());
+        return loader_requested=layout_ready=1;
+    }
     LayoutPaths *paths = HeapAlloc(GetProcessHeap(), 0, sizeof(*paths));
     int ok = 0;
     if (!paths) return layout_fail("cannot allocate migration paths", layout_root, ERROR_NOT_ENOUGH_MEMORY);
@@ -150,9 +157,6 @@ int addons_layout_prepare(void) {
             layout_fail("cannot create/access mods directory (linked directories are unsupported)", directories[i], GetLastError()); goto done;
         }
     }
-    if (fh2ff_mode && !layout_directory(mods_directory)) {
-        layout_fail("cannot create/access mods directory (linked directories are unsupported)", mods_directory, GetLastError()); goto done;
-    }
     /* The legacy root belongs to FH2, even if FM5 is the first game booted. */
     ok = layout_migrate(paths);
 done:
@@ -165,6 +169,7 @@ done:
 void addons_layout_log(void) {
     if (layout_reported || (!layout_error && !layout_ready)) return;
     layout_reported = 1;
+    log_append(EO_LOG_SECTION("MOD LOADER"));
     if (layout_error) {
         report(NULL, layout_error);
         int length = WideCharToMultiByte(CP_UTF8, 0, layout_error_path, -1, NULL, 0, NULL, NULL);

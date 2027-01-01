@@ -1,0 +1,61 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "24758caeffc7f2c16fda9393522152223742221947a7acd75dd993a17ad50bc8",
+  "ordinal": 1477,
+  "media_name": "for_transitssv_11",
+  "parts": [],
+  "groups": [
+    {
+      "op": "merge",
+      "key": 41,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "5c41f11ae47e2a46a66630e33204c635",
+          "value": {
+            "version": 14,
+            "path": "game:\\media\\cars\\for_transitssv_11\\scene\\interior\\floor\\rollcage_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 63,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 23,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "Steel",
+                "value": 0
+              },
+              {
+                "name": "WeldSeam",
+                "value": 0
+              }
+            ],
+            "has_hash": 0,
+            "hash_hex": "",
+            "unknown8_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\_library\\textures\\genericassetao\\rollcage_a_ao.swatchbin",
+                "data_hex": "ffffffffffffffff0000000000000000000000000000000001001f"
+              }
+            ],
+            "unknown10_hex": "00",
+            "unknown11_hex": "010100000000000000000000000000000000",
+            "part_name": "Floor",
+            "guid": "5c41f11ae47e2a46a66630e33204c635",
+            "unknown14_hex": "0000000000000000000000000000000000000000",
+            "unknown15_hex": "",
+            "upgrade_ids": [
+              1477003
+            ]
+          }
+        }
+      ],
+      "upgrades": []
+    }
+  ]
+}

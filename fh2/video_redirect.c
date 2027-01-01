@@ -105,17 +105,16 @@ HANDLE video_redirect_open_file(LPCWSTR filename, DWORD access, DWORD sharing, D
         SetLastError(ERROR_FILE_NOT_FOUND);
         return INVALID_HANDLE_VALUE;
     }
-    return CreateFileW(
-        physical, access, sharing, options ? options->lpSecurityAttributes : NULL, disposition,
-        options ? options->dwFileAttributes | options->dwFileFlags | options->dwSecurityQosFlags
-                : FILE_ATTRIBUTE_NORMAL,
-        options ? options->hTemplateFile : NULL);
+    return CreateFileW(physical, access, sharing, options ? options->lpSecurityAttributes : NULL, disposition,
+                       options
+                           ? options->dwFileAttributes | options->dwFileFlags | options->dwSecurityQosFlags
+                           : FILE_ATTRIBUTE_NORMAL,
+                       options ? options->hTemplateFile : NULL);
 }
 
 static void **open_video(void *system, void **output, const char *filename, unsigned char flags) {
     char *physical = filename ? media_override_video_path(filename) : NULL;
-    const char *redirect =
-        physical && addon_archives_prepare_io() ? register_video(physical) : NULL;
+    const char *redirect = physical && addon_archives_prepare_io() ? register_video(physical) : NULL;
     if (physical) {
         if (!redirect) {
             log_append("MODS VIDEO: could not register override; using original video.\r\n");
@@ -125,16 +124,9 @@ static void **open_video(void *system, void **output, const char *filename, unsi
     return ((OpenVideo)(image + 0x11a0710))(system, output, redirect ? redirect : filename, flags);
 }
 
-PatchDefinition video_redirect_hook_patch = {0x2ea8650,
-                                             0,
-                                             8,
-                                             GROUP_MEDIA_OVERRIDES,
-                                             "mod_video_file_redirect",
-                                             original,
-                                             replacement,
-                                             replacement,
-                                             accepted,
-                                             2};
+PatchDefinition video_redirect_hook_patch = {
+    0x2ea8650,   0,        8, GROUP_MEDIA_OVERRIDES, "mod_video_file_redirect", original, replacement,
+    replacement, accepted, 2};
 
 void video_redirect_prepare_hook(unsigned char *game) {
     image = game;

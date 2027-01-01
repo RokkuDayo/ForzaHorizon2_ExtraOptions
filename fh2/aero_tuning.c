@@ -111,8 +111,8 @@ static void *race_part(void *database, int id, int rear) {
 
 static int fixed_downforce(const AeroDefinition *definition) {
     return definition->available && float_is_finite(definition->downforce_min) &&
-           definition->downforce_min == definition->downforce_max &&
-           float_is_finite(definition->drag_min) && float_is_finite(definition->drag_max);
+           definition->downforce_min == definition->downforce_max && float_is_finite(definition->drag_min) &&
+           float_is_finite(definition->drag_max);
 }
 
 static void load_aero(AeroDefinition *output, void **part, void **database, int rear) {
@@ -136,8 +136,8 @@ static void load_aero(AeroDefinition *output, void **part, void **database, int 
             original(&race, &alternative, &db);
             db = NULL;
             float span = race.downforce_max - race.downforce_min;
-            if (race.available && float_is_finite(span) && span > 0.0f &&
-                float_is_finite(race.drag_min) && float_is_finite(race.drag_max)) {
+            if (race.available && float_is_finite(span) && span > 0.0f && float_is_finite(race.drag_min) &&
+                float_is_finite(race.drag_max)) {
                 output->default_position = race.default_position;
                 output->downforce_min = race.downforce_min;
                 output->downforce_max = race.downforce_max;
@@ -172,8 +172,8 @@ void aero_tuning_prepare_hooks(unsigned char *game_image) {
     for (unsigned i = 0; i < 2; ++i) {
         memory_copy(thunks[i], code, sizeof(code));
         memory_copy(thunks[i] + 2, &callbacks[i], sizeof(callbacks[i]));
-        aero_tuning_hook_patches[i] = (PatchDefinition){
-            rvas[i], 0,         12,        GROUP_AERO_TUNING, names[i],
-            padding, thunks[i], thunks[i], accepted[i],       ARRAY_COUNT(accepted[i])};
+        aero_tuning_hook_patches[i] =
+            (PatchDefinition){rvas[i], 0,         12,        GROUP_AERO_TUNING, names[i],
+                              padding, thunks[i], thunks[i], accepted[i],       ARRAY_COUNT(accepted[i])};
     }
 }

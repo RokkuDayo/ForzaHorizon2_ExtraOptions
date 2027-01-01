@@ -91,8 +91,7 @@ int stock_wheel_has_authored_route(const char *name, size_t length) {
     return find_wheel(&key) != NULL;
 }
 
-static int append_path(char *output, size_t capacity, size_t *length, const char *text,
-                       int lowercase) {
+static int append_path(char *output, size_t capacity, size_t *length, const char *text, int lowercase) {
     while (*text) {
         if (*length + 1 >= capacity) {
             return 0;
@@ -156,8 +155,7 @@ static GameString *create_archive_path(GameString *output, const StockWheelAsset
     return assign_text(output, path, length);
 }
 
-static GameString *stock_archive_text(GameString *output, const char *prefix,
-                                      const GameString *name) {
+static GameString *stock_archive_text(GameString *output, const char *prefix, const GameString *name) {
     const StockWheelAssets *wheel = find_wheel(name);
     StockWheelAssets dynamic;
     if (!wheel) {
@@ -202,8 +200,7 @@ static unsigned char load_stock_wheels(void *part, const GameString *name) {
     const StockWheelAssets *wheel = find_wheel(name);
     GameString *current = (GameString *)((unsigned char *)part + 0x198);
     const char *addon_models[4], *addon_textures[4];
-    int dynamic =
-        !wheel && addon_wheels_paths(string_data(name), name->length, addon_models, addon_textures);
+    int dynamic = !wheel && addon_wheels_paths(string_data(name), name->length, addon_models, addon_textures);
     if ((!wheel && !dynamic) || !compare_strings(current, name)) {
         return original_load(part, name);
     }
@@ -215,14 +212,13 @@ static unsigned char load_stock_wheels(void *part, const GameString *name) {
     char model_paths[4][STOCK_WHEEL_PATH_CAPACITY];
     char texture_paths[4][STOCK_WHEEL_PATH_CAPACITY];
     const StockWheelLayout *model_layout = wheel ? &stock_model_layouts[wheel->model_layout] : NULL;
-    const StockWheelLayout *texture_layout =
-        wheel ? &stock_texture_layouts[wheel->texture_layout] : NULL;
+    const StockWheelLayout *texture_layout = wheel ? &stock_texture_layouts[wheel->texture_layout] : NULL;
     int textures_available = 1;
     for (unsigned index = 0; index < ARRAY_COUNT(models); ++index) {
         if (!dynamic && (!build_asset_path(model_paths[index], sizeof(model_paths[index]), wheel,
                                            model_layout->paths[index]) ||
-                         !build_asset_path(texture_paths[index], sizeof(texture_paths[index]),
-                                           wheel, texture_layout->paths[index]))) {
+                         !build_asset_path(texture_paths[index], sizeof(texture_paths[index]), wheel,
+                                           texture_layout->paths[index]))) {
             return models_ready(part);
         }
         models[index] = borrowed_string(dynamic ? addon_models[index] : model_paths[index]);
@@ -248,8 +244,8 @@ __declspec(dllexport) int Fh2TestStockWheelPath(const char *name, unsigned kind,
     if (!wheel || kind > 1 || corner >= 4) {
         return 0;
     }
-    const StockWheelLayout *layout = kind ? &stock_texture_layouts[wheel->texture_layout]
-                                          : &stock_model_layouts[wheel->model_layout];
+    const StockWheelLayout *layout =
+        kind ? &stock_texture_layouts[wheel->texture_layout] : &stock_model_layouts[wheel->model_layout];
     return build_asset_path(output, capacity, wheel, layout->paths[corner]);
 }
 #endif

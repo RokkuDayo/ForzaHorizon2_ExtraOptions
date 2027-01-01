@@ -1,9 +1,9 @@
-# EO Garage Engine Rev 1.0.3 — standalone source
+# EO Garage Engine Rev 1.0.8 — standalone source
 
 This source package is independent of the Extra Options source tree. It includes
 the plugin source, its API header, import definitions, INI and version resources.
 No game files, compiler, prebuilt DLLs or other plugins are bundled.
-Runtime code is unchanged from the released Garage Engine Rev 1.0.3.
+Engine Swap temporarily releases the active garage preset to make the engine audible. Music and SFX fade out on entry and back on exit. Both fades require the matching Extra Options host with FH2PluginAudioTick support. The release report in docs covers version 1.0.3.
 
 ## Build
 

@@ -7,10 +7,11 @@ Options. MIT licensed (see [LICENSE](LICENSE)).
 
 Y on a car in the garage (the page with Get In Car) walks round it:
 
-- The left stick walks round the car, the right stick looks. Pins mark the car's parts; the one in the middle of the
+- The left stick moves around the car and toward or away from it. The right stick looks around.
+  The game’s native walkaround camera handles movement and collision. Pins mark the car's parts; the one in the middle of the
   screen shows its icon, and A works it: doors, bonnet, boot, roof, spoilers (raised ones like the Veyron's too),
   vents, the headlights (pop-ups with them).
-- With a front door open, A on the seat glides you into the driver's seat. There: A starts or stops the engine, X the
+- Open the driver’s door and press A on the seat pin or push the left stick towards the seat for 0.35 seconds. There: A starts or stops the engine, X the
   headlights, Y the wipers, RB the hazards, RT the gas, View takes a photo (Photo Mode from your seat, back in the seat
   after it), the right stick looks round; B gets out.
 - The car gets its showroom (Autovista) models while you look at it, its headlights show by day, and its digital dash
@@ -42,3 +43,10 @@ from the seat uses Extra Options' garage Photo Mode (`[GaragePhoto] On=1`); with
 Furious Garage and its Forzavista: Bartholomew Ho (FH2-FuriousGarage). The pins' pictures are Furious Garage's (made from
 Forza Horizon 3's Autovista icons). Fast & Furious addresses, the showroom models, the dash and the seat's Photo Mode
 were worked out for this port.
+
+### Driver camera data
+
+Run python make_seat_views.py "<Mount>/media/cars" to regenerate seat_views.h after updating the pin data.
+The native walkaround camera runs entry and exit through the door waypoint in one second each.
+For cars without authored seat views, the generator uses the driver-side seat and door locators,
+aligns the waypoint with eye height and supplies shared look limits.

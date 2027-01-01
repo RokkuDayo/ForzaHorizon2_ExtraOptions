@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "0.6.0",
+  "version": "0.7.0",
   "filename": "forza_durango_release_final.exe",
   "size": 58204160,
   "original_sha256": "3ec04c6163fb5614e3d351ba0570d39b846041a257715d6340eceb03ccb7f0a3",
@@ -231,6 +231,19 @@
       "patched": "b801000000",
       "rva": 7296215,
       "runtime_group": "VIP"
+    },
+    {
+      "id": "island_festival_skip_car_meet",
+      "group": "island_festival",
+      "offset": 8888880,
+      "original": "744e",
+      "accepted": [
+        "744e",
+        "eb4e"
+      ],
+      "patched": "eb4e",
+      "rva": 8891440,
+      "runtime_group": "ISLAND_FESTIVAL"
     },
     {
       "id": "mainland_boot_skip_car_meet",
@@ -1311,7 +1324,7 @@
         "Frontend.SpawnAtFestival",
         "Frontend.SkipCarMeetOnStartup"
       ],
-      "description": "Shared parse hook; independent pause-garage, blocking IneligibleCar skip and optional mainland festival placement after skipping car-meet boot."
+      "description": "Shared parse hook; independent pause-garage, blocking IneligibleCar skip and optional festival placement after skipping car-meet boot."
     },
     {
       "id": "garage_nearest_road_store_hook",
@@ -1785,6 +1798,33 @@
       "rva": 9852004,
       "original": "cccccccccccccccccccccccc",
       "runtime_group": "VEHICLE_CONTROLS",
+      "type": "callback_thunk_in_unused_padding",
+      "file_normalized": false,
+      "option": "Global.Enabled"
+    },
+    {
+      "id": "garage_replacement",
+      "rva": 3320630,
+      "original": "488b014c8d45b0488d95f8000000ff5040",
+      "runtime_group": "ADDONS",
+      "type": "relative_call_to_callback_thunk",
+      "file_normalized": false,
+      "option": "Global.Enabled"
+    },
+    {
+      "id": "garage_current_check",
+      "rva": 3320478,
+      "original": "488b014c8d45b0488d95f0000000ff5040",
+      "runtime_group": "ADDONS",
+      "type": "relative_call_to_callback_thunk",
+      "file_normalized": false,
+      "option": "Global.Enabled"
+    },
+    {
+      "id": "garage_recovery_thunk",
+      "rva": 3321842,
+      "original": "cccccccccccccccccccccccc",
+      "runtime_group": "ADDONS",
       "type": "callback_thunk_in_unused_padding",
       "file_normalized": false,
       "option": "Global.Enabled"

@@ -6,6 +6,22 @@ The lock holds a freely running clock by passing zero elapsed time to that clock
 
 Storm Island adds Foggy, Heavy Fog, and Foggy Storm to the Weather row. The same choices are available on the mainland when its active weather preset table contains all three. Travel to a map without those presets and its normal dynamic weather takes over until you return or choose another preset.
 
+## Pause menu shortcut
+
+Edit `plugins/EO_WeatherControl.ini` beside the DLL. Y can also open Game Party online.
+
+```ini
+[Bindings]
+; Pause menu shortcut: Y, RightStick, View, X, A, B or None. Restart the game to update.
+; Y can also open Game Party online. X can return to the garage.
+; Native actions still work. Use None for keyboard only.
+ChangeTimeXbox=Y
+; When Game Party takes Y, use RightStick (click), View, X, A, B or None.
+ChangeTimeXboxSecondary=RightStick
+; Optional Windows virtual-key code (0 = disabled, 117 = F6).
+ChangeTimeKeyboard=0
+```
+
 ## Automatic startup recovery
 
 Once per launch, the plugin checks the clock after three continuous seconds of ordinary offline free roam with gameplay input enabled and Time Lock Off. It waits through menus, loading, Photo Mode and events. The check also requires an unpaused simulation, positive clock speed, and no native fixed/stop-lock/target flags.

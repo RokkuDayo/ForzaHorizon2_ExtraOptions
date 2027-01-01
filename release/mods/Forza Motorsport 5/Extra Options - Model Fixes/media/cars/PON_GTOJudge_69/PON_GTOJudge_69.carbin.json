@@ -1,0 +1,145 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "0f986abbc37e766c6706f53f32b6786ae8787850a1a9ecd993d1cdb1865c4ec5",
+  "ordinal": 1309,
+  "media_name": "pon_gtojudge_69",
+  "parts": [],
+  "groups": [
+    {
+      "op": "merge",
+      "key": 36,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "5e04972218d61f4ebaeb0b123c6270a4",
+          "value": {
+            "version": 14,
+            "path": "game:\\media\\cars\\pon_gtojudge_69\\scene\\exterior\\hood\\hood_cowlinduction.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 15,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "backfacinggeo",
+                "value": 0
+              },
+              {
+                "name": "blkplastic_ngl",
+                "value": 0
+              },
+              {
+                "name": "carpaint_secondary",
+                "value": 4
+              },
+              {
+                "name": "chrome",
+                "value": 0
+              },
+              {
+                "name": "chrome_polished",
+                "value": 0
+              },
+              {
+                "name": "frame",
+                "value": 0
+              },
+              {
+                "name": "gls_clear",
+                "value": 0
+              }
+            ],
+            "has_hash": 0,
+            "hash_hex": "",
+            "unknown8_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\pon_gtojudge_69\\textures\\ao\\hoodci_race_a_ao.swatchbin",
+                "data_hex": "ffffffffffffffff0000000000000000000000000000000001001f"
+              }
+            ],
+            "unknown10_hex": "00",
+            "unknown11_hex": "010101000000010000000100000001000000",
+            "part_name": "Hood",
+            "guid": "5e04972218d61f4ebaeb0b123c6270a4",
+            "unknown14_hex": "0000000000000000000000000000000000000000",
+            "unknown15_hex": "",
+            "upgrade_ids": [
+              1309001
+            ]
+          }
+        },
+        {
+          "op": "upsert",
+          "key": "ee8c28b5db24864abcb5b90a428894c2",
+          "value": {
+            "version": 14,
+            "path": "game:\\media\\cars\\pon_gtojudge_69\\scene\\exterior\\hood\\hood_prostock.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 15,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "backfacinggeo",
+                "value": 0
+              },
+              {
+                "name": "blkplastic_ngl",
+                "value": 0
+              },
+              {
+                "name": "carpaint_secondary",
+                "value": 4
+              },
+              {
+                "name": "chrome",
+                "value": 0
+              },
+              {
+                "name": "chrome_polished",
+                "value": 0
+              },
+              {
+                "name": "frame",
+                "value": 0
+              },
+              {
+                "name": "gls_clear",
+                "value": 0
+              }
+            ],
+            "has_hash": 0,
+            "hash_hex": "",
+            "unknown8_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\pon_gtojudge_69\\textures\\ao\\hoodps_race_a_ao.swatchbin",
+                "data_hex": "ffffffffffffffff0000000000000000000000000000000001001f"
+              }
+            ],
+            "unknown10_hex": "00",
+            "unknown11_hex": "010101000000010000000100000001000000",
+            "part_name": "Hood",
+            "guid": "ee8c28b5db24864abcb5b90a428894c2",
+            "unknown14_hex": "0000000000000000000000000000000000000000",
+            "unknown15_hex": "",
+            "upgrade_ids": [
+              1309002
+            ]
+          }
+        }
+      ],
+      "upgrades": []
+    }
+  ]
+}

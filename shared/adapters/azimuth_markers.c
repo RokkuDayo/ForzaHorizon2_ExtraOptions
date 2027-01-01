@@ -2,6 +2,9 @@
 #include "shared/adapters/azimuth_host.h"
 #include "shared/logging.h"
 #include "shared/sha256.h"
+#ifdef EO_ENABLE_FM6
+#include "fm6/fm6.h"
+#endif
 #include "shared/support.h"
 
 #define MARKER_CAPACITY 65536u
@@ -300,6 +303,9 @@ static void repair_title(const wchar_t *directory, unsigned title_id,
 #endif
 #ifdef EO_ENABLE_FH3
     if (title_id == 0x4ce1dfabu) relative = L"data\\titles\\4CE1DFAB\\saves";
+#endif
+#ifdef EO_ENABLE_FM6
+    if (title_id == FM6_TITLE_ID) relative = L"data\\titles\\64F9397E\\saves";
 #endif
 #ifdef EO_ENABLE_FH2FF
     if (title_id == 0x5a9771a4u) relative = L"data\\titles\\5A9771A4\\saves";

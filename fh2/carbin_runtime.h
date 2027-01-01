@@ -21,8 +21,7 @@ static wchar_t *carbin_cached_path(void *volume, const BorrowedGameString *path)
         GetCurrentThreadId() == (DWORD)InterlockedCompareExchange(&carbin_thread, 0, 0)) {
         return NULL;
     }
-    CarbinCache *entry =
-        InterlockedCompareExchangePointer((void *volatile *)&carbin_entries, NULL, NULL);
+    CarbinCache *entry = InterlockedCompareExchangePointer((void *volatile *)&carbin_entries, NULL, NULL);
     for (; entry; entry = entry->next) {
         if (entry->epoch != carbin_epoch || entry->revision != addons_media_revision() ||
             !InterlockedCompareExchange(&entry->ready, 0, 0) ||
@@ -56,8 +55,8 @@ static void carbin_log(const wchar_t *path, const char *message) {
 }
 
 static int read_patch_file(const wchar_t *path, JsonDocument *doc) {
-    HANDLE file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
-                              OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    HANDLE file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING,
+                              FILE_ATTRIBUTE_NORMAL, NULL);
     if (file == INVALID_HANDLE_VALUE) {
         return 0;
     }
@@ -66,8 +65,8 @@ static int read_patch_file(const wchar_t *path, JsonDocument *doc) {
     DWORD read = 0;
     if (GetFileSizeEx(file, &bytes) && bytes.QuadPart > 0 && bytes.QuadPart <= 16 * 1024 * 1024) {
         data = HeapAlloc(GetProcessHeap(), 0, (size_t)bytes.QuadPart + 1);
-        if (data && (!ReadFile(file, data, (DWORD)bytes.QuadPart, &read, NULL) ||
-                     read != (DWORD)bytes.QuadPart)) {
+        if (data &&
+            (!ReadFile(file, data, (DWORD)bytes.QuadPart, &read, NULL) || read != (DWORD)bytes.QuadPart)) {
             HeapFree(GetProcessHeap(), 0, data);
             data = NULL;
         }
@@ -80,8 +79,8 @@ static int read_patch_file(const wchar_t *path, JsonDocument *doc) {
     return addon_json_parse(doc, data, read);
 }
 
-static unsigned char *carbin_read_base(void *fs, const BorrowedGameString *path, size_t *size,
-                                       int *owner, int mapped_owner_only) {
+static unsigned char *carbin_read_base(void *fs, const BorrowedGameString *path, size_t *size, int *owner,
+                                       int mapped_owner_only) {
     void *volume = NULL;
     BorrowedGameString relative = {.capacity = 15};
     unsigned char *data = NULL;
@@ -93,8 +92,8 @@ static unsigned char *carbin_read_base(void *fs, const BorrowedGameString *path,
         }
         if (!mapped_owner_only || (*owner >= 0 && addon_ids_changed(*owner))) {
             void *file = NULL;
-            ((OpenNativeFile)(*(void ***)volume)[0x138 / 8])(volume, &file, &relative, 0x8000001b,
-                                                             1, 0, NULL);
+            ((OpenNativeFile)(*(void ***)volume)[0x138 / 8])(volume, &file, &relative, 0x8000001b, 1, 0,
+                                                             NULL);
             if (file) {
                 void **methods = *(void ***)file;
                 typedef unsigned (*Size)(void *);
@@ -130,14 +129,13 @@ static int carbin_save(CarbinCache *entry, const unsigned char *data, size_t siz
     HMODULE kernel = GetModuleHandleW(L"kernel32.dll");
     TempName temp_name = (TempName)(void *)GetProcAddress(kernel, "GetTempFileNameW");
     static wchar_t folder[PATH_CAPACITY];
-    if (!addons_cache_folder(folder,L"fh2-carbins") || lstrlenW(folder)>=MAX_PATH || !temp_name ||
+    if (!addons_cache_folder(folder, L"fh2-carbins") || lstrlenW(folder) >= MAX_PATH || !temp_name ||
         !temp_name(folder, L"fh2", 0, entry->physical)) {
         return 0;
     }
-    HANDLE file =
-        CreateFileW(entry->physical, GENERIC_READ | GENERIC_WRITE,
-                    FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, CREATE_ALWAYS,
-                    FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, NULL);
+    HANDLE file = CreateFileW(entry->physical, GENERIC_READ | GENERIC_WRITE,
+                              FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, CREATE_ALWAYS,
+                              FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, NULL);
     if (file == INVALID_HANDLE_VALUE) {
         DeleteFileW(entry->physical);
         return 0;
@@ -186,11 +184,9 @@ static void carbin_prepare(void *filesystem, const BorrowedGameString *path) {
     const char *text = string_text(path);
     size_t length = path->length;
     const char prefix[] = "game:\\media\\";
-    if (length < sizeof(prefix) + 7 || length > 1024 ||
-        !same_path(text, sizeof(prefix) - 1, prefix) ||
+    if (length < sizeof(prefix) + 7 || length > 1024 || !same_path(text, sizeof(prefix) - 1, prefix) ||
         !same_path(text + length - 7, 7, ".carbin") ||
-        !safe_relative(text + sizeof(prefix) - 1, length - (sizeof(prefix) - 1)) ||
-        !addons_count() ||
+        !safe_relative(text + sizeof(prefix) - 1, length - (sizeof(prefix) - 1)) || !addons_count() ||
         GetCurrentThreadId() == (DWORD)InterlockedCompareExchange(&carbin_thread, 0, 0)) {
         return;
     }
@@ -202,11 +198,9 @@ static void carbin_prepare(void *filesystem, const BorrowedGameString *path) {
     length -= sizeof(prefix) - 1;
     AcquireSRWLockExclusive(&carbin_lock);
     unsigned revision = addons_media_revision();
-    CarbinCache *entries =
-        InterlockedCompareExchangePointer((void *volatile *)&carbin_entries, NULL, NULL);
+    CarbinCache *entries = InterlockedCompareExchangePointer((void *volatile *)&carbin_entries, NULL, NULL);
     for (CarbinCache *p = entries; p; p = p->next) {
-        if (p->revision == revision && p->epoch == carbin_epoch &&
-            same_path(text, length, p->relative)) {
+        if (p->revision == revision && p->epoch == carbin_epoch && same_path(text, length, p->relative)) {
             ReleaseSRWLockExclusive(&carbin_lock);
             return;
         }
@@ -234,16 +228,14 @@ static void carbin_prepare(void *filesystem, const BorrowedGameString *path) {
     BorrowedGameString patch_name = borrowed_string(name);
     unsigned mods = addons_count();
     int any = 0;
-    wchar_t *paths[128];
-    for (unsigned i = 0; i < mods && i < ARRAY_COUNT(paths); ++i) {
-        paths[i] = addon_file_path(i, &patch_name);
-        any |= paths[i] != NULL;
+    for (unsigned i = 0; i < mods; ++i) {
+        addon_runtime[i].patch = addon_file_path(i, &patch_name);
+        any |= addon_runtime[i].patch != NULL;
     }
     size_t bytes = 0;
     int owner = -1, applied = 0;
-    unsigned char *data = any || addon_ids_changed(-1)
-                              ? carbin_read_base(filesystem, path, &bytes, &owner, !any)
-                              : NULL;
+    unsigned char *data =
+        any || addon_ids_changed(-1) ? carbin_read_base(filesystem, path, &bytes, &owner, !any) : NULL;
     unsigned char digest[32] = {0};
     unsigned final_ordinal = 0, source_ordinal = 0;
     if (data) {
@@ -257,8 +249,7 @@ static void carbin_prepare(void *filesystem, const BorrowedGameString *path) {
         final_ordinal = source_ordinal;
         if (owner >= 0 && addon_ids_changed(owner)) {
             final_ordinal = addon_ids_lookup((unsigned)owner, "Data_Car", "Id", source_ordinal);
-            if (!carbin_remap_ids(data, bytes, addon_ids_carbin_value,
-                                  (void *)(uintptr_t)(unsigned)owner)) {
+            if (!carbin_remap_ids(data, bytes, addon_ids_carbin_value, (void *)(uintptr_t)(unsigned)owner)) {
                 HeapFree(GetProcessHeap(), 0, data);
                 data = NULL;
             } else {
@@ -266,21 +257,21 @@ static void carbin_prepare(void *filesystem, const BorrowedGameString *path) {
             }
         }
     }
-    for (unsigned i = 0; i < mods && i < ARRAY_COUNT(paths); ++i) {
-        if (paths[i]) {
+    for (unsigned i = 0; i < mods; ++i) {
+        if (addon_runtime[i].patch) {
             if (owner == -2) {
-                carbin_log(paths[i], "skipped: mediapc/mediaoverride takes priority");
+                carbin_log(addon_runtime[i].patch, "skipped: mediapc/mediaoverride takes priority");
             } else if ((int)i < owner) {
-                carbin_log(paths[i], "skipped: later mod supplies a complete carbin");
+                carbin_log(addon_runtime[i].patch, "skipped: later mod supplies a complete carbin");
             } else if (!data) {
-                carbin_log(paths[i], "skipped: base carbin could not be read");
+                carbin_log(addon_runtime[i].patch, "skipped: base carbin could not be read");
             } else {
                 JsonDocument doc = {0};
                 const char *error = NULL;
                 unsigned char *merged = NULL;
                 size_t merged_size = 0;
                 void *temporary = NULL;
-                if (!read_patch_file(paths[i], &doc)) {
+                if (!read_patch_file(addon_runtime[i].patch, &doc)) {
                     error = doc.error ? doc.error : "could not read patch (16 MiB maximum)";
                 } else {
                     int match = carbin_sha_matches(doc.root, digest);
@@ -288,41 +279,38 @@ static void carbin_prepare(void *filesystem, const BorrowedGameString *path) {
                         error = "invalid base_sha256";
                     } else {
                         if (!match) {
-                            carbin_log(paths[i],
+                            carbin_log(addon_runtime[i].patch,
                                        "WARNING: base SHA-256 differs; attempting record merge");
                         }
                         if (!addon_ids_carbin_json(i, doc.root, &temporary)) {
                             error = "ID reference remapping failed";
-                        } else if (carbin_patch_apply(data, bytes, doc.root, &merged, &merged_size,
-                                                      &error)) {
+                        } else if (carbin_patch_apply(data, bytes, doc.root, &merged, &merged_size, &error)) {
                             HeapFree(GetProcessHeap(), 0, data);
                             data = merged;
                             bytes = merged_size;
                             ++applied;
-                            unsigned remapped =
-                                addon_ids_lookup(i, "Data_Car", "Id", source_ordinal);
+                            unsigned remapped = addon_ids_lookup(i, "Data_Car", "Id", source_ordinal);
                             if (remapped != source_ordinal) {
                                 final_ordinal = remapped;
                             }
-                            carbin_log(paths[i], "record patch applied");
+                            carbin_log(addon_runtime[i].patch, "record patch applied");
                         }
                     }
                 }
                 if (error) {
-                    carbin_log(paths[i], error);
+                    carbin_log(addon_runtime[i].patch, error);
                 }
                 addon_json_free(&doc);
                 addon_ids_free_temporary(temporary);
             }
-            HeapFree(GetProcessHeap(), 0, paths[i]);
+            HeapFree(GetProcessHeap(), 0, addon_runtime[i].patch);
         }
     }
     if (data && applied && bytes >= 23) {
         memory_copy(data + 19, &final_ordinal, 4);
     }
     if (applied && carbin_save(entry, data, bytes)) {
-        if (!carbin_volume &&
-            mount_folder(filesystem, "game:\\__fh2_carbin_cache__\\", 0x7ffffffc, -2)) {
+        if (!carbin_volume && mount_folder(filesystem, "game:\\__fh2_carbin_cache__\\", 0x7ffffffc, -2)) {
             ((SortVolumes)(*(void ***)filesystem)[0x1f8 / 8])(filesystem);
         }
         if (carbin_volume) {
@@ -350,8 +338,7 @@ static void carbin_reset(void) {
     priority_volumes[0] = priority_volumes[1] = NULL;
     // Readers may still hold native file objects. Their handles keep old files
     // alive after invalidation. Metadata remains safe for lock-free exists calls.
-    CarbinCache *entry =
-        InterlockedCompareExchangePointer((void *volatile *)&carbin_entries, NULL, NULL);
+    CarbinCache *entry = InterlockedCompareExchangePointer((void *volatile *)&carbin_entries, NULL, NULL);
     for (; entry; entry = entry->next) {
         if (entry->keeper) {
             CloseHandle(entry->keeper);

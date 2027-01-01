@@ -1,0 +1,106 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "74f98b2220fe107df6c46ba4da6031dea3c5db94b6c78e5d2360cf627c38d662",
+  "ordinal": 2223,
+  "media_name": "ben_7_continentalgt3_14",
+  "parts": [
+    {
+      "op": "merge",
+      "key": 2,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "2d198dda48bd954eaabce470a61e3f91",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\ben_7_continentalgt3_14\\scene\\exterior\\primarylights\\headlightl_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "LBK_smoothChrome_custom_daytime",
+                "value": 0
+              },
+              {
+                "name": "LBK_smoothChrome_custom_head",
+                "value": 0
+              },
+              {
+                "name": "LBK_smoothChrome_custom_high",
+                "value": 0
+              },
+              {
+                "name": "aluminum_alpha_gloss",
+                "value": 0
+              },
+              {
+                "name": "aluminum_noise_001",
+                "value": 0
+              },
+              {
+                "name": "blkPlastic_RGH_MGL",
+                "value": 0
+              },
+              {
+                "name": "blkplastic_lgl",
+                "value": 0
+              },
+              {
+                "name": "blkplastic_sgl",
+                "value": 0
+              },
+              {
+                "name": "chrome",
+                "value": 0
+              },
+              {
+                "name": "chrome_satin",
+                "value": 0
+              },
+              {
+                "name": "exteriorChrome",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "0000003f",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\ben_7_continentalgt3_14\\textures\\ao\\headlightl_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 1,
+            "receives_splatter_mask": 1,
+            "receives_damage": 0,
+            "receives_dirt": 0,
+            "receives_oil": 0,
+            "receives_rubber": 0,
+            "part_name": "PrimaryLights",
+            "guid": "2d198dda48bd954eaabce470a61e3f91",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [],
+            "receives_rain": 0,
+            "proxy_lod_id": 55
+          }
+        }
+      ]
+    }
+  ],
+  "groups": []
+}

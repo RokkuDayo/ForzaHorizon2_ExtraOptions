@@ -20,8 +20,7 @@ typedef void *(*RoadPlayerFn)(void *game, int index);
 typedef void *(*RoadCarFn)(void *player, void *out);
 typedef void *(*RoadOwnerFn)(void *component);
 typedef void *(*RoadCacheFn)(void *collection, const void *key);
-typedef unsigned char (*RoadQueryFn)(void *car, float *position, float *basis,
-                                     unsigned char pop_history);
+typedef unsigned char (*RoadQueryFn)(void *car, float *position, float *basis, unsigned char pop_history);
 typedef void (*RoadReleaseFn)(void *car);
 static RoadStoreFn original_road_store;
 static RoadStringFn parameter_get_string;
@@ -78,10 +77,9 @@ static int road_node_has_heading(unsigned char *node, float position[3]) {
         void *points;
         int point_index, point_count;
         unsigned char *entry = (unsigned char *)edges + (size_t)i * 16;
-        if (!memory_read_pointer(entry, (void **)&edge) ||
-            !memory_read(entry + 8, &point_index, 4) || !memory_read_pointer(edge, &points) ||
-            !memory_read(edge + 0x10, &point_count, 4) || point_count < 1 ||
-            point_count > 1000000 || point_index < 0 || point_index >= point_count) {
+        if (!memory_read_pointer(entry, (void **)&edge) || !memory_read(entry + 8, &point_index, 4) ||
+            !memory_read_pointer(edge, &points) || !memory_read(edge + 0x10, &point_count, 4) ||
+            point_count < 1 || point_count > 1000000 || point_index < 0 || point_index >= point_count) {
             return 0;
         }
         for (int side = -1; side <= 1; side += 2) {
@@ -119,11 +117,9 @@ static int road_store_nearest_destination(unsigned char *car) {
     unsigned char *cache, *node;
     uintptr_t method;
     int previous_reset_mode;
-    if (!memory_read_pointer(car, &vtable) ||
-        vtable != road_game_image + GAME_RVA_PLAYER_CAR_VTABLE ||
-        !memory_read(car + 0x4f94, &previous_reset_mode, 4) ||
-        !memory_is_writable(car + 0x4f94, 4) || !memory_read_pointer(car + 0x4f70, &bindings) ||
-        !memory_read_pointer(bindings, &vtable) ||
+    if (!memory_read_pointer(car, &vtable) || vtable != road_game_image + GAME_RVA_PLAYER_CAR_VTABLE ||
+        !memory_read(car + 0x4f94, &previous_reset_mode, 4) || !memory_is_writable(car + 0x4f94, 4) ||
+        !memory_read_pointer(car + 0x4f70, &bindings) || !memory_read_pointer(bindings, &vtable) ||
         vtable != road_game_image + GAME_RVA_ROAD_BINDINGS_VTABLE ||
         !memory_read_pointer((unsigned char *)bindings + 0xa8, &outer) ||
         !memory_read_pointer(outer, &inner) ||
@@ -134,10 +130,9 @@ static int road_store_nearest_destination(unsigned char *car) {
     if (!road_node_has_heading(node, road_position)) {
         return 0;
     }
-    if (!memory_read_pointer(car + 0x4d00, &component) ||
-        !memory_read_pointer(component, &vtable) ||
-        !memory_read((unsigned char *)vtable + 0xc8, &method, 8) ||
-        method < (uintptr_t)road_game_image || method >= (uintptr_t)road_game_image + 0x3a18000) {
+    if (!memory_read_pointer(car + 0x4d00, &component) || !memory_read_pointer(component, &vtable) ||
+        !memory_read((unsigned char *)vtable + 0xc8, &method, 8) || method < (uintptr_t)road_game_image ||
+        method >= (uintptr_t)road_game_image + 0x3a18000) {
         return 0;
     }
     owner = ((RoadOwnerFn)method)(component);
@@ -151,8 +146,7 @@ static int road_store_nearest_destination(unsigned char *car) {
     memory_copy(cache_key + 24, &capacity, 8);
     cache = component_get_state_cache(collection, cache_key);
     unsigned char facing_event;
-    if (!memory_read_pointer(cache, &vtable) ||
-        vtable != road_game_image + GAME_RVA_PLAYER_STATE_VTABLE ||
+    if (!memory_read_pointer(cache, &vtable) || vtable != road_game_image + GAME_RVA_PLAYER_STATE_VTABLE ||
         !memory_read(cache + 0x30, &facing_event, 1) || facing_event ||
         !memory_is_writable(cache + 0x10, 32)) {
         return 0;
@@ -178,8 +172,7 @@ static int road_store_nearest_destination(unsigned char *car) {
             return 0;
         }
     }
-    float heading_length_squared =
-        basis[8] * basis[8] + basis[9] * basis[9] + basis[10] * basis[10];
+    float heading_length_squared = basis[8] * basis[8] + basis[9] * basis[9] + basis[10] * basis[10];
     if (heading_length_squared < 0.9f || heading_length_squared > 1.1f) {
         return 0;
     }
@@ -204,8 +197,7 @@ static void road_store_hook(void *self) {
         player_get_car(player, &car);
         if (car && memory_read_pointer(car, &vtable) &&
             memory_read((unsigned char *)vtable + 0x18, &release, 8) &&
-            release >= (uintptr_t)road_game_image &&
-            release < (uintptr_t)road_game_image + 0x3a18000) {
+            release >= (uintptr_t)road_game_image && release < (uintptr_t)road_game_image + 0x3a18000) {
             changed = road_store_nearest_destination(car);
             ((RoadReleaseFn)release)(car);
         }
@@ -216,8 +208,7 @@ static void road_store_hook(void *self) {
                          "original car position.\r\n");
 }
 
-static const unsigned char *const road_hook_accepted[] = {road_original_pointer,
-                                                          road_target_pointer};
+static const unsigned char *const road_hook_accepted[] = {road_original_pointer, road_target_pointer};
 PatchDefinition road_hook_patch = {ROAD_STORE_SLOT_RVA,
                                    0,
                                    8,

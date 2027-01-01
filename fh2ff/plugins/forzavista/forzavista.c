@@ -7,23 +7,15 @@
    Garage's Forzavista (FH2-FuriousGarage, src/furiousgarage.cpp) does in FH2, at Fast & Furious's addresses. The car is
    the garage's own, the sticky UICar (0x5A) the car select sets.
 
-    - The camera is the garage's free look, the orbit camera (CUICarTargetCamera, vtable 0x2D99BE0), driven each update
-      (its slot game+0x2D99BE8, game+0xADC330) before and after the game's own: yaw +0x90, pitch +0x94, the place from
-      the pivot in the view's frame +0xA0 side / +0xA4 up / +0xA8 along (plus +0xAC, which the game adds back), field
-      of view +0xB0 (FH2's 0xAA0190 and Fast & Furious's 0xADAE40 read them identically). Y with the cutscene camera
-      first presses X for the player (the page's Change Camera: garage.xml's free_look_on, MoveToOrbitSelectedCar).
-    - The left stick walks round the car (within 5 m of it), the right stick looks round; the part in the middle of
+    - Y enters garage free look, then selects CUINatalCarWalkaroundCamera (factory 0xB50210, type 3).
+      The game handles walking and collision.
+    - The left stick walks round the car, the right stick looks round. The part in the middle of
       the screen on the camera's side of the car (Furious Garage's spots, made from Fast & Furious's own car zips: its
       .avpins, Locators.xml and Animations, keyed by the car's model, car +0x118) is the one A works: the car events
       "<part>:open|close" (game+0xF83740), the headlights (the driver's lights +0x51A2 game+0xF9B280, own +0x51A1
       0xF9B270, daytime and rear 0xF9B670, pop-ups' events), and the driver's seat with its front door open.
-    - The driver's seat: photo mode's free camera (UI camera type 6, CUIPhotoModeCamera 0x2D99DE0, activated by
-      game+0xB393C0) placed each update (its slot game+0x2D99DE8) at the car's seat camera locator, its inner camera
-      (UICamFree 0x2D99840, at +0x78) +0x190 / +0x100 the eye, +0x1A0 the forward, +0x1B4 yaw, +0x1B8 pitch, +0x22C its
-      own stick input off. A the engine (ForzaCar slot 0x188), X the headlights, Y the wipers (the car's animation
-      graph inputs dynamics:wiperFront/Rear, game+0x1721CC0 / 0x1722C70, and the weather's per-car store of the wipe,
-      car +0x50D4 at game+0x307127), RB the hazards (+0x51BB, game+0xF9B950), RT the game's own gas. B gets out: the
-      page's free_look_on again, and the orbit glides back from the door.
+    - The same camera runs the door spline, interior look and return. Photo Mode
+      only receives a copy of the seated view when the player requests a photo.
     - The weather's per-car loop switches each car's lights by daylight every frame (game+0xF9B280 called at
       game+0x30713C): the car viewed gets the player's choice there instead.
     - The pad: the controller manager (game+0x36C6FD8, its slot in use +0xB8A8) builds each slot's reading, then calls
@@ -40,9 +32,9 @@
    A mod of its own (mods\Forza Horizon 2 Presents Fast & Furious\Forzavista): on or off in loadorder.txt. */
 
 enum {
-    UI_CAMERAS = 0x3550558, ORBIT_VTABLE = 0x2D99BE0, ORBIT_UPDATE_SLOT = 0x2D99BE8, ORBIT_UPDATE = 0xADC330,
+    WALK_VTABLE = 0x2D996E0, WALK_UPDATE = 0xADC8F0,
+    UI_CAMERAS = 0x3550558, ORBIT_VTABLE = 0x2D99BE0,
     PHOTO_VTABLE = 0x2D99DE0, PHOTO_UPDATE_SLOT = 0x2D99DE8, FREE_VTABLE = 0x2D99840, ACTIVATE_CAMERA = 0xB393C0,
-    RESTRICT_CALL = 0xADD3B0, RESTRICT = 0xADACD0,
     GRAPH_DETAIL = 0x1722B20, STICKY = 0x3550388, GET_STICKY = 0xDC44A0, UI_CAR = 0x5A,
     CAR_EVENT = 0xF83740, LIGHTS_OWN = 0xF9B270, LIGHTS_ON = 0xF9B280, DAYTIME_RL = 0xF9B670, HAZARDS = 0xF9B950,
     ENGINE = 0xF9B8D0, ENGINE_SLOT = 0x188,
@@ -50,7 +42,7 @@ enum {
     WIPE_STORE = 0x307127, LIGHTS_CALL = 0x307139,
     INPUTS = 0x36C6FD8, INPUTS_VTABLE = 0x2EC25D8, CURRENT_INPUT = 0xB8A8, RELEASE = 0x109CDF0,
     RELEASE_CALL_A = 0x109BF95, RELEASE_CALL_B = 0x109C3D2,
-    PAGE_UPDATE_SLOT = 0x2E3CC80, PAGE_UPDATE = 0xCF2A50, FIRE_EVENT = 0x1449ED0,
+    PAGE_UPDATE_SLOT = 0x2E3CC80, PAGE_UPDATE = 0xCF2A50,
     HELP_BAR = 0xD44610, HELP_BUTTON = 0xB643E0, PROPERTY = 0x1608370, ATTACHED_PROPERTY = 0x354ED60,
     KEY_PROPERTY = 0xB68300, LABEL_PROPERTY = 0x354ED38, SET_LABEL = 0xB39A50, MAKE_STRING = 0x1425A40,
     RELEASE_VALUE = 0x25ED30, TEXT_TABLES = 0x36CC1B0
@@ -94,8 +86,7 @@ static float atan2f_(float y, float x) {
 }
 static float asinf_(float v) { v = maxf(-1, minf(1, v)); return atan2f_(v, sqrtf_(1 - v * v)); }
 static float hypotf_(float a, float b) { return sqrtf_(a * a + b * b); }
-static float angle_diff(float a, float b) { return wrap(a - b); }
-static float tau_mod(float a) { a = wrap(a); return a < 0 ? a + TAU : a; }
+
 
 static void zero(void *p, size_t n) {
     volatile unsigned char *b = p;
@@ -147,6 +138,17 @@ static int car_place(void *car, float pos[3], float *heading, float off[3]) {
 #define MAX_SPOTS 24
 static const FvSpot *spots[MAX_SPOTS];
 static unsigned spot_count;
+static float door_phase[MAX_SPOTS];
+static ULONGLONG door_action[MAX_SPOTS];
+/* The 160 authored door clips run for 967-1000 ms. Keep the pin at
+   the old endpoint while fading out, then reveal only the new endpoint. */
+static float pin_alpha(unsigned i, ULONGLONG now) {
+    if (!door_action[i]) return 1.f;
+    ULONGLONG ms = now - door_action[i];
+    float t = ms < 100 ? 1.f - (float)ms / 100.f :
+              ms < 1000 ? 0.f : minf(1.f, (float)(ms - 1000) / 160.f);
+    return t * t * (3.f - 2.f * t);
+}
 static unsigned char spot_open[MAX_SPOTS];
 static int engine_on, lights_on, hazards_on, wipers_on;
 
@@ -180,6 +182,8 @@ static int kind_of(const char *part) {
 }
 static void load_spots(void *car) {
     int id = *(int *)((unsigned char *)car + 0x118);
+    zero(door_phase, sizeof door_phase);
+    zero(door_action, sizeof door_action);
     spot_count = 0;
     for (unsigned i = 0; i < ARRAY_COUNT(fv_spots) && spot_count < MAX_SPOTS; ++i) {
         const FvSpot *spot = &fv_spots[i];
@@ -886,11 +890,11 @@ static void sticks(float *lx, float *ly, float *rx, float *ry) {
     }
     float *o[4] = {lx, ly, rx, ry};
     for (int k = 0; k < 4; ++k)
-        if (absf(*o[k]) < 0.24f) *o[k] = 0;
+        *o[k] = (*o[k] < 0 ? -1.0f : 1.0f) * minf(1.0f, maxf(0.0f, (absf(*o[k]) - 0.24f) / 0.76f));
 }
 
 /* ---- the state ---- */
-static volatile LONG seated;   /* in the driver's seat (photo mode's camera) */
+static volatile LONG seated;   /* in the native walkaround interior */
 static volatile LONG pressed;  /* buttons pressed since the page's last update (the slot in use's raw word) */
 static volatile LONG want_free_look; /* waiting for the orbit camera after the page's free_look_on */
 static ULONGLONG want_until;
@@ -906,43 +910,16 @@ static volatile LONG photo_state;
 static ULONGLONG photo_t;
 static int photo_step;       /* PHOTO_RETURN: 0 the page back, 1 its free look asked for (X), 2 done */
 static volatile LONG photo_place; /* photo mode camera updates left to put at the seat */
-static int seat_resume;            /* the seat again after Photo Mode: no glide in from the door */
-
+enum { EXTERIOR, ENTERING, INTERIOR, EXITING };
+static volatile LONG glide;
+static ULONGLONG transition_deadline;
+static float seat_pose[6];
 typedef struct {
-    int ready;
-    float x, z, height, yaw, pitch, yaw_rate, pitch_rate;
-} VistaCam;
-static VistaCam vc;
-static int free_look;
-static float last_off[3] = {0, -0.28f, -0.19f};
-typedef struct {
-    float x, z, height, yaw, pitch;
-} Pose;
-static Pose glide_from, glide_to, glide_back;
-static ULONGLONG glide_t0;
-static int glide; /* 1 to the seat's door, 2 back from it */
-static ULONGLONG seat_t0;
-static float seat_yaw, seat_pitch, seat_from[6], seat_pose[6];
-
-static void cam_write(unsigned char *cam) {
-    float y = vc.yaw, p = vc.pitch, cx = vc.x, cy = vc.height, cz = vc.z;
-    float cyw = cosf_(y), syw = sinf_(y), cp = cosf_(p), sp = sinf_(p);
-    float fx = -cyw * cp, fy = -sp, fz = -syw * cp;
-    float ux = -cyw * sp, uy = cp, uz = -syw * sp;
-    float rx = uy * fz - uz * fy, ry = uz * fx - ux * fz, rz = ux * fy - uy * fx;
-    *(float *)(cam + 0x90) = tau_mod(y);
-    *(float *)(cam + 0x94) = p;
-    *(float *)(cam + 0xA0) = cx * rx + cy * ry + cz * rz;
-    *(float *)(cam + 0xA4) = cx * ux + cy * uy + cz * uz;
-    /* the game stands the camera +0xAC further back along the view than the offsets say: added back */
-    *(float *)(cam + 0xA8) = cx * fx + cy * fy + cz * fz + *(float *)(cam + 0xAC);
-}
-
-static const FvSpot *seat_spot(void) {
-    for (unsigned i = 0; i < spot_count; ++i)
-        if (kind_of(spots[i]->part) == K_SEAT) return spots[i];
-    return NULL;
-}
+    int car;
+    float x, y, z, door_x, door_y, door_z;
+    float min_yaw, max_yaw, min_pitch, max_pitch, width, yaw;
+} SeatView;
+#include "seat_views.h"
 
 /* The world's handedness, from the drawn view's own basis (rows right, up, forward): +1 when right = up x forward,
    -1 when it's forward x up. The car's right is (cos h, 0, -sin h) times it (Furious Garage's FH2 frame is +1). */
@@ -958,7 +935,7 @@ static void measure_hand(const float *m) {
 }
 
 /* The pins (Furious Garage's, FH3's look): each spot's place on the page (1920 x 1080; the pin's 96 x 160 box, its dot
-   136 px down the middle), worked out each orbit update, shown by page_tick; -5000: not shown. */
+   136 px down the middle), worked out each walkaround update, shown by page_tick; -5000: not shown. */
 #define PIN_SLOTS 12
 static int pin_x[PIN_SLOTS], pin_y[PIN_SLOTS];
 static ULONGLONG pin_frame;
@@ -966,61 +943,128 @@ static void pins_hidden(void) {
     for (unsigned i = 0; i < PIN_SLOTS; ++i) pin_x[i] = pin_y[i] = -5000;
 }
 
-/* each orbit update while walking round: the sticks, the glides, the part in front */
-static void walk_tick(unsigned char *cam) {
-    static ULONGLONG last;
-    ULONGLONG now = GetTickCount64();
-    float dt = last ? minf(0.1f, (float)(now - last) / 1000.0f) : 0.0f;
-    last = now;
-    float lx, ly, rx, ry;
-    sticks(&lx, &ly, &rx, &ry);
-    if (!vc.ready) { /* from where the orbit stood: on its line, at standing eye height, looking at the pivot */
-        float y0 = *(float *)(cam + 0x90), d0 = minf(3.2f, maxf(1.0f, -*(float *)(cam + 0xA8) + *(float *)(cam + 0xAC)));
-        zero(&vc, sizeof vc);
-        vc.ready = 1;
-        vc.yaw = y0;
-        vc.x = cosf_(y0) * d0, vc.z = sinf_(y0) * d0;
-        vc.height = 1.1f;
-        free_look = 0;
-    }
-    float ease = minf(1.0f, dt * 10.0f);
-    vc.yaw_rate += (rx * 1.8f - vc.yaw_rate) * ease;
-    vc.pitch_rate += (ry * 1.4f - vc.pitch_rate) * ease;
-    if (rx != 0 || ry != 0) free_look = 1;
-    else if (lx != 0 || ly != 0) free_look = 0;
-    if (!free_look) { /* the view eased back to the car */
-        float target_yaw = atan2f_(vc.z, vc.x), flat = maxf(0.2f, hypotf_(vc.x, vc.z));
-        float target_pitch = atan2f_(vc.height, flat), turn = minf(1.0f, dt * 5.0f);
-        vc.yaw = tau_mod(vc.yaw + angle_diff(target_yaw, vc.yaw) * turn);
-        vc.pitch += (target_pitch - vc.pitch) * turn;
-        vc.yaw_rate = vc.pitch_rate = 0;
-    } else {
-        vc.yaw = tau_mod(vc.yaw - vc.yaw_rate * dt);
-        vc.pitch = minf(1.2f, maxf(-0.9f, vc.pitch - vc.pitch_rate * dt));
-    }
-    if (glide) lx = ly = 0;
-    float speed = 1.6f * dt, cyw = cosf_(vc.yaw), syw = sinf_(vc.yaw);
-    vc.x += (-cyw * ly - syw * lx) * speed;
-    vc.z += (-syw * ly + cyw * lx) * speed;
-    if (glide) {
-        float t = minf(1.0f, (float)(now - glide_t0) / 600.0f), e = t * t * (3 - 2 * t);
-        vc.x = glide_from.x + (glide_to.x - glide_from.x) * e;
-        vc.z = glide_from.z + (glide_to.z - glide_from.z) * e;
-        vc.height = glide_from.height + (glide_to.height - glide_from.height) * e;
-        vc.yaw = tau_mod(glide_from.yaw + angle_diff(glide_to.yaw, glide_from.yaw) * e);
-        vc.pitch = glide_from.pitch + (glide_to.pitch - glide_from.pitch) * e;
-        vc.yaw_rate = vc.pitch_rate = 0;
-        free_look = 1;
-        if (t >= 1.0f && glide == 2) glide = 0;
-        cam_write(cam);
-        pins_hidden(); /* (no pins while the camera glides) */
-        pin_frame = now;
+static void garage_camera(int type) {
+    unsigned char *manager = *(unsigned char **)(fv_game + UI_CAMERAS);
+    if (manager) GAME(void (*)(void *, int, unsigned char, void *), ACTIVATE_CAMERA)(manager, type, 1, NULL);
+}
+
+static const struct { int car; const char *part; float x, z; } hinges[] = {
+#include "door_hinges.h"
+};
+static float swing(const FvSpot *s, float phase) {
+    return phase * (PI / 3.f) * ((s->car == 1397 || s->car == 2042) ? 0.55f : 1.f);
+}
+static void door_handle(FvSpot *p, float phase) {
+    for (unsigned j = 0; j < ARRAY_COUNT(hinges); ++j) {
+        if (hinges[j].car != p->car || !text_equal_ignore_case(p->part, hinges[j].part)) continue;
+        float x = hinges[j].x, z = hinges[j].z;
+        float angle = swing(p, phase) * (x < 0 ? -1.f : 1.f) * (z < p->z ? -1.f : 1.f);
+        float dx = p->x - x, dz = p->z - z;
+        p->x = x + dx * cosf_(angle) - dz * sinf_(angle);
+        p->z = z + dx * sinf_(angle) + dz * cosf_(angle);
+        if (p->car == 1397 || p->car == 2042) p->y += phase * 0.65f;
         return;
     }
-    float r = hypotf_(vc.x, vc.z);
-    if (r > 5.0f) vc.x *= 5.0f / r, vc.z *= 5.0f / r;
-    cam_write(cam);
+}
 
+/* FLOW_SpireGarage attenuates Weather. Play only the interior sweeps
+   through Core's default group. The page publishes timing and the mixer
+   owns the compressed bank handle for the duration of a Forzavista session. */
+static volatile LONG sweep_serial;
+static volatile LONG64 sweep_until;
+static void (*previous_mixer)(void *);
+
+static void *open_wiper_bank(void *core) {
+    static const char bank[] = "GAME:\\Media\\Audio\\FmodAnthem\\DURANGO\\HZ2_SFX_Weather.bank";
+    /* FH2FF FMOD_CREATESOUNDEXINFO: cbsize at +0, embedded FSB5 offset at +8. */
+    unsigned long long info[0xD8 / 8] = {sizeof info, 123872};
+    void *sound = NULL;
+    /* LOOP_OFF | 2D | CREATECOMPRESSEDSAMPLE */
+    int rc = GAME(int (*)(void *, const char *, unsigned, void *, void **), 0x19C0A60)
+        (core, bank, 0x10A, info, &sound);
+    return rc ? NULL : sound;
+}
+
+static void stop_wiper_channel(void *channel) {
+    GAME(int (*)(void *), 0x19BD490)(channel);
+}
+
+static void *play_wiper_sweep(void *core, void *sound, unsigned serial) {
+    /* HZ2_SFX_RAIN_Wipers_Int_01 through _06 in the shipped FF bank. */
+    static const int sweeps[] = {4, 13, 47, 38, 26, 36};
+    int index = sweeps[(serial - 1) % ARRAY_COUNT(sweeps)];
+    void *sample = NULL, *channel = NULL;
+    if (GAME(int (*)(void *, int, void **), 0x19C8830)(sound, index, &sample) || !sample)
+        return NULL;
+    if (GAME(int (*)(void *, void *, void *, int, void **), 0x19C4410)
+            (core, sample, NULL, 0, &channel) || !channel)
+        return NULL;
+    if (GAME(int (*)(void *, float), 0x19BD460)(channel, 0.25f)) {
+        stop_wiper_channel(channel);
+        return NULL;
+    }
+    return channel;
+}
+
+static void garage_audio(void *manager) {
+    static void *sound, *owner, *core, *channel;
+    static ULONGLONG retry;
+    static LONG played;
+    previous_mixer(manager);
+    if (!sound && !active) return;
+    ULONGLONG now = GetTickCount64();
+    if (!sound && now < retry) return;
+    unsigned char *engine = *(unsigned char **)(fv_game + 0x36C6BE8);
+    void *studio = engine && *(void **)engine == fv_game + 0x2EBBB78 ? *(void **)(engine + 0x7F0) : NULL;
+    /* Handles from a previous audio system are no longer safe to release. */
+    if (owner != studio) sound = channel = NULL;
+    if (!studio) return;
+
+    LONG serial = sweep_serial;
+    int live = active && seated && !glide && photo_state == PHOTO_NONE &&
+               now < (ULONGLONG)sweep_until;
+    if (channel && (!live || played != serial)) {
+        stop_wiper_channel(channel);
+        channel = NULL;
+    }
+    if (!active) {
+        if (sound) GAME(int (*)(void *), 0x19C9360)(sound);
+        sound = NULL;
+        return;
+    }
+    if (!sound) {
+        owner = studio;
+        core = NULL;
+        if (!GAME(int (*)(void *, void **), 0x1AC1460)(studio, &core) && core)
+            sound = open_wiper_bank(core);
+        retry = sound ? 0 : now + 3000;
+        return; /* Recheck sweep state after synchronous loading. */
+    }
+    if (!live || played == serial) return;
+    played = serial;
+    channel = play_wiper_sweep(core, sound, (unsigned)serial);
+}
+
+static ULONGLONG push_start, last_push;
+static int seat_request;
+static void check_push(const FvSpot *seat, float ex, float ez, float right, float forward, ULONGLONG now) {
+    if (absf(ex) > 1.85f || absf(ez - seat->z) > 0.72f) return;
+    for (unsigned i = 0; i < spot_count; ++i) {
+        const FvSpot *door = spots[i];
+        if (!spot_open[i] || door_phase[i] < 0.8f || kind_of(door->part) != K_DOOR ||
+            (!lower_is(door->part, "doorlf") && !lower_is(door->part, "doorrf")) || door->x * ex <= 0 ||
+            (absf(seat->x) >= 0.15f && seat->x * ex <= 0)) continue;
+        float lx, ly, rx, ry;
+        sticks(&lx, &ly, &rx, &ry);
+        if (lx * right + ly * forward < 0.65f * hypotf_(right, forward)) return;
+        if (!last_push || now - last_push > 120) push_start = now;
+        last_push = now;
+        if (now - push_start >= 350) seat_request = 1;
+        return;
+    }
+}
+
+static void update_walk_pins(ULONGLONG now) {
     /* the part in front: the view as the game draws it (rows right, up, forward, position) */
     unsigned char *view = *(unsigned char **)(fv_game + VIEW);
     float m[16], cpos[3], heading = 0, off[3];
@@ -1029,7 +1073,6 @@ static void walk_tick(unsigned char *cam) {
     car_release(car);
     if (!have) return;
     memory_copy(m, view + 0x1D0, sizeof m);
-    memory_copy(last_off, off, sizeof off);
     measure_hand(m);
     /* the car's frame in the world: right (rxv, 0, rzv), forward (cfx, 0, cfz) */
     float cfx = sinf_(heading), cfz = cosf_(heading), rxv = hand * cfz, rzv = -hand * cfx;
@@ -1038,7 +1081,7 @@ static void walk_tick(unsigned char *cam) {
     float ex = dx * rxv + dz * rzv, ey = m[13] - cpos[1], ez = dx * cfx + dz * cfz;
     int best = -1;
     float best_d = 0.6f;
-    float fov = *(float *)(cam + 0xB0), half = (fov > 5.0f && fov < 150.0f ? fov : 45.0f) * 0.5f * PI / 180.0f;
+    float half = 45.0f * 0.5f * PI / 180.0f; /* WalkaroundCamera.ini, both exterior FOVs */
     float scale = 540.0f * cosf_(half) / maxf(0.01f, sinf_(half)); /* page pixels per unit over depth */
     pins_hidden();
     pin_frame = now;
@@ -1047,17 +1090,28 @@ static void walk_tick(unsigned char *cam) {
         int kind = kind_of(v->part);
         const char *why = NULL;
         if (kind == K_ENGINE) continue;
-        if (kind == K_SEAT) { /* only with its front door open, the camera on its side */
+        if (kind == K_SEAT) {
+            float x = rxv * (v->x - ex) + cfx * (v->z - ez);
+            float z = rzv * (v->x - ex) + cfz * (v->z - ez);
             int doors = 0, open = 0;
-            for (unsigned d = 0; d < spot_count; ++d) {
-                if (kind_of(spots[d]->part) != K_DOOR || absf(spots[d]->z) > 0.9f) continue;
-                if (absf(v->x) >= 0.15f && (v->x > 0) != (spots[d]->x > 0)) continue;
+            for (unsigned j = 0; j < spot_count; ++j) {
+                const FvSpot *door = spots[j];
+                if (!lower_is(door->part, "doorlf") && !lower_is(door->part, "doorrf")) continue;
+                if (absf(v->x) >= 0.15f && door->x * v->x <= 0) continue;
                 doors = 1;
-                if (spot_open[d]) open = 1;
+                if (spot_open[j] && door->x * ex > 0) open = 1;
             }
-            if (doors && !open) why = "door-shut";
-            else if (!(absf(v->x) < 0.15f || (v->x > 0 ? ex : -ex) > 0.3f)) why = "other-side";
-        } else {
+            if (doors && !open) continue;
+            check_push(v, ex, ez, x * m[0] + z * m[2], x * m[8] + z * m[10], now);
+        }
+        FvSpot moving;
+        int moving_pin = door_action[i] && now - door_action[i] < 1000;
+        if (kind == K_DOOR && (moving_pin ? !spot_open[i] : spot_open[i])) {
+            if (ex * v->x <= 0) continue;
+            moving = *v;
+            door_handle(&moving, 1.f);
+            v = &moving;
+        } else if (kind != K_SEAT) {
             int side = absf(v->x) > 0.5f && absf(v->z) < 1.7f, front = !side && v->z > 1.0f, rear = !side && v->z < -1.0f;
             float out = v->x > 0 ? ex - v->x : v->x - ex;
             if (side && ey < 2.0f && out < 0.3f) why = "not-out-to-its-side";
@@ -1077,7 +1131,7 @@ static void walk_tick(unsigned char *cam) {
             float py = 540.0f - (wx * m[4] + wy * m[5] + wz * m[6]) / depth * scale;
             if (px > 20.0f && px < 1900.0f && py > 130.0f && py < 1060.0f) pin_x[i] = (int)px - 48, pin_y[i] = (int)py - 136;
         }
-        if (dot_only || depth < 0.25f || depth > 4.6f) continue;
+        if (moving_pin || dot_only || depth < 0.25f || depth > 4.6f) continue;
         float sx = (wx * m[0] + wy * m[1] + wz * m[2]) / depth, sy = (wx * m[4] + wy * m[5] + wz * m[6]) / depth;
         float d = hypotf_(sx, sy * 1.3f);
         if ((int)i == near_spot) d *= 0.8f;
@@ -1086,77 +1140,150 @@ static void walk_tick(unsigned char *cam) {
     near_spot = best;
 }
 
-/* each photo-mode camera update in the seat: the eye at the seat, the view turned by the right stick */
-static void seat_tick(unsigned char *cam, int started) {
-    unsigned char *inner = *(unsigned char **)(cam + 0x78);
-    if (!inner || *(void **)inner != fv_game + FREE_VTABLE) return;
-    const FvSpot *seat = seat_spot();
-    void *car = viewed_car();
-    float cp[3], heading = 0, off[3];
-    int placed = car && seat && car_place(car, cp, &heading, off);
-    car_release(car);
-    if (!placed) return;
-    ULONGLONG now = GetTickCount64();
-    if (started && seat_resume) { /* back from Photo Mode: where the seat was, as it looked */
-        seat_resume = 0;
-        seat_t0 = now - 1000;
-    } else if (started) {
-        unsigned char *view = *(unsigned char **)(fv_game + VIEW);
-        float m[16];
-        zero(m, sizeof m);
-        if (view) memory_copy(m, view + 0x1D0, sizeof m);
-        memory_copy(seat_from, m + 12, 12), memory_copy(seat_from + 3, m + 8, 12);
-        seat_yaw = 0, seat_pitch = -0.08f, seat_t0 = now;
+/* FM5 534810 and 534A30 prepare these fields 16 bytes earlier in the object.
+   FF ADC8F0 advances both legs using ACD750, and chooses the live endpoint. */
+static void transition(unsigned char *cam, int state) {
+    memory_copy(cam + 0x1B0, cam + 0x1D0, 16); /* current eye */
+    *(float *)(cam + 0x1C0) = 1.0f;
+    *(float *)(cam + 0x1C4) = 0.0f;
+    zero(cam + 0x110, 20);
+    /* AE4840 filters walk input at +124..+138. AD9160 adds that
+       lateral displacement to the eye even during the entry spline. */
+    if (state == ENTERING) zero(cam + 0x124, 6 * sizeof(float));
+    near_spot = -1;
+    pins_hidden();
+    transition_deadline = GetTickCount64() + 4000;
+    glide = state;
+    *(int *)(cam + 0x74) = state;
+}
+static float seat_lean[4];
+static void enter_seat(void *car, int id) {
+    unsigned char *cam = current_camera();
+    float origin[3], heading, off[3];
+    if (!camera_is(cam, WALK_VTABLE) || *(int *)(cam + 0x74) != EXTERIOR ||
+        !car_place(car, origin, &heading, off)) return;
+    for (unsigned i = 0; i < ARRAY_COUNT(seat_views); ++i) {
+        const SeatView *v = &seat_views[i];
+        if (v->car != id) continue;
+        float angle = v->yaw * PI / 180.0f;
+        float x = v->x + off[0], y = v->y + off[1], z = v->z + off[2];
+        float data[] = {
+            x, y, z, 0,
+            sinf_(angle), 0, cosf_(angle), 0, /* AE4BEB adds the eye */
+            v->width * cosf_(angle), 0, -v->width * sinf_(angle), 0,
+            v->min_yaw, v->max_yaw, v->min_pitch, v->max_pitch,
+            v->door_x + off[0], v->door_y + off[1], v->door_z + off[2], 0
+        };
+        memory_copy(cam + 0x160, data, sizeof data);
+        /* Keep the spline and first seated frame on the authored eye.
+           Restore the car's lean range once native input is in seat mode. */
+        memory_copy(seat_lean, cam + 0x180, sizeof seat_lean);
+        zero(cam + 0x180, sizeof seat_lean);
+        transition(cam, ENTERING);
+        return;
     }
-    static ULONGLONG last;
-    static float yaw_rate, pitch_rate;
-    float dt = last ? minf(0.1f, (float)(now - last) / 1000.0f) : 0.0f;
-    last = now;
-    float lx, ly, rx, ry;
-    sticks(&lx, &ly, &rx, &ry);
-    float ease = minf(1.0f, dt * 10.0f);
-    yaw_rate += (rx * 1.8f - yaw_rate) * ease, pitch_rate += (ry * 1.4f - pitch_rate) * ease;
-    seat_yaw = maxf(-2.6f, minf(2.6f, seat_yaw + yaw_rate * dt));
-    seat_pitch = maxf(-1.05f, minf(1.05f, seat_pitch + pitch_rate * dt));
-    float cfx = sinf_(heading), cfz = cosf_(heading), rxv = hand * cfz, rzv = -hand * cfx;
-    float ox = cp[0] + rxv * off[0] + cfx * off[2], oy = cp[1] + off[1], oz = cp[2] + rzv * off[0] + cfz * off[2];
-    float pos[3] = {ox + rxv * seat->x + cfx * seat->z, oy + seat->y, oz + rzv * seat->x + cfz * seat->z};
-    float lx_ = sinf_(seat_yaw) * cosf_(seat_pitch), ly_ = sinf_(seat_pitch), lz_ = cosf_(seat_yaw) * cosf_(seat_pitch);
-    float fwd[3] = {rxv * lx_ + cfx * lz_, ly_, rzv * lx_ + cfz * lz_};
-    float t = minf(1.0f, (float)(now - seat_t0) / 450.0f);
-    if (t < 1.0f) { /* gliding in from the door */
-        float e = t * t * (3 - 2 * t);
-        for (int k = 0; k < 3; ++k)
-            pos[k] = seat_from[k] + (pos[k] - seat_from[k]) * e, fwd[k] = seat_from[3 + k] + (fwd[k] - seat_from[3 + k]) * e;
-        float n = sqrtf_(fwd[0] * fwd[0] + fwd[1] * fwd[1] + fwd[2] * fwd[2]);
-        if (n > 1e-3f)
-            for (int k = 0; k < 3; ++k) fwd[k] /= n;
+}
+static void check_transition(void) {
+    unsigned char *cam = current_camera();
+    if (!camera_is(cam, WALK_VTABLE)) return;
+    int state = *(int *)(cam + 0x74);
+    if (glide == ENTERING && state == INTERIOR) {
+        memory_copy(cam + 0x180, seat_lean, sizeof seat_lean);
+        seated = 1;
+        glide = 0;
+        void *car = viewed_car();
+        if (car) gauge_on(car);
+        car_release(car);
+    } else if (glide == EXITING && state == EXTERIOR) {
+        seated = glide = 0;
+        gauge_off();
     }
-    memory_copy(seat_pose, pos, 12), memory_copy(seat_pose + 3, fwd, 12);
-    memory_copy(inner + 0x190, pos, 12);
-    memory_copy(inner + 0x100, pos, 12);
-    memory_copy(inner + 0x1A0, fwd, 12);
-    float angles[2] = {atan2f_(fwd[2], fwd[0]), asinf_(fwd[1])};
-    memory_copy(inner + 0x1B4, angles, 8);
-    inner[0x22C] = 0; /* its own stick input off */
 }
 
 /* ---- the camera updates ---- */
 typedef void (*CameraUpdateFn)(void *camera, float elapsed);
-static CameraUpdateFn orbit_update, photo_update;
-static void on_orbit_update(void *camera, float elapsed) {
-    int ours = 0;
-    if (active && !seated && photo_state != PHOTO_ON && photo_state != PHOTO_BACK && camera == current_camera()) {
-        __try {
-            walk_tick((unsigned char *)camera);
-            ours = 1;
-        } __except (EXCEPTION_EXECUTE_HANDLER) {
+static CameraUpdateFn photo_update, walk_update;
+/* FM5's Autovista scene feeds the controller (0x52FF40) independently of the
+   camera tick (0x2D3111). Its controller block at +0x100 is +0x110 in FF. */
+/* The collision collector expects an owned ForzaCar reference and releases it
+   at B98780. The FF garage has a sticky UICar but no Autovista scene. */
+static void **(*scene_car)(void *, void **);
+static void **(*car_shapes)(void *, void **);
+static void **collision_car(void *scene, void **out) {
+    if (scene) return scene_car(scene, out);
+    *out = viewed_car();
+    return out;
+}
+static void **collision_shapes(void *car, void **out) {
+    if (car) return car_shapes(car, out);
+    /* Same empty vector as F86B7A during a garage car change. */
+    out[0] = out[1] = out[2] = NULL;
+    return out;
+}
+/* The garage drives door events without an Autovista scene. Supply the
+   moving panel to FF's own convex solver in model space. The hinge is
+   authored, the sweep and panel margins are estimates. */
+static void (*collect_shapes)(unsigned char *);
+static void collect_walk_shapes(unsigned char *collector) {
+    collect_shapes(collector);
+    if (!active || glide || seated || photo_state != PHOTO_NONE) return;
+    for (unsigned i = 0; i < spot_count; ++i) {
+        const FvSpot *s = spots[i];
+        if (door_phase[i] <= 0 || kind_of(s->part) != K_DOOR) continue;
+        for (unsigned j = 0; j < ARRAY_COUNT(hinges); ++j) {
+            if (hinges[j].car != s->car || !text_equal_ignore_case(s->part, hinges[j].part)) continue;
+            float x = hinges[j].x, z = hinges[j].z;
+            float side = x < 0 ? -1.f : 1.f;
+            float reach = z - s->z;
+            /* Raptor rear doors are rear hinged. Agera and Veneno lift. */
+            float length = absf(reach) + 0.18f;
+            float angle = swing(s, door_phase[i]);
+            if (s->car == 1397 || s->car == 2042) {
+                length = 0.53f;
+            } else if (reach < 0) length = 0.68f;
+            float dx = side * sinf_(angle), dz = (reach < 0 ? 1.f : -1.f) * cosf_(angle);
+            float half = length * 0.5f;
+            __declspec(align(16)) float box[20] = {
+                x + half * dx, s->y + 0.16f, z + half * dz, 1,
+                dx, 0, dz, 0, 0, 1, 0, 0, -dz, 0, dx, 0,
+                half, 0.70f, 0.09f, 0
+            };
+            __declspec(align(16)) unsigned char shape[0x200] = {0};
+            GAME(void *(*)(void *, const void *), 0xB2CDC0)(shape, box);
+            GAME(void (*)(void *, const void *), 0xBA9A40)(collector + 8, shape);
+            break;
         }
     }
-    orbit_update(camera, elapsed);
-    if (ours) cam_write((unsigned char *)camera); /* the game's own step eased its own: ours again */
 }
-static volatile LONG seat_started;
+static void walk_controls(unsigned char *camera) {
+    float lx, ly, rx, ry;
+    sticks(&lx, &ly, &rx, &ry);
+    float axes[5] = {lx, ly, 0.0f, rx, ry};
+    memory_copy(camera + 0x110, axes, sizeof axes);
+}
+static void on_walk_update(void *camera, float elapsed) {
+    if (active && !glide && photo_state == PHOTO_NONE && camera == current_camera()) {
+        for (unsigned i = 0; i < spot_count; ++i) {
+            if (kind_of(spots[i]->part) != K_DOOR) continue;
+            float step = elapsed / 0.6f;
+            door_phase[i] = spot_open[i] ? minf(1.f, door_phase[i] + step) : maxf(0.f, door_phase[i] - step);
+        }
+        walk_controls(camera);
+    }
+    walk_update(camera, elapsed);
+}
+static void walk_page(int entering, ULONGLONG now) {
+    unsigned char *camera = current_camera();
+    if (!camera_is(camera, WALK_VTABLE)) return;
+    /* FF consumes this once to initialize the exterior perimeter. The
+       garage already dispatches the camera update at BA0EF7. */
+    if (entering) {
+        /* Camera manager caches the last state even across garage page changes. */
+        *(int *)(camera + 0x74) = EXTERIOR;
+        camera[0x291] = 1;
+    }
+    update_walk_pins(now);
+}
 /* Photo Mode's camera from the seat: its inner camera at the seat's eye, looking where the seat looked */
 static void photo_at_seat(unsigned char *cam) {
     unsigned char *inner = *(unsigned char **)(cam + 0x78);
@@ -1180,28 +1307,7 @@ static void on_photo_update(void *camera, float elapsed) {
         }
         return;
     }
-    int ours = active && seated && camera == current_camera();
-    if (ours) {
-        __try {
-            seat_tick((unsigned char *)camera, InterlockedExchange(&seat_started, 0) != 0);
-        } __except (EXCEPTION_EXECUTE_HANDLER) {
-            ours = 0;
-        }
-    }
     photo_update(camera, elapsed);
-    if (ours) {
-        __try {
-            seat_tick((unsigned char *)camera, 0);
-        } __except (EXCEPTION_EXECUTE_HANDLER) {
-        }
-    }
-}
-/* the world's collision pass for photo mode's camera: no world to work with in the garage's seat */
-typedef void (*RestrictFn)(void *camera);
-static RestrictFn restrict_original;
-static void on_restrict(void *camera) {
-    if (active && seated && (photo_state == PHOTO_NONE || photo_state == PHOTO_RETURN)) return;
-    restrict_original(camera);
 }
 
 /* ---- the pad's reading ---- */
@@ -1397,6 +1503,17 @@ static int pin_picture(unsigned spot) {
     int base = kind == K_HOOD || kind == K_VENTS ? 2 : kind == K_BOOT || kind == K_STORAGE ? 4 : kind == K_ROOF ? 6 : kind == K_WING ? 8 : 0;
     return base + open;
 }
+/* Last child of LayoutRoot covers the scene and the help panel together. */
+static void finish_page(Text *t, const char *at, size_t length) {
+    const char *close = text_find_unique(at, length, "</Grid>");
+    if (close) {
+        tput_n(t, at, (size_t)(close - at));
+        tput(t, "<Border x:Name=\"EOFVBlack\" Background=\"#FF000000\" Opacity=\"0\" IsHitTestVisible=\"False\"/>");
+        length -= (size_t)(close - at);
+        at = close;
+    }
+    tput_n(t, at, length);
+}
 static size_t pins_xaml(const char *text, size_t length, char *out, size_t capacity) {
     static const char anchor[] = "<!-- Help Panel -->";
     if (!text_find(text, length, "x:Class=\"ForzaUI.Scenes.Anthem.A_InWorldCarSelectConfirm\""))
@@ -1443,7 +1560,7 @@ static size_t pins_xaml(const char *text, size_t length, char *out, size_t capac
             tput(&t, "</Canvas>");
         }
         tput(&t, "</Canvas>");
-        tput_n(&t, at, length - (size_t)(at - text));
+        finish_page(&t, at, length - (size_t)(at - text));
         if (!t.ok) return 0;
         out[t.n] = 0;
         return t.n;
@@ -1482,7 +1599,7 @@ static size_t pins_xaml(const char *text, size_t length, char *out, size_t capac
         tput(&t, "</Canvas></Canvas>");
     }
     tput(&t, "</Canvas>");
-    tput_n(&t, at, length - (size_t)(at - text));
+    finish_page(&t, at, length - (size_t)(at - text));
     if (!t.ok) return 0;
     out[t.n] = 0;
     return t.n;
@@ -1492,7 +1609,7 @@ static size_t pins_xaml(const char *text, size_t length, char *out, size_t capac
 enum { E_SLOT, E_DOT, E_AIMED, E_ICON, E_OPEN = E_ICON + ICONS, E_CLOSE, E_COUNT };
 static void *pin_el[PIN_SLOTS][E_COUNT];
 static void *pin_page;
-static int pin_set[PIN_SLOTS][5]; /* x, y, aimed, icon, arrow (-1 none, 0 open, 1 close) as set */
+static int pin_set[PIN_SLOTS][6]; /* x, y, aimed, icon, arrow (-1 none, 0 open, 1 close) as set, opacity */
 static void set_number(void *el, unsigned prop, float v) {
     void *key = *(void **)(fv_game + prop), *box = NULL;
     if (!el || !key) return;
@@ -1561,7 +1678,7 @@ static int pins_find(void *page) {
             if (el) InterlockedIncrement((volatile LONG *)((unsigned char *)el + 0x10));
             pin_el[i][e] = el;
         }
-        for (unsigned k = 0; k < 5; ++k) pin_set[i][k] = -9999;
+        for (unsigned k = 0; k < 6; ++k) pin_set[i][k] = -9999;
         if (pin_el[i][E_SLOT] && !pin_el[i][E_DOT]) /* no drawn dot: the pictures */
             for (unsigned k = 0; k < PIN_PICTURES; ++k) {
                 char part[4] = {'P', (char)('0' + k / 10), (char)('0' + k % 10), 0};
@@ -1612,6 +1729,12 @@ static void pins_tick(void *page, ULONGLONG now) {
             set[0] = x, set[1] = y;
         }
         if (x <= -5000) continue;
+        int opacity = (int)(255.f * pin_alpha(i, now));
+        if (set[5] != opacity) {
+            set_number(pin_el[i][E_SLOT], OPACITY, (float)opacity / 255.f);
+            set[5] = opacity;
+        }
+        if (door_action[i] && now - door_action[i] < 1000) continue;
         if (pins_pictures) { /* the dot, or (aimed) the part's picture */
             int aimed = (int)i == near_spot, picture = aimed ? pin_picture(i) : PIN_DOT;
             if (picture != set[3]) {
@@ -1804,14 +1927,6 @@ static void labels(void *page) {
 }
 
 /* ---- Forzavista on and off, A and the seat (the page's update: the game's UI thread) ---- */
-static void fire(void *page, const char *event) {
-    MsvcString e;
-    zero(&e, sizeof e);
-    e.size = text_length(event);
-    if (e.size < 16) memory_copy(e.u.text, event, e.size), e.capacity = 15;
-    else e.u.pointer = event, e.capacity = e.size;
-    GAME(void (*)(void *, const MsvcString *), FIRE_EVENT)(page, &e);
-}
 static ULONGLONG rate_restore_at;
 static void begin(void) {
     void *car = viewed_car();
@@ -1827,13 +1942,15 @@ static void begin(void) {
     engine_on = 1, hazards_on = 0, wipers_on = 0, wipe_t = 0;
     set_lights(car, 0);
     car_release(car);
-    zero(&vc, sizeof vc);
     glide = 0, near_spot = -1, seated = 0, photo_state = PHOTO_NONE;
     InterlockedExchange(&pins_refind, 1);
     InterlockedExchange(&active, 1);
+#ifdef EO_RUNTIME_DIAGNOSTICS
     fv_log("FORZAVISTA: on.\r\n");
+#endif
 }
 static void end(void *page) {
+    InterlockedExchange64(&sweep_until, 0);
     void *car = viewed_car();
     showroom_off(car);
     gauge_off();
@@ -1850,31 +1967,30 @@ static void end(void *page) {
     }
     lights_car = 0, wipe_car = 0, wipers_on = 0, day_renderer = 0, hazard_car = 0;
     aero_car = NULL, aero_open = 0;
+    if (page && camera_is(current_camera(), WALK_VTABLE)) garage_camera(1);
     InterlockedExchange(&active, 0);
-    seated = 0, glide = 0, photo_state = PHOTO_NONE, photo_place = 0, seat_resume = 0;
+    seated = 0, glide = 0, photo_state = PHOTO_NONE, photo_place = 0;
     if (page) {
         restore_labels(page);
         if (we_turned_free_look) InterlockedExchange(&synth_x, 3); /* back to the page's cutscene camera, as X does */
     }
     we_turned_free_look = 0;
     y_again_until = GetTickCount64() + 1000;
+#ifdef EO_RUNTIME_DIAGNOSTICS
     fv_log("FORZAVISTA: off.\r\n");
+#endif
 }
 static void act(void *page, int spot) {
     void *car = viewed_car();
     if (!car) return;
     const FvSpot *v = spots[spot];
     int kind = kind_of(v->part);
-    if (kind == K_SEAT) { /* to the open door, looking in, then into the seat */
-        float sx = last_off[0] + v->x, sz = last_off[2] + v->z, sy = last_off[1] + v->y;
-        float side = v->x > 0.15f ? 1.0f : v->x < -0.15f ? -1.0f : (vc.x >= sx ? 1.0f : -1.0f);
-        glide_back = (Pose){vc.x, vc.z, vc.height, vc.yaw, vc.pitch};
-        glide_from = glide_back;
-        glide_to = (Pose){sx + side * 1.15f, sz, sy + 0.1f, side > 0 ? 0.0f : PI, 0.12f};
-        glide_t0 = GetTickCount64(), glide = 1;
+    if (kind == K_SEAT) {
+        enter_seat(car, v->car);
     } else if (kind == K_HEADLIGHTS) {
         set_lights(car, !lights_on);
     } else {
+        if (kind == K_DOOR) door_action[spot] = pin_frame;
         spot_open[spot] = !spot_open[spot];
         car_event(car, v->part, spot_open[spot]);
     }
@@ -1887,17 +2003,21 @@ static void seat_buttons(void *page, unsigned down) {
     if (down & PAD_A) set_engine(car, !engine_on);
     if (down & PAD_X) set_lights(car, !lights_on);
     if (down & PAD_RB) set_hazards(car, !hazards_on);
-    if ((down & PAD_Y) && engine_on && has_wipers(car)) wipers_on = !wipers_on;
-    car_release(car);
-    if ((down & PAD_BACK) && !(down & PAD_B) && fv_garage_photo_start(page)) { /* Photo Mode from the seat */
-        photo_state = PHOTO_ASKED, photo_t = GetTickCount64(), photo_place = 30;
-        return;
+    if ((down & PAD_Y) && engine_on && has_wipers(car)) {
+        wipers_on = !wipers_on;
     }
-    if (down & PAD_B) { /* out: the page's free look again, the orbit gliding back from the door */
-        seated = 0;
-        fire(page, "free_look_on");
-        glide_from = glide_to, glide_to = glide_back;
-        glide_t0 = GetTickCount64(), glide = 2;
+    car_release(car);
+    if (down & PAD_B) {
+        unsigned char *cam = current_camera();
+        if (camera_is(cam, WALK_VTABLE) && *(int *)(cam + 0x74) == INTERIOR)
+            transition(cam, EXITING);
+    } else if (down & PAD_BACK) {
+        unsigned char *view = *(unsigned char **)(fv_game + VIEW);
+        if (!view) return;
+        memory_copy(seat_pose, view + 0x1D0 + 48, 12);
+        memory_copy(seat_pose + 3, view + 0x1D0 + 32, 12);
+        if (fv_garage_photo_start(page))
+            photo_state = PHOTO_ASKED, photo_t = GetTickCount64(), photo_place = 30;
     }
 }
 /* The buttons, read from the current pad's word each page update (as garage photo reads View): the game only takes a
@@ -1934,6 +2054,60 @@ static int page_ready(unsigned char *page) {
     unsigned char *behavior = *(unsigned char **)(page + 0x310);
     return behavior && !*(void **)(page + 0x2A0) && behavior[0x78];
 }
+/* The garage normally animates a page change. Walkaround reuses the
+   page, so fade its LayoutRoot across the camera and label swap. */
+static unsigned pending_button;
+static ULONGLONG swap_at, reveal_at;
+static int fading;
+static void *pending_page;
+
+static unsigned transition_buttons(void *page, unsigned down, ULONGLONG now) {
+    if (pending_button) {
+        if (page != pending_page || now > swap_at + 500) {
+            pending_button = 0;
+            reveal_at = now;
+            return 0;
+        }
+        if (now < swap_at) return 0;
+        unsigned button = pending_button;
+        pending_button = 0;
+        reveal_at = now + 40;
+        return button;
+    }
+    if (fading && now < reveal_at) return 0;
+    if (!want_free_look && !synth_x && !glide && !seated && photo_state == PHOTO_NONE) {
+        if (!active && (down & PAD_Y) && page_ready(page)) pending_button = PAD_Y;
+        else if (active && (down & PAD_B)) pending_button = PAD_B;
+        if (pending_button) {
+            pending_page = page;
+            swap_at = now + 130;
+            fading = 1;
+            return 0;
+        }
+    }
+    return down;
+}
+static void fade_page(void *page, ULONGLONG now) {
+    if (!fading) return;
+    float t;
+    if (pending_button) t = (float)(swap_at - now) / 130.f;
+    else if (want_free_look && now < want_until) {
+        reveal_at = now + 40;
+        t = 0;
+    } else if (now <= reveal_at) t = 0;
+    else t = minf(1.f, (float)(now - reveal_at) / 220.f);
+    /* Free look can rebuild the page. Resolve the live element each tick. */
+    float alpha = t * t * (3.f - 2.f * t);
+    for (int black = 1; black >= 0; --black) {
+        void *name = NULL;
+        GAME(void **(*)(void **, const wchar_t *), MAKE_STRING)(&name, black ? L"EOFVBlack" : L"LayoutRoot");
+        void *el = name ? GAME(void *(*)(void **, void *), FIND_NAME)(&name, page) : NULL;
+        if (!el) continue;
+        set_number(el, OPACITY, black ? 1.f - alpha : alpha);
+        break;
+    }
+    if (!pending_button && t >= 1.f) fading = 0;
+}
 static void page_tick(void *page) {
     ULONGLONG now = GetTickCount64();
     int fresh = InterlockedExchange(&page_new, 0);
@@ -1945,6 +2119,7 @@ static void page_tick(void *page) {
     if (page != page_now && saved_page && saved_page != page) forget_labels(); /* a new page: its own labels */
     unsigned down = (unsigned)InterlockedExchange(&pressed, 0);
     down |= polled_down();
+    down = transition_buttons(page, down, now);
     if (!active && rate_car && now > rate_restore_at) { /* after Forzavista: the car's own animation rate */
         void *car = viewed_car();
         if (car == rate_car) release_rate(car);
@@ -1989,8 +2164,8 @@ static void page_tick(void *page) {
         if (photo_state == PHOTO_ASKED && now - photo_t > 5000) photo_state = PHOTO_BACK, photo_t = now; /* (it didn't come) */
         /* Back: Extra Options' garage Photo Mode is a flow from the car page and back to it, a new instance of the page
            with the page's own camera (its free look off). Forzavista goes on there as it began: once the page is ready,
-           X for the page's free look (the orbit camera), then the walk round's place again (vc, written by walk_tick)
-           or the seat's camera. If the orbit camera doesn't come within 3 s, Forzavista ends (the page as it is). */
+           X for the page's free look (the orbit camera), then the cached walkaround camera again
+           including its interior state. If the orbit camera doesn't come within 3 s, Forzavista ends (the page as it is). */
         if (photo_state == PHOTO_BACK && now - photo_t > 400 && (page_ready((unsigned char *)page) || now - photo_t > 3000)) {
             photo_state = PHOTO_RETURN, photo_t = now, photo_step = 0;
         }
@@ -2009,11 +2184,11 @@ static void page_tick(void *page) {
             if (photo_state == PHOTO_RETURN && photo_step == 2) {
                 InterlockedExchange(&pins_refind, 1);
                 if (seated) {
-                    unsigned char *cameras = *(unsigned char **)(fv_game + UI_CAMERAS);
-                    if (cameras) {
-                        seat_resume = 1;
-                        InterlockedExchange(&seat_started, 1);
-                        GAME(void (*)(void *, int, unsigned char, void *), ACTIVATE_CAMERA)(cameras, 6, 1, NULL);
+                    garage_camera(3);
+                    unsigned char *cam = current_camera();
+                    if (!camera_is(cam, WALK_VTABLE) || *(int *)(cam + 0x74) != INTERIOR) {
+                        gauge_off();
+                        seated = 0;
                     }
                 }
                 labels_again_until = now + 1500; /* (the page sets its own words as its free look comes: ours again) */
@@ -2021,31 +2196,50 @@ static void page_tick(void *page) {
                 photo_state = PHOTO_NONE;
             }
         }
+    } else if (glide) {
+        check_transition();
+        if (glide && now >= transition_deadline) {
+            fv_log("FORZAVISTA: interrupted seat transition, returning to the garage.\r\n");
+            end(page);
+        }
     } else if (seated) {
         if (down) seat_buttons(page, down);
         void *car = viewed_car();
         static ULONGLONG last;
+        float before = wipe_t;
         if (car) wipers_tick(car, last ? minf(0.1f, (float)(now - last) / 1000.0f) : 0.0f);
+        if (car && wipe_car && !glide && photo_state == PHOTO_NONE) {
+            if (!sweep_until || wipe_t < before)
+                InterlockedIncrement(&sweep_serial);
+            /* A slow frame must not cut off a 1.2 second sample. */
+            InterlockedExchange64(&sweep_until, now + 1250);
+        } else InterlockedExchange64(&sweep_until, 0);
         last = now;
         car_release(car);
     } else {
-        if (glide == 1 && now - glide_t0 >= 600) { /* at the door: into the seat, photo mode's camera */
-            glide = 0;
-            unsigned char *cameras = *(unsigned char **)(fv_game + UI_CAMERAS);
-            if (cameras) {
-                InterlockedExchange(&seat_started, 1);
-                seated = 1;
-                GAME(void (*)(void *, int, unsigned char, void *), ACTIVATE_CAMERA)(cameras, 6, 1, NULL);
-                void *seat_car = viewed_car();
-                gauge_on(seat_car); /* (the digital dash; its own __try) */
-                car_release(seat_car);
+        int entering = camera_is(current_camera(), ORBIT_VTABLE);
+        if (entering) {
+            garage_camera(3);
+            if (!camera_is(current_camera(), WALK_VTABLE)) {
+                fv_log("FORZAVISTA: native walkaround unavailable.\r\n");
+                end(page);
+                return;
             }
-        } else if (!glide && (down & PAD_B)) {
+        }
+        seat_request = 0;
+        walk_page(entering, now);
+        if (last_push != now || down) last_push = 0;
+        if (down & PAD_B) {
             end(page);
-        } else if (!glide && (down & PAD_BACK) && fv_garage_photo_start(page)) { /* Photo Mode from where we stand */
+        } else if ((down & PAD_BACK) && fv_garage_photo_start(page)) { /* Photo Mode from where we stand */
             photo_state = PHOTO_ASKED, photo_t = now, photo_place = 0;
-        } else if (!glide && (down & PAD_A) && near_spot >= 0 && near_spot < (int)spot_count) {
+        } else if ((down & PAD_A) && near_spot >= 0 && near_spot < (int)spot_count) {
             act(page, near_spot);
+        } else if (!down && seat_request && spot_count) {
+            last_push = 0;
+            void *car = viewed_car();
+            if (car) enter_seat(car, spots[0]->car);
+            car_release(car);
         }
     }
     labels(page);
@@ -2055,6 +2249,7 @@ static void page_tick(void *page) {
     }
     __try {
         car_info_hide(page, now);
+        fade_page(page, now);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
     page_now = page;
@@ -2119,7 +2314,6 @@ static const Code code[] = {
     {GET_STICKY, 12, {0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x74, 0x24, 0x10, 0x44, 0x89}},
     {RELEASE + 0x40, 6, {0x48, 0x85, 0x73, 0x78, 0x0F, 0x85}},  /* test [rbx+0x78], rsi; jne: the reading's mask */
     {RELEASE + 0x4A, 7, {0x48, 0x85, 0xB3, 0xE8, 0x01, 0x00, 0x00}}, /* test [rbx+0x1E8], rsi: the taken controls */
-    {ORBIT_UPDATE + 0x41, 7, {0x80, 0xB9, 0x58, 0x01, 0x00, 0x00, 0x00}},
 };
 static int start(void) {
     int ok = 1;
@@ -2131,23 +2325,32 @@ static int start(void) {
     /* ForzaCar's (vtable 0x2C9CA30) slot 0x188: a jump to the engine switch */
     ok = ok && memory_read_pointer(fv_game + 0x2C9CA30 + ENGINE_SLOT, &engine_slot) && branches_to(engine_slot, ENGINE) &&
          branches_to(fv_game + LIGHTS_CALL + 3, LIGHTS_ON) && branches_to(fv_game + RELEASE_CALL_A, RELEASE) &&
-         branches_to(fv_game + RELEASE_CALL_B, RELEASE) && slot_is(ORBIT_UPDATE_SLOT, ORBIT_UPDATE) &&
-         slot_set(PHOTO_UPDATE_SLOT) && slot_set(PAGE_UPDATE_SLOT) && fv_game[RESTRICT_CALL] == 0xE8;
+         slot_is(WALK_VTABLE + 8, WALK_UPDATE) && branches_to(fv_game + RELEASE_CALL_B, RELEASE) &&
+         slot_set(PHOTO_UPDATE_SLOT) && slot_set(PAGE_UPDATE_SLOT);
     if (!ok) {
         fv_log("FORZAVISTA: the game's code isn't the 27 Jul 2015 exe's; Forzavista is off.\r\n");
         return 0;
     }
     /* (the photo camera's update, the page's update and the restrict call may be garage photo's already: chained) */
-    if (!fv_hook_call(RELEASE_CALL_A, (void *)on_release_a, (void **)&release_a) ||
+    if (!branches_to(fv_game + 0xB9875C, 0xB66690) || !branches_to(fv_game + 0xB9876A, 0xF86AB0) ||
+        !branches_to(fv_game + 0xADE5F3, 0xB98700) ||
+        !branches_to(fv_game + 0xB987C8, 0xB2CDC0) || !branches_to(fv_game + 0xB987D3, 0xBA9A40) ||
+        !fv_hook_call(0xADE5F3, (void *)collect_walk_shapes, (void **)&collect_shapes) ||
+        !fv_hook_call(0xB9876A, (void *)collision_shapes, (void **)&car_shapes) ||
+        !fv_hook_call(0xB9875C, (void *)collision_car, (void **)&scene_car) ||
+        !fv_hook_call(RELEASE_CALL_A, (void *)on_release_a, (void **)&release_a) ||
         !fv_hook_call(RELEASE_CALL_B, (void *)on_release_b, (void **)&release_b) ||
-        !fv_hook_pointer(ORBIT_UPDATE_SLOT, (void *)on_orbit_update, (void **)&orbit_update) ||
+        !fv_hook_pointer(WALK_VTABLE + 8, (void *)on_walk_update, (void **)&walk_update) ||
         !fv_hook_pointer(PHOTO_UPDATE_SLOT, (void *)on_photo_update, (void **)&photo_update) ||
-        !fv_hook_call(RESTRICT_CALL, (void *)on_restrict, (void **)&restrict_original) ||
         !fv_hook_instruction(WIPE_STORE, code[0].bytes, 8, -1, on_wipe_store) ||
         !fv_hook_pointer(PAGE_UPDATE_SLOT, (void *)on_page_update, (void **)&page_update)) {
         fv_log("FORZAVISTA: a hook failed; Forzavista is off.\r\n");
         return 1; /* (some hooks may be in: the DLL stays loaded) */
     }
+    if (slot_set(0x2EBE788) && branches_to(fv_game + 0x103AD09, 0x1AC1460) &&
+        branches_to(fv_game + 0x103AD46, 0x19C0A60) && branches_to(fv_game + 0x1039D0A, 0x19C8830) &&
+        branches_to(fv_game + 0x103E8B0, 0x19C9360) && branches_to(fv_game + 0x103AD65, 0x19C4410))
+        fv_hook_pointer(0x2EBE788, (void *)garage_audio, (void **)&previous_mixer);
     fv_xaml_edit(pins_xaml);
     { /* the showroom layer's code (see "The showroom models") */
         static const Code layer_code[] = {

@@ -23,8 +23,7 @@ static void *game_function(unsigned rva) {
 static uintptr_t method(void *object, unsigned slot) {
     void *vtable;
     uintptr_t address;
-    if (!memory_read_pointer(object, &vtable) ||
-        !memory_read((unsigned char *)vtable + slot, &address, 8) ||
+    if (!memory_read_pointer(object, &vtable) || !memory_read((unsigned char *)vtable + slot, &address, 8) ||
         address < (uintptr_t)image + 0x1000 || address >= (uintptr_t)image + 0x1dcc000) {
         return 0;
     }
@@ -90,8 +89,7 @@ int autodrive_game_dpad_down(void **controller) {
 int autodrive_game_driving_input(void *controller) {
     unsigned char triggers[2];
     float steering;
-    if (!controller ||
-        !memory_read((unsigned char *)controller + 0x70, triggers, sizeof(triggers)) ||
+    if (!controller || !memory_read((unsigned char *)controller + 0x70, triggers, sizeof(triggers)) ||
         !memory_read((unsigned char *)controller + 0xa0, &steering, sizeof(steering))) {
         return 0;
     }
@@ -107,7 +105,7 @@ static int simulation_is_running(void) {
            memory_read((unsigned char *)simulation + 0x28, &paused, 1) && !paused;
 }
 
-int autodrive_game_event_context(void) {
+static int read_event_context(int check_intro) {
     void *hud_manager, *services;
     if (!memory_read_pointer(image + 0x34c0f40, &hud_manager) ||
         !memory_read_pointer((unsigned char *)hud_manager + 8, &services)) {
@@ -117,8 +115,24 @@ int autodrive_game_event_context(void) {
     ((SharedGetter)game_function(0x2129a0))(hud_manager, &context);
     int event_context = -1;
     memory_read((unsigned char *)context.object + 0x60, &event_context, 4);
+    // The island hero drive broadcasts EnterFreeRoamOffline while this flag is set.
+    // Use the same UIContext lookup as the native pause page at 0xd438af.
+    if (check_intro && event_context == 2 && context.object) {
+        typedef unsigned char (*Flag)(void *, const char *);
+        Flag flag = (Flag)game_function(0x6ee6d0);
+        if (flag(context.object, "IsInitialExperience") || flag(context.object, "IsIslandInitialExperience"))
+            event_context = -1;
+    }
     autodrive_game_release_shared(&context);
     return event_context;
+}
+
+int autodrive_game_event_context(void) {
+    return read_event_context(0);
+}
+
+int autodrive_game_optional_freeroam(void) {
+    return read_event_context(1) == 2;
 }
 
 int autodrive_game_is_freeroam(void) {
@@ -158,14 +172,14 @@ int autodrive_game_can_drive(void *controller) {
         return 0;
     }
     switch (autodrive_game_presentation_mode()) {
-        case 3:
-        case 4:
-        case 6:
-        case 9:
-        case 12:
-            return 1;
-        default:
-            return 0;
+    case 3:
+    case 4:
+    case 6:
+    case 9:
+    case 12:
+        return 1;
+    default:
+        return 0;
     }
 }
 
@@ -175,8 +189,7 @@ void *autodrive_game_event_route(void *car) {
     // CarRouteTrackingComponent's Event (3) binding. Read the route property;
     // the game owns its tracker, checkpoints, laps and lifetime throughout.
     if (!has_vtable(car, GAME_RVA_PLAYER_CAR_VTABLE) ||
-        !memory_read_pointer((unsigned char *)car + 0x4f70, &bindings) ||
-        !has_vtable(bindings, 0x2f5d850)) {
+        !memory_read_pointer((unsigned char *)car + 0x4f70, &bindings) || !has_vtable(bindings, 0x2f5d850)) {
         return NULL;
     }
     // Event first. Road trips can instead use GroupSatNav or PersonalSatNav.
@@ -185,8 +198,8 @@ void *autodrive_game_event_route(void *car) {
     unsigned count = autodrive_game_is_freeroam() ? 1 : ARRAY_COUNT(offsets);
     for (unsigned i = 0; i < count; ++i) {
         if (memory_read_pointer((unsigned char *)bindings + offsets[i], &property) &&
-            memory_read_pointer(property, &route) &&
-            memory_read((unsigned char *)route + 8, &valid, 1) && valid == 1) {
+            memory_read_pointer(property, &route) && memory_read((unsigned char *)route + 8, &valid, 1) &&
+            valid == 1) {
             return route;
         }
     }
@@ -271,9 +284,8 @@ void *autodrive_game_route(void *satnav, int *arrived) {
     void *control, *route_control, *route;
     unsigned char active, reached, valid;
     *arrived = 0;
-    if (!has_vtable(satnav, 0x2cc3188) ||
-        !memory_read((unsigned char *)satnav + 0x160, &active, 1) || !active ||
-        !memory_read_pointer((unsigned char *)satnav + 0x150, &control) ||
+    if (!has_vtable(satnav, 0x2cc3188) || !memory_read((unsigned char *)satnav + 0x160, &active, 1) ||
+        !active || !memory_read_pointer((unsigned char *)satnav + 0x150, &control) ||
         !memory_read_pointer(control, &route_control) ||
         !memory_read((unsigned char *)route_control + 0x8a, &reached, 1) ||
         !memory_read_pointer((unsigned char *)route_control + 0x118, &route) ||
@@ -303,8 +315,7 @@ int autodrive_game_tracker_matches(void *tracker, void *satnav) {
     GameShared component = {0}, owner = {0};
     void *route_property, *owner_routing;
     int matches = lock_tracker_reference(tracker, 0x98, &component) && component.object == satnav &&
-                  has_vtable(component.object, 0x2cc3188) &&
-                  lock_tracker_reference(tracker, 0xe0, &owner) &&
+                  has_vtable(component.object, 0x2cc3188) && lock_tracker_reference(tracker, 0xe0, &owner) &&
                   memory_read_pointer((unsigned char *)owner.object + 0x128, &owner_routing) &&
                   memory_read_pointer((unsigned char *)tracker + 0x130, &route_property);
     autodrive_game_release_shared(&owner);
@@ -360,8 +371,8 @@ int autodrive_game_flash(void *camera) {
         autodrive_game_camera() != camera) {
         return 0;
     }
-    if (!memory_read_pointer((unsigned char *)view + 0x40, &view_camera) ||
-        !method(view_camera, 0x178) || !memory_read((unsigned char *)view + 0xb1, &busy, 1) ||
+    if (!memory_read_pointer((unsigned char *)view + 0x40, &view_camera) || !method(view_camera, 0x178) ||
+        !memory_read((unsigned char *)view + 0xb1, &busy, 1) ||
         !memory_is_writable((unsigned char *)view + 0xb1, 15)) {
         return 0;
     }
@@ -376,8 +387,7 @@ int autodrive_game_camera_group(void *camera) {
     int value = -1;
     void *head;
     size_t count;
-    if (!has_vtable(camera, 0x2c6c840) ||
-        !memory_read_pointer((unsigned char *)camera + 0x1b0, &head) ||
+    if (!has_vtable(camera, 0x2c6c840) || !memory_read_pointer((unsigned char *)camera + 0x1b0, &head) ||
         !memory_read((unsigned char *)camera + 0x1d0, &count, 8) || !count) {
         return -1;
     }
@@ -399,12 +409,10 @@ int autodrive_game_set_camera_group(void *camera, int group) {
     return autodrive_game_camera_group(camera) == group;
 }
 
-static int relative_camera_data(void *camera, void **relative, unsigned char **begin,
-                                size_t *count) {
+static int relative_camera_data(void *camera, void **relative, unsigned char **begin, size_t *count) {
     void *data;
     unsigned char *end;
-    if (!has_vtable(camera, 0x2c6c840) ||
-        !memory_read_pointer((unsigned char *)camera + 0x2f0, relative) ||
+    if (!has_vtable(camera, 0x2c6c840) || !memory_read_pointer((unsigned char *)camera + 0x2f0, relative) ||
         !memory_read_pointer((unsigned char *)*relative + 0x188, &data) ||
         !memory_read_pointer((unsigned char *)data + 8, (void **)begin) ||
         !memory_read_pointer((unsigned char *)data + 0x10, (void **)&end) || end <= *begin ||
@@ -421,15 +429,14 @@ int autodrive_game_slow_spin(AutodriveCamera *saved) {
     size_t count;
     double previous_selection;
     int previous = autodrive_game_camera_group(camera), found = 0;
-    if ((previous != 0 && previous != 1) ||
-        !relative_camera_data(camera, &relative, &entries, &count) ||
+    if ((previous != 0 && previous != 1) || !relative_camera_data(camera, &relative, &entries, &count) ||
         !memory_read((unsigned char *)relative + 0x748, &previous_selection, 8) ||
         !(previous_selection >= 0 && previous_selection < (double)count) ||
         !memory_is_writable((unsigned char *)relative + 0x748, 8) ||
         !memory_read_pointer((unsigned char *)camera + 0x188, (void **)&groups) ||
-        !memory_read_pointer((unsigned char *)camera + 0x190, (void **)&groups_end) ||
-        groups_end <= groups || (size_t)(groups_end - groups) % 64 ||
-        (size_t)(groups_end - groups) / 64 < 19 || (size_t)(groups_end - groups) / 64 > 32) {
+        !memory_read_pointer((unsigned char *)camera + 0x190, (void **)&groups_end) || groups_end <= groups ||
+        (size_t)(groups_end - groups) % 64 || (size_t)(groups_end - groups) / 64 < 19 ||
+        (size_t)(groups_end - groups) / 64 > 32) {
         return 0;
     }
     for (size_t i = 0; i < count; ++i) {
@@ -447,10 +454,10 @@ int autodrive_game_slow_spin(AutodriveCamera *saved) {
     ((ReplaySelector)game_function(0xfe5e30))(camera, 17);
     double selection;
     unsigned char label = 0;
-    int selected = memory_read((unsigned char *)relative + 0x748, &selection, 8) &&
-                   selection >= 0 && selection < (double)count &&
-                   memory_read(entries + (size_t)selection * 0x4d0 + 0x20, &label, 1) &&
-                   label == 17 && autodrive_game_camera_group(camera) == 13;
+    int selected = memory_read((unsigned char *)relative + 0x748, &selection, 8) && selection >= 0 &&
+                   selection < (double)count &&
+                   memory_read(entries + (size_t)selection * 0x4d0 + 0x20, &label, 1) && label == 17 &&
+                   autodrive_game_camera_group(camera) == 13;
     if (!selected) {
         autodrive_game_set_camera_group(camera, previous);
         *(double *)((unsigned char *)relative + 0x748) = previous_selection;
@@ -467,8 +474,7 @@ static int owns_relative_camera(const AutodriveCamera *saved) {
     return saved->camera && autodrive_game_camera() == saved->camera &&
            autodrive_game_camera_group(saved->camera) == 13 &&
            memory_read_pointer((unsigned char *)saved->camera + 0x2f0, &relative) &&
-           relative == saved->relative &&
-           memory_read((unsigned char *)relative + 0x748, &selection, 8) &&
+           relative == saved->relative && memory_read((unsigned char *)relative + 0x748, &selection, 8) &&
            selection == saved->selection;
 }
 
@@ -482,11 +488,10 @@ static int relative_animation_finished(void *relative, unsigned char *entry, siz
         !memory_read((unsigned char *)relative + 0x740, &active, 4) || active != selection ||
         !memory_read_pointer(player + 0x188, &config) || config != entry + 0x80 ||
         !memory_read_pointer(player + 0x190, (void **)&keys) ||
-        !memory_read_pointer(player + 0x198, (void **)&end) || end <= keys ||
-        (size_t)(end - keys) % 64 || (size_t)(end - keys) / 64 > 4096 ||
-        !memory_read(keys, &first, 4) || !memory_read(end - 64, &last, 4) ||
-        !memory_read(player + 0x288, &elapsed, 4) || !(first >= 0 && last > first && last <= 600) ||
-        !(elapsed >= first && elapsed <= last + 1)) {
+        !memory_read_pointer(player + 0x198, (void **)&end) || end <= keys || (size_t)(end - keys) % 64 ||
+        (size_t)(end - keys) / 64 > 4096 || !memory_read(keys, &first, 4) ||
+        !memory_read(end - 64, &last, 4) || !memory_read(player + 0x288, &elapsed, 4) ||
+        !(first >= 0 && last > first && last <= 600) || !(elapsed >= first && elapsed <= last + 1)) {
         return 0;
     }
     return elapsed >= last - 0.001f;
@@ -537,8 +542,8 @@ void autodrive_game_cycle_camera(AutodriveCamera *saved) {
     double selection;
     if (!memory_read((unsigned char *)relative + 0x748, &selection, 8) ||
         !(selection >= 0 && selection < (double)count) ||
-        !memory_read(entries + (size_t)selection * 0x4d0 + 0x20, &label, 1) ||
-        label != next_label || autodrive_game_camera_group(saved->camera) != 13) {
+        !memory_read(entries + (size_t)selection * 0x4d0 + 0x20, &label, 1) || label != next_label ||
+        autodrive_game_camera_group(saved->camera) != 13) {
         saved->cycling = 0;
         log_append("AUTODRIVE: native cinematic camera switch failed; cycling "
                    "stopped.\r\n");
@@ -550,8 +555,7 @@ void autodrive_game_cycle_camera(AutodriveCamera *saved) {
 
 int autodrive_game_restore_camera(AutodriveCamera *saved) {
     int restored = 0;
-    if (owns_relative_camera(saved) &&
-        memory_is_writable((unsigned char *)saved->relative + 0x748, 8) &&
+    if (owns_relative_camera(saved) && memory_is_writable((unsigned char *)saved->relative + 0x748, 8) &&
         autodrive_game_set_camera_group(saved->camera, saved->previous_group)) {
         *(double *)((unsigned char *)saved->relative + 0x748) = saved->previous_selection;
         restored = 1;
@@ -563,10 +567,9 @@ int autodrive_game_restore_camera(AutodriveCamera *saved) {
 static int lock_hud(GameShared wrapper, GameShared *hud) {
     GameShared weak;
     LONG owners;
-    if (!wrapper.object ||
-        !memory_read((unsigned char *)wrapper.object + 0x68, &weak, sizeof(weak)) || !weak.object ||
-        !weak.counter || !memory_read((unsigned char *)weak.counter + 8, &owners, sizeof(owners)) ||
-        owners <= 0) {
+    if (!wrapper.object || !memory_read((unsigned char *)wrapper.object + 0x68, &weak, sizeof(weak)) ||
+        !weak.object || !weak.counter ||
+        !memory_read((unsigned char *)weak.counter + 8, &owners, sizeof(owners)) || owners <= 0) {
         return 0;
     }
     ((SharedGetter)game_function(0x3eb640))((unsigned char *)wrapper.object + 0x50, hud);
@@ -580,8 +583,8 @@ int autodrive_game_get_hud(AutodriveHud *saved) {
     if (memory_read_pointer(image + 0x34c0f40, &manager) &&
         memory_read_pointer((unsigned char *)manager + 8, &services)) {
         ((SharedGetter)game_function(0x91a4a0))(manager, &wrapper);
-        if (lock_hud(wrapper, &hud) &&
-            memory_read((unsigned char *)hud.object + 0xa8, &suspended, 1) && !suspended) {
+        if (lock_hud(wrapper, &hud) && memory_read((unsigned char *)hud.object + 0xa8, &suspended, 1) &&
+            !suspended) {
             *saved = (AutodriveHud){wrapper, hud};
             return 1;
         }

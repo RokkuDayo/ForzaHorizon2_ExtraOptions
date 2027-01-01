@@ -2,7 +2,7 @@
 // Included by addon_database.c: one load-order plan over a private database.
 // Planner records are heap-backed and scale with the bounded input documents.
 // The nearest-ID search radius is independent of the number of records.
-enum { ID_MODS = 128, ID_SEARCH_RADIUS = 32768 };
+enum { ID_MODS = MAX_ADDONS, ID_SEARCH_RADIUS = 32768 };
 
 typedef struct IdMemory {
     struct IdMemory *next;
@@ -39,12 +39,18 @@ static IdMemory *id_memory;
 static IdEdit *id_edits;
 static IdSlot *id_slots;
 enum { ID_BUCKETS = 8192 };
-static IdSlot *id_index[ID_BUCKETS], *id_mod_slots[ID_MODS];
+static IdSlot *id_index[ID_BUCKETS];
+typedef struct {
+    IdSlot *slots;
+    const char *label;
+    unsigned char policy; // 0 error, 1 nearest, 2 shared/last_wins
+} IdMod;
+static IdMod *id_mods;
+static unsigned id_count;
 static IdLink *id_links;
 static IdDomain *id_domains;
 static unsigned char id_blocked[ID_MODS];
-static unsigned char id_policy[ID_MODS]; // 0 error, 1 nearest, 2 shared/last_wins
-static const char *id_labels[ID_MODS];
+
 static int id_failed;
 
 static void *id_alloc(size_t bytes, IdMemory **owner) {
@@ -68,7 +74,18 @@ void addon_ids_free_temporary(void *temporary) {
     }
 }
 
+// A plan and its private database clones share the same immutable schema.
+// Names and primary keys live in the plan arena, including across mod savepoints.
+typedef struct TableInfo {
+    struct TableInfo *next;
+    const char *name, *primary;
+    int columns, primary_known;
+    void *lookup;
+} TableInfo;
+static TableInfo *schema[256];
+
 void addon_ids_reset(void) {
+    for (unsigned i = 0; i < ARRAY_COUNT(schema); ++i) schema[i] = NULL;
     for (IdEdit *p = id_edits; p; p = p->next) {
         p->value->text = p->text;
         p->value->length = p->length;
@@ -77,14 +94,14 @@ void addon_ids_reset(void) {
     id_memory = NULL;
     id_edits = NULL;
     id_slots = NULL;
-    for(unsigned i=0;i<ID_BUCKETS;++i)id_index[i]=NULL;
-    for(unsigned i=0;i<ID_MODS;++i)id_mod_slots[i]=NULL;
+    for (unsigned i = 0; i < ID_BUCKETS; ++i)
+        id_index[i] = NULL;
+    id_mods = NULL;
+    id_count = 0;
     id_links = NULL;
     id_domains = NULL;
     for (unsigned i = 0; i < ID_MODS; ++i) {
         id_blocked[i] = 0;
-        id_policy[i] = 0;
-        id_labels[i] = NULL;
     }
     id_failed = 0;
 }
@@ -121,16 +138,18 @@ static int id_equal(const char *a, const char *b) {
 
 /* ASCII case folding matches SQLite identifiers and id_equal. The index only
    narrows candidates; full names/values are still compared on hash collisions. */
-static unsigned id_bucket(const char *table,const char *column,unsigned value){
-    unsigned hash=2166136261u;
-    const char *names[]={table,column};
-    for(unsigned i=0;i<2;++i){
-        for(const unsigned char *p=(const unsigned char *)names[i];*p;++p){
-            unsigned ch=*p;if(ch>='A' && ch<='Z')ch+='a'-'A';hash=(hash^ch)*16777619u;
+static unsigned id_bucket(const char *table, const char *column, unsigned value) {
+    unsigned hash = 2166136261u;
+    const char *names[] = {table, column};
+    for (unsigned i = 0; i < 2; ++i) {
+        for (const unsigned char *p = (const unsigned char *)names[i]; *p; ++p) {
+            unsigned ch = *p;
+            if (ch >= 'A' && ch <= 'Z') ch += 'a' - 'A';
+            hash = (hash ^ ch) * 16777619u;
         }
-        hash=(hash^255)*16777619u;
+        hash = (hash ^ 255) * 16777619u;
     }
-    return (hash^(value*2654435761u))&(ID_BUCKETS-1);
+    return (hash ^ (value * 2654435761u)) & (ID_BUCKETS - 1);
 }
 
 static JsonValue *id_field(const JsonValue *object, const char *column) {
@@ -192,8 +211,8 @@ static int id_replace(JsonValue *value, unsigned assigned, IdMemory **memory, in
     return 1;
 }
 
-static void id_log(const char *label, const char *table, const char *key, unsigned old,
-                   const char *action, unsigned assigned) {
+static void id_log(const char *label, const char *table, const char *key, unsigned old, const char *action,
+                   unsigned assigned) {
     char a[16], b[16];
     unsigned n = 0, m = 0, v = old;
     do {
@@ -231,7 +250,7 @@ static void id_log(const char *label, const char *table, const char *key, unsign
 void addon_ids_committed(unsigned index) {
     for (IdSlot *p = id_slots; p; p = p->next) {
         if (p->mod == index && !id_blocked[index] && p->old != p->assigned) {
-            id_log(id_labels[index], p->table, p->column, p->old, "committed ID reassignment",
+            id_log(id_mods[index].label, p->table, p->column, p->old, "committed ID reassignment",
                    p->assigned);
         }
     }
@@ -253,7 +272,21 @@ static int id_column_exists(void *database, Query *q, const char *table, const c
     return valid && row == SQLITE_DONE && found;
 }
 
+static TableInfo *table_info(const char *table) {
+    if (!batch_active || !table || text_length(table) > 255) return NULL;
+    unsigned bucket = id_bucket("", table, 0) % ARRAY_COUNT(schema);
+    for (TableInfo *p = schema[bucket]; p; p = p->next)
+        if (equal(p->name, table)) return p;
+    TableInfo *info = id_alloc(sizeof(*info), &id_memory);
+    if (!info || !(info->name = id_string(table))) return NULL;
+    info->next = schema[bucket];
+    schema[bucket] = info;
+    return info;
+}
+
 static const char *id_primary_key(void *database, Query *q, const char *table) {
+    TableInfo *info = table_info(table);
+    if (info && info->primary_known) return info->primary;
     reset(q);
     append(q, "PRAGMA table_info(");
     name(q, table);
@@ -275,10 +308,34 @@ static const char *id_primary_key(void *database, Query *q, const char *table) {
         }
     }
     sql.finalize(s);
-    return result == SQLITE_DONE && keys == 1 ? key : NULL;
+    if (result != SQLITE_DONE) return NULL;
+    if (info) {
+        info->primary = keys == 1 ? key : NULL;
+        info->primary_known = 1;
+    }
+    return keys == 1 ? key : NULL;
 }
 
 static int id_exists(void *database, Query *q, const char *table, const char *key, unsigned value) {
+    TableInfo *info = table_info(table);
+    if (info && id_equal(info->primary, key)) {
+        if (!info->lookup) {
+            reset(q);
+            append(q, "SELECT 1 FROM ");
+            name(q, table);
+            append(q, " WHERE ");
+            name(q, key);
+            append(q, "=? LIMIT 1");
+            if (!prepare(database, q, &info->lookup)) {
+                id_failed = 1;
+                return 1;
+            }
+        }
+        void *stmt = info->lookup;
+        int rc = params.integer(stmt, 1, value) ? -1 : sql.step(stmt);
+        if (params.reset(stmt) || (rc != SQLITE_DONE && rc != SQLITE_ROW)) id_failed = 1;
+        return rc != SQLITE_DONE;
+    }
     char number[16];
     unsigned n = 0, v = value;
     do {
@@ -303,8 +360,7 @@ static int id_exists(void *database, Query *q, const char *table, const char *ke
 
 static int id_reserved(const IdSlot *slot, unsigned value) {
     for (IdSlot *p = id_slots; p; p = p->next) {
-        if (id_blocked[p->mod] || !id_equal(p->table, slot->table) ||
-            !id_equal(p->column, slot->column)) {
+        if (id_blocked[p->mod] || !id_equal(p->table, slot->table) || !id_equal(p->column, slot->column)) {
             continue;
         }
         if (p->old == value || p->assigned == value) {
@@ -332,8 +388,8 @@ static int id_group_free(void *database, Query *q, IdSlot *leader, unsigned valu
 
 static int id_add_link(const char *table, const char *column, const char *parent, const char *key) {
     for (IdLink *p = id_links; p; p = p->next) {
-        if (id_equal(table, p->table) && id_equal(column, p->column) &&
-            id_equal(parent, p->parent) && id_equal(key, p->key)) {
+        if (id_equal(table, p->table) && id_equal(column, p->column) && id_equal(parent, p->parent) &&
+            id_equal(key, p->key)) {
             return 1;
         }
     }
@@ -401,11 +457,10 @@ static int id_schema_links(void *database, Query *q) {
 static int id_add_domain(unsigned mod, const char *table, const char *column, unsigned old,
                          unsigned assigned) {
     for (IdDomain *p = id_domains; p; p = p->next) {
-        if (p->mod == mod && p->old == old && id_equal(p->table, table) &&
-            id_equal(p->column, column)) {
+        if (p->mod == mod && p->old == old && id_equal(p->table, table) && id_equal(p->column, column)) {
             if (p->assigned != assigned) {
                 id_blocked[mod] = 1;
-                id_log(id_labels[mod], table, column, old,
+                id_log(id_mods[mod].label, table, column, old,
                        "ambiguous shared identity; mod rejected rather than guessing", 0);
             }
             return 0;
@@ -486,8 +541,7 @@ static int id_game_links(void *database, Query *q) {
 
 unsigned addon_ids_lookup(unsigned mod, const char *table, const char *column, unsigned value) {
     for (IdDomain *p = id_domains; p; p = p->next) {
-        if (p->mod == mod && p->old == value && id_equal(p->table, table) &&
-            id_equal(p->column, column)) {
+        if (p->mod == mod && p->old == value && id_equal(p->table, table) && id_equal(p->column, column)) {
             return p->assigned;
         }
     }
@@ -511,20 +565,24 @@ static int id_rewrite_row(unsigned mod, const char *table, JsonValue *row) {
     return 1;
 }
 
-static int ids_plan_impl(void *database, JsonValue *documents[128], const char *labels[128],
-                   const unsigned char excluded[128], unsigned total) {
+static int ids_plan_impl(void *database, JsonValue **documents, const char **labels,
+                         const unsigned char excluded[MAX_ADDONS], unsigned total) {
     addon_ids_reset();
     if (total > ID_MODS) {
         return 0;
     }
+    if (total) {
+        id_mods = id_alloc(total * sizeof(*id_mods), &id_memory);
+        if (!id_mods) return 0;
+        id_count = total;
+    }
     for (unsigned i = 0; i < total; ++i) {
-        id_labels[i] = labels[i];
+        id_mods[i].label = labels[i];
     }
     Query q = {.text = HeapAlloc(GetProcessHeap(), 0, SQL_CAPACITY), .valid = 1};
     if (!q.text) {
         return 0;
     }
-    unsigned char automatic[ID_MODS] = {0};
     int valid = 1;
     // Reserve all requested keys before allocating replacements, including later mods.
     for (unsigned i = 0; i < total && valid; ++i) {
@@ -547,26 +605,24 @@ static int ids_plan_impl(void *database, JsonValue *documents[128], const char *
             log_append("MODS IDS: invalid policy.id_conflicts; expected error, nearest or last_wins.\r\n");
             continue;
         }
-        automatic[i] = addon_json_is(policy, "nearest");
-        id_policy[i] = addon_json_is(policy,"last_wins")?2:automatic[i];
+        id_mods[i].policy = addon_json_is(policy, "last_wins") ? 2 : addon_json_is(policy, "nearest");
         JsonValue *tables = addon_json_get(documents[i], "tables");
         if (!tables || tables->kind != JSON_OBJECT) {
             continue;
         }
-        uint64_t collect_begin=boot_diag_now();
+        uint64_t collect_begin = boot_diag_now();
         for (JsonValue *t = tables->child; t && valid; t = t->next) {
             const char *key = id_primary_key(database, &q, t->name);
             if (!key) {
                 continue;
             }
             JsonValue *rows = addon_json_get(t, "insert");
-            for (JsonValue *r = rows && rows->kind == JSON_ARRAY ? rows->child : NULL; r;
-                 r = r->next) {
+            for (JsonValue *r = rows && rows->kind == JSON_ARRAY ? rows->child : NULL; r; r = r->next) {
                 unsigned value;
                 if (!id_number(id_field(r, key), &value)) {
                     continue;
                 }
-                unsigned bucket=id_bucket(t->name,key,value);
+                unsigned bucket = id_bucket(t->name, key, value);
                 for (IdSlot *p = id_index[bucket]; p; p = p->identity_next) {
                     if (p->mod == i && p->old == value && id_equal(p->table, t->name)) {
                         id_blocked[i] = 1;
@@ -579,23 +635,30 @@ static int ids_plan_impl(void *database, JsonValue *documents[128], const char *
                     valid = 0;
                     break;
                 }
-                *p = (IdSlot){.next=id_slots,.table=t->name,.column=key,.mod=i,
-                    .old=value,.assigned=value,.leader=p,.identity_next=id_index[bucket],
-                    .mod_next=id_mod_slots[i]};
+                *p = (IdSlot){.next = id_slots,
+                              .table = t->name,
+                              .column = key,
+                              .mod = i,
+                              .old = value,
+                              .assigned = value,
+                              .leader = p,
+                              .identity_next = id_index[bucket],
+                              .mod_next = id_mods[i].slots};
                 id_slots = p;
-                id_index[bucket]=p;id_mod_slots[i]=p;
+                id_index[bucket] = p;
+                id_mods[i].slots = p;
             }
         }
-        boot_diag_end("database.ID_collect_requested_keys",labels[i],collect_begin);
+        boot_diag_end("database.ID_collect_requested_keys", labels[i], collect_begin);
     }
     int automatic_plan = 0;
     for (unsigned i = 0; i < total; ++i) {
-        automatic_plan |= automatic[i] && !excluded[i] && !id_blocked[i];
+        automatic_plan |= id_mods[i].policy == 1 && !excluded[i] && !id_blocked[i];
     }
     if (valid && automatic_plan) {
-        uint64_t begin=boot_diag_now();
+        uint64_t begin = boot_diag_now();
         valid = id_schema_links(database, &q) && id_game_links(database, &q);
-        boot_diag_end("database.ID_read_schema_links",NULL,begin);
+        boot_diag_end("database.ID_read_schema_links", NULL, begin);
     }
     // Explicit declarations supplement relationships absent from the game's schema.
     for (unsigned i = 0; i < total && valid; ++i) {
@@ -609,8 +672,7 @@ static int ids_plan_impl(void *database, JsonValue *documents[128], const char *
         }
         for (JsonValue *p = links ? links->child : NULL; p; p = p->next) {
             JsonValue *t = addon_json_get(p, "table"), *c = addon_json_get(p, "column"),
-                      *parent = addon_json_get(p, "target_table"),
-                      *key = addon_json_get(p, "target_column");
+                      *parent = addon_json_get(p, "target_table"), *key = addon_json_get(p, "target_column");
             if (!t || t->kind != JSON_STRING || !c || c->kind != JSON_STRING || !parent ||
                 parent->kind != JSON_STRING || !key || key->kind != JSON_STRING ||
                 !id_column_exists(database, &q, t->text, c->text) ||
@@ -627,14 +689,14 @@ static int ids_plan_impl(void *database, JsonValue *documents[128], const char *
     }
     // A PK that also references another new row is the same identity, not a
     // separately allocatable number (e.g. CarListFilters.CarID -> Data_Car.Id).
-    uint64_t union_begin=boot_diag_now();
+    uint64_t union_begin = boot_diag_now();
     for (IdSlot *p = id_slots; valid && p; p = p->next) {
         for (IdLink *link = id_links; link; link = link->next) {
             if (id_equal(p->table, link->table) && id_equal(p->column, link->column)) {
-                for (IdSlot *parent = id_index[id_bucket(link->parent,link->key,p->old)]; parent; parent = parent->identity_next) {
+                for (IdSlot *parent = id_index[id_bucket(link->parent, link->key, p->old)]; parent;
+                     parent = parent->identity_next) {
                     if (parent->mod == p->mod && parent->old == p->old &&
-                        id_equal(parent->table, link->parent) &&
-                        id_equal(parent->column, link->key)) {
+                        id_equal(parent->table, link->parent) && id_equal(parent->column, link->key)) {
                         IdSlot *a = id_root(p), *b = id_root(parent);
                         if (a != b) {
                             a->leader = b;
@@ -645,35 +707,40 @@ static int ids_plan_impl(void *database, JsonValue *documents[128], const char *
         }
     }
     // Build identity-group members once, preserving the original list order.
-    for(IdSlot *p=id_slots;p;p=p->next){
-        IdSlot *root=id_root(p);
-        if(root->tail)root->tail->group_next=p;else root->members=p;
-        root->tail=p;
+    for (IdSlot *p = id_slots; p; p = p->next) {
+        IdSlot *root = id_root(p);
+        if (root->tail)
+            root->tail->group_next = p;
+        else
+            root->members = p;
+        root->tail = p;
     }
-    boot_diag_end("database.ID_group_related_keys",NULL,union_begin);
-    uint64_t resolve_begin=boot_diag_now();
+    boot_diag_end("database.ID_group_related_keys", NULL, union_begin);
+    uint64_t resolve_begin = boot_diag_now();
     // Resolve sharing before nearest allocation. A higher-priority contributor
     // may otherwise move away from a base ID before the lower contributor's
     // explicit sharing policy is visited.
-    for(IdSlot *p=id_slots;p;p=p->next){
-        if(id_policy[p->mod]!=2 || id_blocked[p->mod] || excluded[p->mod])continue;
-        p->shared=1;
-        for(IdSlot *other=id_index[id_bucket(p->table,p->column,p->old)];other;other=other->identity_next)
-            if(!id_blocked[other->mod] && !excluded[other->mod] && other->old==p->old &&
-               id_equal(other->table,p->table) && id_equal(other->column,p->column))other->shared=1;
+    for (IdSlot *p = id_slots; p; p = p->next) {
+        if (id_mods[p->mod].policy != 2 || id_blocked[p->mod] || excluded[p->mod]) continue;
+        p->shared = 1;
+        for (IdSlot *other = id_index[id_bucket(p->table, p->column, p->old)]; other;
+             other = other->identity_next)
+            if (!id_blocked[other->mod] && !excluded[other->mod] && other->old == p->old &&
+                id_equal(other->table, p->table) && id_equal(other->column, p->column))
+                other->shared = 1;
     }
     for (unsigned priority = total; priority && valid; --priority) {
         unsigned i = priority - 1;
         if (excluded[i] || id_blocked[i]) {
             continue;
         }
-        for (IdSlot *p = id_mod_slots[i]; p && valid; p = p->mod_next) {
+        for (IdSlot *p = id_mods[i].slots; p && valid; p = p->mod_next) {
             if (p->mod != i || id_root(p) != p) {
                 continue;
             }
             const char *winner = NULL;
             int vanilla = 0;
-            int shared = id_policy[i]==2 || p->shared;
+            int shared = id_mods[i].policy == 2 || p->shared;
             IdSlot *conflict = p;
             for (IdSlot *member = p->members; member; member = member->group_next) {
                 shared |= member->shared;
@@ -681,12 +748,13 @@ static int ids_plan_impl(void *database, JsonValue *documents[128], const char *
                     vanilla = 1;
                     conflict = member;
                 }
-                for (IdSlot *later = id_index[id_bucket(member->table,member->column,member->old)]; later; later = later->identity_next) {
+                for (IdSlot *later = id_index[id_bucket(member->table, member->column, member->old)]; later;
+                     later = later->identity_next) {
                     if (later->mod > i && !id_blocked[later->mod] && !excluded[later->mod] &&
                         later->old == member->old && id_equal(member->table, later->table) &&
                         id_equal(member->column, later->column)) {
-                        if(!winner)winner = labels[later->mod];
-                        shared |= id_policy[later->mod]==2 || later->shared;
+                        if (!winner) winner = labels[later->mod];
+                        shared |= id_mods[later->mod].policy == 2 || later->shared;
                         conflict = member;
                     }
                 }
@@ -695,30 +763,30 @@ static int ids_plan_impl(void *database, JsonValue *documents[128], const char *
                 continue;
             }
             id_log(labels[i], conflict->table, conflict->column, conflict->old,
-                   vanilla ? "ID conflict with base database"
-                           : "ID conflict with higher-priority mod",
-                   0);
+                   vanilla ? "ID conflict with base database" : "ID conflict with higher-priority mod", 0);
             if (winner) {
                 log_append("MODS IDS: higher-priority owner: ");
                 log_append(winner);
                 log_append("\r\n");
             }
-            if(shared){
+            if (shared) {
                 // Either contributor may explicitly opt into a common identity.
                 // Do not remap references; the ascending transaction order makes
                 // the highest successful contributor supply the final row.
-                for(IdSlot *member=p->members;member;member=member->group_next){
-                    member->shared=1;
-                    for(IdSlot *later=id_index[id_bucket(member->table,member->column,member->old)];later;later=later->identity_next)
-                        if(later->mod>i && !id_blocked[later->mod] && !excluded[later->mod] &&
-                           later->old==member->old && id_equal(later->table,member->table) &&
-                           id_equal(later->column,member->column))later->shared=1;
+                for (IdSlot *member = p->members; member; member = member->group_next) {
+                    member->shared = 1;
+                    for (IdSlot *later = id_index[id_bucket(member->table, member->column, member->old)];
+                         later; later = later->identity_next)
+                        if (later->mod > i && !id_blocked[later->mod] && !excluded[later->mod] &&
+                            later->old == member->old && id_equal(later->table, member->table) &&
+                            id_equal(later->column, member->column))
+                            later->shared = 1;
                 }
-                id_log(labels[i],conflict->table,conflict->column,conflict->old,
-                       "shared ID; highest-priority successful row wins",0);
+                id_log(labels[i], conflict->table, conflict->column, conflict->old,
+                       "shared ID; highest-priority successful row wins", 0);
                 continue;
             }
-            if (!automatic[i]) {
+            if (id_mods[i].policy != 1) {
                 id_blocked[i] = 1;
                 break;
             }
@@ -742,8 +810,7 @@ static int ids_plan_impl(void *database, JsonValue *documents[128], const char *
             }
             for (IdSlot *member = p->members; member; member = member->group_next) {
                 member->assigned = chosen;
-                id_log(labels[i], member->table, member->column, member->old,
-                       "planned nearest ID", chosen);
+                id_log(labels[i], member->table, member->column, member->old, "planned nearest ID", chosen);
             }
         }
     }
@@ -752,8 +819,8 @@ static int ids_plan_impl(void *database, JsonValue *documents[128], const char *
             valid = id_add_domain(p->mod, p->table, p->column, p->old, p->assigned) >= 0;
         }
     }
-    boot_diag_end("database.ID_resolve_conflicts",NULL,resolve_begin);
-    uint64_t references_begin=boot_diag_now();
+    boot_diag_end("database.ID_resolve_conflicts", NULL, resolve_begin);
+    uint64_t references_begin = boot_diag_now();
     int changed = 1;
     while (valid && changed) {
         changed = 0;
@@ -761,8 +828,7 @@ static int ids_plan_impl(void *database, JsonValue *documents[128], const char *
             for (IdLink *link = id_links; link; link = link->next) {
                 if (!id_blocked[p->mod] && id_equal(p->table, link->parent) &&
                     id_equal(p->column, link->key)) {
-                    int added =
-                        id_add_domain(p->mod, link->table, link->column, p->old, p->assigned);
+                    int added = id_add_domain(p->mod, link->table, link->column, p->old, p->assigned);
                     if (added < 0) {
                         valid = 0;
                         break;
@@ -772,15 +838,15 @@ static int ids_plan_impl(void *database, JsonValue *documents[128], const char *
             }
         }
     }
-    boot_diag_end("database.ID_propagate_references",NULL,references_begin);
+    boot_diag_end("database.ID_propagate_references", NULL, references_begin);
     for (unsigned i = 0; i < total && valid; ++i) {
         if (excluded[i] || id_blocked[i] || !documents[i]) {
             continue;
         }
         JsonValue *tables = addon_json_get(documents[i], "tables");
-        uint64_t rewrite_begin=boot_diag_now();
-        for (JsonValue *t = tables && tables->kind == JSON_OBJECT ? tables->child : NULL;
-             t && valid; t = t->next) {
+        uint64_t rewrite_begin = boot_diag_now();
+        for (JsonValue *t = tables && tables->kind == JSON_OBJECT ? tables->child : NULL; t && valid;
+             t = t->next) {
             JsonValue *rows = addon_json_get(t, "insert");
             for (JsonValue *r = rows && rows->kind == JSON_ARRAY ? rows->child : NULL; r && valid;
                  r = r->next) {
@@ -793,71 +859,106 @@ static int ids_plan_impl(void *database, JsonValue *documents[128], const char *
                 valid = id_rewrite_row(i, t->name, addon_json_get(r, "set"));
             }
         }
-        boot_diag_end("database.ID_rewrite_mod_references",labels[i],rewrite_begin);
+        boot_diag_end("database.ID_rewrite_mod_references", labels[i], rewrite_begin);
     }
     HeapFree(GetProcessHeap(), 0, q.text);
     return valid && !id_failed;
 }
 
-int addon_ids_plan(void *database,JsonValue *documents[128],const char *labels[128],
-                   const unsigned char excluded[128],unsigned total){
-    uint64_t begin=boot_diag_now();int result=ids_plan_impl(database,documents,labels,excluded,total);
-    boot_diag_end("database.ID_conflict_reference_planning",NULL,begin);return result;
+int addon_ids_plan(void *database, JsonValue **documents, const char **labels,
+                   const unsigned char excluded[MAX_ADDONS], unsigned total) {
+    uint64_t begin = boot_diag_now();
+    int result = ids_plan_impl(database, documents, labels, excluded, total);
+    // The source connection can be closed as soon as the merged clone is ready.
+    if (batch_active) {
+        for (unsigned i = 0; i < ARRAY_COUNT(schema); ++i) {
+            for (TableInfo *info = schema[i]; info; info = info->next) {
+                if (info->lookup && sql.finalize(info->lookup)) result = 0;
+                info->lookup = NULL;
+            }
+        }
+    }
+    boot_diag_end("database.ID_conflict_reference_planning", NULL, begin);
+    return result;
 }
 
 // Only the resolved domains and blocked state survive into asset loading.
 // Database edits are already baked into merged.sqlite; never persist JSON or
 // process pointers, temporary SQL state, or the planner's conflict graph.
-int addon_ids_cache_export(void **data,unsigned *bytes){
-    *data=NULL;*bytes=0;
-    unsigned length=ID_MODS+sizeof(unsigned),nodes=0;
-    for(IdDomain *p=id_domains;p;p=p->next){
-        size_t a=text_length(p->table),b=text_length(p->column);
-        if(!a || a>255 || !b || b>255 || p->mod>=ID_MODS)return 0;
-        unsigned record_bytes=5*sizeof(unsigned)+(unsigned)a+(unsigned)b;
-        if(record_bytes>ADDON_ID_CACHE_LIMIT-length)return 0;
-        length+=record_bytes;++nodes;
+int addon_ids_cache_export(void **data, unsigned *bytes) {
+    *data = NULL;
+    *bytes = 0;
+    unsigned length = ID_MODS + sizeof(unsigned), nodes = 0;
+    for (IdDomain *p = id_domains; p; p = p->next) {
+        size_t a = text_length(p->table), b = text_length(p->column);
+        if (!a || a > 255 || !b || b > 255 || p->mod >= ID_MODS) return 0;
+        unsigned record_bytes = 5 * sizeof(unsigned) + (unsigned)a + (unsigned)b;
+        if (record_bytes > ADDON_ID_CACHE_LIMIT - length) return 0;
+        length += record_bytes;
+        ++nodes;
     }
-    if(length>ADDON_ID_CACHE_LIMIT)return 0;
-    unsigned char *out=HeapAlloc(GetProcessHeap(),0,length);
-    if(!out)return 0;
-    memory_copy(out,id_blocked,ID_MODS);memory_copy(out+ID_MODS,&nodes,sizeof(nodes));
-    unsigned at=ID_MODS+sizeof(nodes);
-    for(IdDomain *p=id_domains;p;p=p->next){
-        unsigned record[5]={p->mod,p->old,p->assigned,(unsigned)text_length(p->table),(unsigned)text_length(p->column)};
-        memory_copy(out+at,record,sizeof(record));at+=sizeof(record);
-        memory_copy(out+at,p->table,record[3]);at+=record[3];
-        memory_copy(out+at,p->column,record[4]);at+=record[4];
+    if (length > ADDON_ID_CACHE_LIMIT) return 0;
+    unsigned char *out = HeapAlloc(GetProcessHeap(), 0, length);
+    if (!out) return 0;
+    memory_copy(out, id_blocked, ID_MODS);
+    memory_copy(out + ID_MODS, &nodes, sizeof(nodes));
+    unsigned at = ID_MODS + sizeof(nodes);
+    for (IdDomain *p = id_domains; p; p = p->next) {
+        unsigned record[5] = {p->mod, p->old, p->assigned, (unsigned)text_length(p->table),
+                              (unsigned)text_length(p->column)};
+        memory_copy(out + at, record, sizeof(record));
+        at += sizeof(record);
+        memory_copy(out + at, p->table, record[3]);
+        at += record[3];
+        memory_copy(out + at, p->column, record[4]);
+        at += record[4];
     }
-    *data=out;*bytes=length;return 1;
+    *data = out;
+    *bytes = length;
+    return 1;
 }
 
-int addon_ids_cache_import(const void *data,unsigned bytes,unsigned count){
+int addon_ids_cache_import(const void *data, unsigned bytes, unsigned count) {
     addon_ids_reset();
-    if(!data || count>ID_MODS || bytes<ID_MODS+sizeof(unsigned) || bytes>ADDON_ID_CACHE_LIMIT)return 0;
-    const unsigned char *in=data;
-    for(unsigned i=0;i<ID_MODS;++i)if(in[i]>1 || (i>=count && in[i]))return 0;
-    unsigned nodes;memory_copy(&nodes,in+ID_MODS,sizeof(nodes));
+    if (!data || count > ID_MODS || bytes < ID_MODS + sizeof(unsigned) || bytes > ADDON_ID_CACHE_LIMIT)
+        return 0;
+    const unsigned char *in = data;
+    for (unsigned i = 0; i < ID_MODS; ++i)
+        if (in[i] > 1 || (i >= count && in[i])) return 0;
+    unsigned nodes;
+    memory_copy(&nodes, in + ID_MODS, sizeof(nodes));
     // Each record needs five integers and at least two nonempty names.
-    if(nodes>(bytes-ID_MODS-sizeof(nodes))/(5*sizeof(unsigned)+2))return 0;
-    unsigned at=ID_MODS+sizeof(nodes);IdDomain **tail=&id_domains;
-    for(unsigned i=0;i<nodes;++i){
+    if (nodes > (bytes - ID_MODS - sizeof(nodes)) / (5 * sizeof(unsigned) + 2)) return 0;
+    unsigned at = ID_MODS + sizeof(nodes);
+    IdDomain **tail = &id_domains;
+    for (unsigned i = 0; i < nodes; ++i) {
         unsigned r[5];
-        if(bytes-at<sizeof(r))goto invalid;
-        memory_copy(r,in+at,sizeof(r));at+=sizeof(r);
-        if(r[0]>=count || !r[3] || r[3]>255 || !r[4] || r[4]>255 || bytes-at<r[3]+r[4])goto invalid;
-        for(unsigned j=0;j<r[3]+r[4];++j)if(!in[at+j])goto invalid;
-        IdDomain *p=id_alloc(sizeof(*p)+r[3]+r[4]+2,&id_memory);
-        if(!p)goto invalid;
-        char *table=(char *)(p+1),*column=table+r[3]+1;
-        memory_copy(table,in+at,r[3]);table[r[3]]=0;at+=r[3];
-        memory_copy(column,in+at,r[4]);column[r[4]]=0;at+=r[4];
-        *p=(IdDomain){NULL,table,column,r[0],r[1],r[2]};*tail=p;tail=&p->next;
+        if (bytes - at < sizeof(r)) goto invalid;
+        memory_copy(r, in + at, sizeof(r));
+        at += sizeof(r);
+        if (r[0] >= count || !r[3] || r[3] > 255 || !r[4] || r[4] > 255 || bytes - at < r[3] + r[4])
+            goto invalid;
+        for (unsigned j = 0; j < r[3] + r[4]; ++j)
+            if (!in[at + j]) goto invalid;
+        IdDomain *p = id_alloc(sizeof(*p) + r[3] + r[4] + 2, &id_memory);
+        if (!p) goto invalid;
+        char *table = (char *)(p + 1), *column = table + r[3] + 1;
+        memory_copy(table, in + at, r[3]);
+        table[r[3]] = 0;
+        at += r[3];
+        memory_copy(column, in + at, r[4]);
+        column[r[4]] = 0;
+        at += r[4];
+        *p = (IdDomain){NULL, table, column, r[0], r[1], r[2]};
+        *tail = p;
+        tail = &p->next;
     }
-    if(at!=bytes)goto invalid;
-    memory_copy(id_blocked,in,ID_MODS);return 1;
+    if (at != bytes) goto invalid;
+    memory_copy(id_blocked, in, ID_MODS);
+    return 1;
 invalid:
-    addon_ids_reset();return 0;
+    addon_ids_reset();
+    return 0;
 }
 
 static const struct {
@@ -933,8 +1034,7 @@ static int id_carbin_field(unsigned index, unsigned part, JsonValue *value, IdMe
 
 static int id_carbin_models(unsigned index, unsigned part, JsonValue *models, IdMemory **memory,
                             int operations) {
-    for (JsonValue *m = models && models->kind == JSON_ARRAY ? models->child : NULL; m;
-         m = m->next) {
+    for (JsonValue *m = models && models->kind == JSON_ARRAY ? models->child : NULL; m; m = m->next) {
         JsonValue *value = operations ? addon_json_get(m, "value") : m;
         JsonValue *ids = addon_json_get(value, "upgrade_ids");
         for (JsonValue *v = ids && ids->kind == JSON_ARRAY ? ids->child : NULL; v; v = v->next) {
@@ -949,8 +1049,7 @@ static int id_carbin_models(unsigned index, unsigned part, JsonValue *models, Id
 int addon_ids_carbin_json(unsigned index, JsonValue *document, void **temporary) {
     IdMemory **memory = (IdMemory **)temporary;
     JsonValue *groups = addon_json_get(document, "groups");
-    for (JsonValue *g = groups && groups->kind == JSON_ARRAY ? groups->child : NULL; g;
-         g = g->next) {
+    for (JsonValue *g = groups && groups->kind == JSON_ARRAY ? groups->child : NULL; g; g = g->next) {
         unsigned part;
         if (!addon_json_uint(addon_json_get(g, "key"), &part)) {
             continue;
@@ -968,8 +1067,7 @@ int addon_ids_carbin_json(unsigned index, JsonValue *document, void **temporary)
             }
             JsonValue *record = whole ? u : addon_json_get(u, "value");
             if (!id_carbin_field(index, part, addon_json_get(record, "id"), memory) ||
-                !id_carbin_field(index, UINT32_MAX - 1, addon_json_get(record, "car_body_id"),
-                                 memory)) {
+                !id_carbin_field(index, UINT32_MAX - 1, addon_json_get(record, "car_body_id"), memory)) {
                 return 0;
             }
         }

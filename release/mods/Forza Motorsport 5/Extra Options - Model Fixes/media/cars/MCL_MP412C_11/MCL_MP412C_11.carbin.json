@@ -1,0 +1,65 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "1ddb1b56edd1ba777b8f0d8ff7cb8120fb24e294ea0b7029769abceb0c656bb9",
+  "ordinal": 1130,
+  "media_name": "mcl_mp412c_11",
+  "parts": [],
+  "groups": [
+    {
+      "op": "merge",
+      "key": 9,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "d2a9a79f40a60840bd8149631a0b27ec",
+          "value": {
+            "version": 14,
+            "path": "game:\\media\\cars\\mcl_mp412c_11\\scene\\exterior\\trunk\\wing_race.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 7,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "AlumPolished",
+                "value": 0
+              },
+              {
+                "name": "CarPaint",
+                "value": 16
+              },
+              {
+                "name": "CarbonFiber",
+                "value": 0
+              }
+            ],
+            "has_hash": 1,
+            "hash_hex": "cdcccc3db7478ca5",
+            "unknown8_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\_library\\textures\\genericassetao\\wing_race_ao.swatchbin",
+                "data_hex": "ffffffffffffffff0000000000000000000000000000000001001f"
+              }
+            ],
+            "unknown10_hex": "00",
+            "unknown11_hex": "010101000000010000000100000001000000",
+            "part_name": "Trunk",
+            "guid": "d2a9a79f40a60840bd8149631a0b27ec",
+            "unknown14_hex": "0000000000000000000000000000000000000000",
+            "unknown15_hex": "",
+            "upgrade_ids": [
+              1130001
+            ]
+          }
+        }
+      ],
+      "upgrades": []
+    }
+  ]
+}

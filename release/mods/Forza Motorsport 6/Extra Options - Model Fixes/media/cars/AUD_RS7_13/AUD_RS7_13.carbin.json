@@ -1,0 +1,200 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "e1d091aa659d0d5d02026eb5b6cbd7b0757f0200a401850f5c4cdf3ba7dafcd2",
+  "ordinal": 2009,
+  "media_name": "aud_rs7_13",
+  "parts": [
+    {
+      "op": "merge",
+      "key": 2,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "7aaee53c992b9647a3e10958a4552ec2",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\aud_rs7_13\\scene\\exterior\\secondarylights\\taillightr_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "TaillightB",
+                "value": 0
+              },
+              {
+                "name": "chrome_noise_001_head",
+                "value": 0
+              },
+              {
+                "name": "chrome_textured_002_reverse",
+                "value": 0
+              },
+              {
+                "name": "frame",
+                "value": 0
+              },
+              {
+                "name": "glsReverse",
+                "value": 0
+              },
+              {
+                "name": "gls_red",
+                "value": 0
+              },
+              {
+                "name": "lbk_standardch1_003_brake",
+                "value": 0
+              },
+              {
+                "name": "line_glass",
+                "value": 0
+              },
+              {
+                "name": "turn",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "0000003f",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\aud_rs7_13\\textures\\ao\\taillightr_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 1,
+            "receives_splatter_mask": 1,
+            "receives_damage": 0,
+            "receives_dirt": 0,
+            "receives_oil": 0,
+            "receives_rubber": 0,
+            "part_name": "SecondaryLights",
+            "guid": "7aaee53c992b9647a3e10958a4552ec2",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [
+              {
+                "guid": "0bc0f6d77b5d50479bdd896ce53f7a5e"
+              },
+              {
+                "guid": "d0fac40617088a46b92acb0b46cd3a24"
+              }
+            ],
+            "receives_rain": 0,
+            "proxy_lod_id": 18
+          }
+        },
+        {
+          "op": "upsert",
+          "key": "210bf7692cb8ab429ca63c1993b5ddab",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\aud_rs7_13\\scene\\exterior\\secondarylights\\taillightc_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "chrome_noise_001_head",
+                "value": 0
+              },
+              {
+                "name": "frame",
+                "value": 0
+              },
+              {
+                "name": "gls_litridges_ch1_001_turnL",
+                "value": 0
+              },
+              {
+                "name": "gls_litridges_ch1_001_turnR",
+                "value": 0
+              },
+              {
+                "name": "gls_patternch1_005",
+                "value": 0
+              },
+              {
+                "name": "gls_red",
+                "value": 0
+              },
+              {
+                "name": "gls_ridgesch1_001_turn",
+                "value": 0
+              },
+              {
+                "name": "lbk_projector_001_br",
+                "value": 0
+              },
+              {
+                "name": "lbk_standardch1_003_brake",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "0000003f",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\aud_rs7_13\\textures\\ao\\taillightc_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 1,
+            "receives_splatter_mask": 1,
+            "receives_damage": 0,
+            "receives_dirt": 0,
+            "receives_oil": 0,
+            "receives_rubber": 0,
+            "part_name": "SecondaryLights",
+            "guid": "210bf7692cb8ab429ca63c1993b5ddab",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [
+              {
+                "guid": "a8e9a6145cd2a145bd0b35945ea587f1"
+              },
+              {
+                "guid": "96468cea8fe99c4796079bf57b25b5f9"
+              },
+              {
+                "guid": "9b772001f36411478f09feefa10e400c"
+              },
+              {
+                "guid": "faf63676f5c76d439d36a945a05862c5"
+              }
+            ],
+            "receives_rain": 0,
+            "proxy_lod_id": 29
+          }
+        }
+      ]
+    }
+  ],
+  "groups": []
+}

@@ -12,6 +12,7 @@ import sys
 
 src = Path(__file__).resolve().parent
 zig = Path(sys.argv[1]).resolve()
+diagnostics = ['-DEO_RUNTIME_DIAGNOSTICS=1'] if '--runtime-diagnostics' in sys.argv[2:] else []
 cache = src / "build"
 cache.mkdir(exist_ok=True)
 mod = src / "dist" / "Forzavista"
@@ -48,10 +49,10 @@ for name in ("plugin.c", "hooks.c", "forzavista.c"):
                     "-fno-stack-protector", "-fms-extensions", "-funwind-tables", "-O2", "-Wall", "-Wextra",
                     "-Wno-missing-field-initializers", "-Werror",
                     "-isystem", str(zig.parent / "lib/include"), "-isystem", str(zig.parent / "lib/libc/include/any-windows-any"),
-                    str(src / name), "-o", str(obj)], check=True)
+                    *diagnostics, str(src / name), "-o", str(obj)], check=True)
 out = mod / "plugins" / "FH2FFForzavista.dll"
 subprocess.run([str(zig), "lld-link", "/dll", "/entry:DllMain", "/machine:x64", "/nodefaultlib", "/dynamicbase",
-                "/nxcompat", "/Brepro", "/out:" + str(out), *objects,
+                "/nxcompat", "/Brepro", "/implib:" + str(cache / "Forzavista.lib"), "/out:" + str(out), *objects,
                 *[str(cache / (n + ".lib")) for n in ("kernel32", "msvcrt")]], check=True)
 if (mod / "media").exists():
     shutil.rmtree(mod / "media")

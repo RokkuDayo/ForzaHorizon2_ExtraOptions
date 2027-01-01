@@ -21,8 +21,7 @@ static int boundary(char c) {
 
 // Match the existing named element, including nested Canvases. All of its
 // handlers, bindings and names remain byte-for-byte intact when it moves.
-static int element(const char *text, size_t length, const char *name, const char *tag,
-                   Element *out) {
+static int element(const char *text, size_t length, const char *name, const char *tag, Element *out) {
     const char *mark = text_find_unique(text, length, name);
     if (!mark) {
         return 0;
@@ -83,8 +82,7 @@ static int divider(const char *text, size_t length, Element *item) {
     while (p < end && (*p == ' ' || *p == '\r' || *p == '\n' || *p == '\t')) {
         ++p;
     }
-    static const char prefix[] =
-        "<local:FZMaterial Style=\"{StaticResource A_Style_FZMaterial_Divider}\"";
+    static const char prefix[] = "<local:FZMaterial Style=\"{StaticResource A_Style_FZMaterial_Divider}\"";
     if ((size_t)(end - p) < sizeof(prefix) - 1 || !memory_equal(p, prefix, sizeof(prefix) - 1)) {
         return 0;
     }
@@ -110,11 +108,11 @@ size_t pause_menu_reorder(const char *text, size_t length, char *output, size_t 
     // Native TileMenuNavigationManager discovers group/content children in
     // document order. Reorder both collections together, without changing IDs.
     char *out = output;
-#define COPY(a, b)                                                                                 \
-    do {                                                                                           \
-        size_t n = (size_t)((b) - (a));                                                            \
-        memory_copy(out, (a), n);                                                                  \
-        out += n;                                                                                  \
+#define COPY(a, b)                                                                                           \
+    do {                                                                                                     \
+        size_t n = (size_t)((b) - (a));                                                                      \
+        memory_copy(out, (a), n);                                                                            \
+        out += n;                                                                                            \
     } while (0)
     COPY(text, home.end);
     COPY(cars.begin, cars.end);

@@ -6,9 +6,9 @@
 static unsigned char file_buffer[65536];
 
 int verify_game_file(const wchar_t *executable_path) {
-    HANDLE file = CreateFileW(executable_path, GENERIC_READ,
-                              FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, 0,
-                              OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+    HANDLE file =
+        CreateFileW(executable_path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, 0,
+                    OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
     if (file == INVALID_HANDLE_VALUE) {
         status_set("REFUSED: cannot read the game executable for verification.");
         return 0;
@@ -41,8 +41,8 @@ int verify_game_file(const wchar_t *executable_path) {
                                ? patch->offset + patch->size
                                : file_offset + bytes_read;
             if (begin < end) {
-                memory_copy(file_buffer + begin - file_offset,
-                            patch->original + begin - patch->offset, end - begin);
+                memory_copy(file_buffer + begin - file_offset, patch->original + begin - patch->offset,
+                            end - begin);
             }
         }
         sha256_update(&hash_context, file_buffer, bytes_read);

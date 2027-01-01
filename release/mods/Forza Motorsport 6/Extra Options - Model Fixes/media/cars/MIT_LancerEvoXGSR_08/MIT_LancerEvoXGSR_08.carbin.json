@@ -1,0 +1,196 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "d45e8f89c22ba903ad2a7244d5d64780a8f8bbd20123032f8b46cf61fb324149",
+  "ordinal": 1009,
+  "media_name": "mit_lancerevoxgsr_08",
+  "parts": [
+    {
+      "op": "merge",
+      "key": 2,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "3c5ec78ba0d7444f94089d7594556006",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\mit_lancerevoxgsr_08\\scene\\exterior\\secondarylights\\taillightc_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "backfacinggeo",
+                "value": 0
+              },
+              {
+                "name": "chrome",
+                "value": 0
+              },
+              {
+                "name": "gls_patternch2_001",
+                "value": 0
+              },
+              {
+                "name": "gls_patternch2_001_clear",
+                "value": 0
+              },
+              {
+                "name": "gls_red",
+                "value": 0
+              },
+              {
+                "name": "lbk_standardch1_005",
+                "value": 0
+              },
+              {
+                "name": "reflector_002",
+                "value": 0
+              },
+              {
+                "name": "taillight",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "0000003f",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\mit_lancerevoxgsr_08\\textures\\ao\\taillightc_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 1,
+            "receives_splatter_mask": 1,
+            "receives_damage": 1,
+            "receives_dirt": 1,
+            "receives_oil": 1,
+            "receives_rubber": 1,
+            "part_name": "SecondaryLights",
+            "guid": "3c5ec78ba0d7444f94089d7594556006",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [
+              {
+                "guid": "a8c2a55bb9f3844cb28e088634acfaf1"
+              },
+              {
+                "guid": "0991af93b2a24b4bbf5f75b7de4ca9f9"
+              },
+              {
+                "guid": "aec738d9e67b27489a7959a79f155951"
+              },
+              {
+                "guid": "0365af3d6a2bd741a8f0aba652b52177"
+              }
+            ],
+            "receives_rain": 0,
+            "proxy_lod_id": 40
+          }
+        },
+        {
+          "op": "upsert",
+          "key": "3921e9e688ec5d40a4a06577222dad35",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\mit_lancerevoxgsr_08\\scene\\exterior\\secondarylights\\taillightl_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "backfacinggeo",
+                "value": 0
+              },
+              {
+                "name": "chrome",
+                "value": 0
+              },
+              {
+                "name": "gls_patternch2_001_amber",
+                "value": 0
+              },
+              {
+                "name": "gls_patternch2_001_red",
+                "value": 0
+              },
+              {
+                "name": "gls_red",
+                "value": 0
+              },
+              {
+                "name": "lbk_sc_i",
+                "value": 0
+              },
+              {
+                "name": "lbk_standardch1_005",
+                "value": 0
+              },
+              {
+                "name": "reflector_001",
+                "value": 0
+              },
+              {
+                "name": "reflector_002",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "0000003f",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\mit_lancerevoxgsr_08\\textures\\ao\\taillightl_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 1,
+            "receives_splatter_mask": 1,
+            "receives_damage": 1,
+            "receives_dirt": 1,
+            "receives_oil": 1,
+            "receives_rubber": 1,
+            "part_name": "SecondaryLights",
+            "guid": "3921e9e688ec5d40a4a06577222dad35",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [
+              {
+                "guid": "3d3ec6cb0005af4b8104b0246349a4bf"
+              },
+              {
+                "guid": "44628f1589d83a43bfe33b7f68276ec0"
+              }
+            ],
+            "receives_rain": 0,
+            "proxy_lod_id": 65
+          }
+        }
+      ]
+    }
+  ],
+  "groups": []
+}

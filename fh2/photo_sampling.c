@@ -114,22 +114,21 @@ static void restart_photo(unsigned char *page, int preview) {
     if (capture_is_frozen(page)) {
         return;
     }
-    void *manager=NULL;
-    if(!memory_read_pointer(prepared_image+0x34aba60,&manager))return;
+    void *manager = NULL;
+    if (!memory_read_pointer(prepared_image + 0x34aba60, &manager)) return;
     void *renderer = ((void *(*)(void *))(prepared_image + 0x180a1b0))(manager);
-    if(!renderer)return;
+    if (!renderer) return;
     unsigned count = 1;
     if (!preview) {
         void *sampling = ((void *(*)(void))(prepared_image + 0x11923e0))();
         count = ((unsigned (*)(void *))(prepared_image + 0x11938e0))(sampling);
     }
-    ((void (*)(void *, unsigned, unsigned, unsigned char))(prepared_image + 0x34dcf0))(renderer,
-                                                                                       count, 5, 0);
+    ((void (*)(void *, unsigned, unsigned, unsigned char))(prepared_image + 0x34dcf0))(renderer, count, 5, 0);
     page[0x11c5] = (unsigned char)preview;
 }
 
-void photo_capture_invalidate(void *page){
-    if(prepared_image && page)restart_photo(page,0);
+void photo_capture_invalidate(void *page) {
+    if (prepared_image && page) restart_photo(page, 0);
 }
 
 static void restart_photo_preview(unsigned char *page) {
@@ -145,10 +144,10 @@ static unsigned char capture_originals[2][56], capture_replacements[2][56];
 static const unsigned char *capture_accepted[2][2];
 
 void photo_capture_prepare_hooks(unsigned char *base) {
-    static const unsigned char original0[] = {
-        0x48, 0x8b, 0x0d, 0x48, 0xc4, 0x6d, 0x02, 0xe8, 0x93, 0xab, 0xa3, 0x00, 0x45,
-        0x33, 0xc9, 0x41, 0x8d, 0x51, 0x01, 0x45, 0x8d, 0x41, 0x05, 0x48, 0x8b, 0xc8,
-        0xe8, 0xc0, 0xe6, 0x57, 0xff, 0xc6, 0x87, 0xc5, 0x11, 0x00, 0x00, 0x01};
+    static const unsigned char original0[] = {0x48, 0x8b, 0x0d, 0x48, 0xc4, 0x6d, 0x02, 0xe8, 0x93, 0xab,
+                                              0xa3, 0x00, 0x45, 0x33, 0xc9, 0x41, 0x8d, 0x51, 0x01, 0x45,
+                                              0x8d, 0x41, 0x05, 0x48, 0x8b, 0xc8, 0xe8, 0xc0, 0xe6, 0x57,
+                                              0xff, 0xc6, 0x87, 0xc5, 0x11, 0x00, 0x00, 0x01};
     static const unsigned char original1[] = {
         0x48, 0x8b, 0x0d, 0xf8, 0xc3, 0x6d, 0x02, 0xe8, 0x43, 0xab, 0xa3, 0x00, 0x48, 0x8b,
         0xd8, 0xe8, 0x6b, 0x2d, 0x3c, 0x00, 0x48, 0x8b, 0xc8, 0xe8, 0x63, 0x42, 0x3c, 0x00,
@@ -157,8 +156,7 @@ void photo_capture_prepare_hooks(unsigned char *base) {
     static const unsigned addresses[] = {0xdcf611, 0xdcf661};
     static const unsigned lengths[] = {sizeof(original0), sizeof(original1)};
     static const unsigned char *const native[] = {original0, original1};
-    static const uintptr_t callbacks[] = {(uintptr_t)restart_photo_preview,
-                                          (uintptr_t)restart_photo_settled};
+    static const uintptr_t callbacks[] = {(uintptr_t)restart_photo_preview, (uintptr_t)restart_photo_settled};
     for (unsigned i = 0; i < 2; ++i) {
         unsigned length = lengths[i];
         memory_copy(capture_originals[i], native[i], length);

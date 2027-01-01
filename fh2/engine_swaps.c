@@ -55,8 +55,8 @@ static int index_engine_parts(void *database) {
                                          "Valves"};
     for (unsigned i = 0; i < ARRAY_COUNT(tables); ++i) {
         char text[256];
-        const char *parts[] = {"CREATE INDEX IF NOT EXISTS FH2_Engine_", tables[i],
-                               " ON List_UpgradeEngine", tables[i], "(EngineID,IsStock,Level)"};
+        const char *parts[] = {"CREATE INDEX IF NOT EXISTS FH2_Engine_", tables[i], " ON List_UpgradeEngine",
+                               tables[i], "(EngineID,IsStock,Level)"};
         size_t length = 0;
         for (unsigned j = 0; j < ARRAY_COUNT(parts); ++j) {
             size_t count = text_length(parts[j]);
@@ -82,8 +82,7 @@ int engine_swaps_expand(void *database) {
         return 0;
     }
     int64_t marked = 0;
-    if (!execute(database, "SELECT COUNT(*) FROM sqlite_master WHERE name='FH2_EngineSwapReady'",
-                 &marked)) {
+    if (!execute(database, "SELECT COUNT(*) FROM sqlite_master WHERE name='FH2_EngineSwapReady'", &marked)) {
         return 0;
     }
     if (marked) {
@@ -123,42 +122,37 @@ int engine_swaps_expand(void *database) {
         return 0;
     }
     int valid =
-        execute(
-            database,
-            "CREATE INDEX IF NOT EXISTS FH2_EngineOrdinal ON List_UpgradeEngine(Ordinal,EngineID)",
-            NULL) &&
-        execute(
-            database,
-            "CREATE INDEX IF NOT EXISTS FH2_EngineDonor ON List_UpgradeEngine(EngineID,IsStock)",
-            NULL) &&
+        execute(database,
+                "CREATE INDEX IF NOT EXISTS FH2_EngineOrdinal ON List_UpgradeEngine(Ordinal,EngineID)",
+                NULL) &&
+        execute(database,
+                "CREATE INDEX IF NOT EXISTS FH2_EngineDonor ON List_UpgradeEngine(EngineID,IsStock)", NULL) &&
         // Keep authored names byte-for-byte. Missing names inherit a real stock
         // donor's localized car name before synthetic swap rows are introduced.
         execute(database,
-            "UPDATE Data_Engine SET EngineName=(SELECT COALESCE(NULLIF(D.DisplayName,''), "
-            "NULLIF(D.MediaName,'')) FROM List_UpgradeEngine P JOIN Data_Car D ON D.Id=P.Ordinal "
-            "WHERE P.EngineID=Data_Engine.EngineID AND P.IsStock=1 "
-            "AND COALESCE(NULLIF(D.DisplayName,''),NULLIF(D.MediaName,'')) IS NOT NULL "
-            "ORDER BY D.Id LIMIT 1) WHERE TRIM(COALESCE(EngineName,''), ' \t\n\r')='' "
-            "AND EXISTS(SELECT 1 FROM List_UpgradeEngine P JOIN Data_Car D ON D.Id=P.Ordinal "
-            "WHERE P.EngineID=Data_Engine.EngineID AND P.IsStock=1 "
-            "AND COALESCE(NULLIF(D.DisplayName,''),NULLIF(D.MediaName,'')) IS NOT NULL)", NULL) &&
-        index_engine_parts(database) && execute(database, sources, NULL) &&
-        execute(database, create, NULL);
+                "UPDATE Data_Engine SET EngineName=(SELECT COALESCE(NULLIF(D.DisplayName,''), "
+                "NULLIF(D.MediaName,'')) FROM List_UpgradeEngine P JOIN Data_Car D ON D.Id=P.Ordinal "
+                "WHERE P.EngineID=Data_Engine.EngineID AND P.IsStock=1 "
+                "AND COALESCE(NULLIF(D.DisplayName,''),NULLIF(D.MediaName,'')) IS NOT NULL "
+                "ORDER BY D.Id LIMIT 1) WHERE TRIM(COALESCE(EngineName,''), ' \t\n\r')='' "
+                "AND EXISTS(SELECT 1 FROM List_UpgradeEngine P JOIN Data_Car D ON D.Id=P.Ordinal "
+                "WHERE P.EngineID=Data_Engine.EngineID AND P.IsStock=1 "
+                "AND COALESCE(NULLIF(D.DisplayName,''),NULLIF(D.MediaName,'')) IS NOT NULL)",
+                NULL) &&
+        index_engine_parts(database) && execute(database, sources, NULL) && execute(database, create, NULL);
     int64_t collisions = 0, added = 0, unsupported = 0;
     valid =
         valid &&
-        execute(
-            database,
-            "SELECT COUNT(*) FROM FH2_EngineSwapCatalog N JOIN List_UpgradeEngine P ON P.Id=N.Id",
-            &collisions) &&
+        execute(database,
+                "SELECT COUNT(*) FROM FH2_EngineSwapCatalog N JOIN List_UpgradeEngine P ON P.Id=N.Id",
+                &collisions) &&
         !collisions &&
         execute(database,
                 "SELECT COUNT(*) FROM FH2_EngineSwapCatalog N JOIN List_UpgradeEngine P ON "
                 "P.Ordinal=N.Ordinal AND P.Level=N.Level",
                 &collisions) &&
         !collisions &&
-        execute(database, "CREATE UNIQUE INDEX FH2_EngineCatalogId ON FH2_EngineSwapCatalog(Id)",
-                NULL) &&
+        execute(database, "CREATE UNIQUE INDEX FH2_EngineCatalogId ON FH2_EngineSwapCatalog(Id)", NULL) &&
         execute(database, "DROP INDEX FH2_EngineOrdinal", NULL) &&
         execute(database, "DROP INDEX FH2_EngineDonor", NULL) &&
         execute(database,
@@ -170,16 +164,12 @@ int engine_swaps_expand(void *database) {
                 "DragScale,WindInstabilityScale FROM FH2_EngineSwapCatalog ORDER BY Id",
                 NULL) &&
         execute(database, "SELECT COUNT(*) FROM FH2_EngineSwapCatalog", &added) &&
-        execute(
-            database,
-            "CREATE INDEX FH2_EngineOrdinal ON List_UpgradeEngine(Ordinal,IsStock,Level,EngineID)",
-            NULL) &&
         execute(database,
-                "CREATE INDEX FH2_EngineOrdinalLevel ON List_UpgradeEngine(Ordinal,Level)", NULL) &&
-        execute(database, "CREATE INDEX FH2_EngineDonor ON List_UpgradeEngine(EngineID,IsStock)",
+                "CREATE INDEX FH2_EngineOrdinal ON List_UpgradeEngine(Ordinal,IsStock,Level,EngineID)",
                 NULL) &&
-        execute(database, "CREATE INDEX FH2_EngineStock ON List_UpgradeEngine(IsStock,EngineID)",
-                NULL) &&
+        execute(database, "CREATE INDEX FH2_EngineOrdinalLevel ON List_UpgradeEngine(Ordinal,Level)", NULL) &&
+        execute(database, "CREATE INDEX FH2_EngineDonor ON List_UpgradeEngine(EngineID,IsStock)", NULL) &&
+        execute(database, "CREATE INDEX FH2_EngineStock ON List_UpgradeEngine(IsStock,EngineID)", NULL) &&
         execute(database,
                 "CREATE TABLE FH2_EngineSwapReady AS SELECT 1 AS Version,COUNT(*) AS AddedRows "
                 "FROM FH2_EngineSwapCatalog",
@@ -217,40 +207,48 @@ static unsigned char *game;
 typedef void **(*LiteralText)(void **, const char *, int);
 static void **engine_name_text(void **out, const char *text, int length) {
     unsigned key = 0;
-    if (enabled && text && text[0]=='_' && text[1]=='&') {
-        unsigned i=2;
-        for (; i<12 && (length<0 ? text[i]!=0 : i<(unsigned)length); ++i) {
-            unsigned digit=(unsigned char)text[i]-'0';
-            if (digit>9 || key>(0xffffffffu-digit)/10) { break; }
-            key=key*10+digit;
+    if (enabled && text && text[0] == '_' && text[1] == '&') {
+        unsigned i = 2;
+        for (; i < 12 && (length < 0 ? text[i] != 0 : i < (unsigned)length); ++i) {
+            unsigned digit = (unsigned char)text[i] - '0';
+            if (digit > 9 || key > (0xffffffffu - digit) / 10) {
+                break;
+            }
+            key = key * 10 + digit;
         }
-        if (i>2 && (length<0 ? text[i]==0 : i==(unsigned)length)) {
-            return ((void **(*)(void **, unsigned))(game+0x123a4d0))(out,key);
+        if (i > 2 && (length < 0 ? text[i] == 0 : i == (unsigned)length)) {
+            return ((void **(*)(void **, unsigned))(game + 0x123a4d0))(out, key);
         }
     }
-    return ((LiteralText)(game+0x323310))(out,text,length);
+    return ((LiteralText)(game + 0x323310))(out, text, length);
 }
 
 static unsigned char thunk[12], call[5];
-static const unsigned char unused[12]={0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc};
-static const unsigned char original_call[5]={0xe8,0xd6,0xd2,0x46,0xff};
-static const unsigned char *const accepted_thunk[]={unused,thunk};
-static const unsigned char *const accepted_call[]={original_call,call};
-PatchDefinition engine_name_hook_patches[2]={
-    {0xeb6154,0,12,GROUP_ENGINE_SWAPS,"engine_donor_name_thunk",unused,thunk,thunk,accepted_thunk,2},
-    {0xeb6035,0,5,GROUP_ENGINE_SWAPS,"engine_donor_name_text",original_call,call,call,accepted_call,2},
+static const unsigned char unused[12] = {0xcc, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc,
+                                         0xcc, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc};
+static const unsigned char original_call[5] = {0xe8, 0xd6, 0xd2, 0x46, 0xff};
+static const unsigned char *const accepted_thunk[] = {unused, thunk};
+static const unsigned char *const accepted_call[] = {original_call, call};
+PatchDefinition engine_name_hook_patches[2] = {
+    {0xeb6154, 0, 12, GROUP_ENGINE_SWAPS, "engine_donor_name_thunk", unused, thunk, thunk, accepted_thunk, 2},
+    {0xeb6035, 0, 5, GROUP_ENGINE_SWAPS, "engine_donor_name_text", original_call, call, call, accepted_call,
+     2},
 };
 void engine_swaps_prepare_hooks(unsigned char *image) {
-    game=image;
-    const unsigned char jump[]={0x48,0xb8,0,0,0,0,0,0,0,0,0xff,0xe0};
-    uintptr_t callback=(uintptr_t)engine_name_text;
-    memory_copy(thunk,jump,12);memory_copy(thunk+2,&callback,8);
-    int32_t displacement=0xeb6154-0xeb6035-5;
-    call[0]=0xe8;memory_copy(call+1,&displacement,4);
+    game = image;
+    const unsigned char jump[] = {0x48, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xe0};
+    uintptr_t callback = (uintptr_t)engine_name_text;
+    memory_copy(thunk, jump, 12);
+    memory_copy(thunk + 2, &callback, 8);
+    int32_t displacement = 0xeb6154 - 0xeb6035 - 5;
+    call[0] = 0xe8;
+    memory_copy(call + 1, &displacement, 4);
 }
 
 #ifdef FH2_TWEAKS_TEST
-__declspec(dllexport) void *Fh2TestEngineNameText(void) { return engine_name_text; }
+__declspec(dllexport) void *Fh2TestEngineNameText(void) {
+    return engine_name_text;
+}
 __declspec(dllexport) void Fh2TestEngineSwapsConfigure(int value) {
     engine_swaps_configure(value);
 }

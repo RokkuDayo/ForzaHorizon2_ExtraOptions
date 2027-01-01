@@ -24,6 +24,7 @@ int autodrive_game_get_hud(AutodriveHud *hud);
 void autodrive_game_release_shared(GameShared *value);
 int autodrive_game_is_freeroam(void);
 int autodrive_game_event_context(void);
+int autodrive_game_optional_freeroam(void);
 int autodrive_game_can_start(void *controller);
 int autodrive_game_can_drive(void *controller);
 void *autodrive_game_event_route(void *car);

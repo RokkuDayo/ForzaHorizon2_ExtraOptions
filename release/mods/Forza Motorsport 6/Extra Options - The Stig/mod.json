@@ -1,0 +1,10 @@
+{
+  "format_version": 1,
+  "id": "extraoptions-the-stig",
+  "name": "Extra Options - The Stig",
+  "version": "1.0.0",
+  "author": "Arthur [RokkuDayo]",
+  "description": "Adds The Stig to the Change Driver menu using the original FM6 model.",
+  "media": "media",
+  "dependencies": []
+}

@@ -1,8 +1,9 @@
 #include "fh2/features.h"
+#include "fh2/offline_events.h"
 #include "shared/support.h"
 #include "shared/logging.h"
 #include "fh2/autodrive_game.h"
-#include "shared/video_options_text.h"
+#include "shared/localization.h"
 #include "fh2/bindings.h"
 
 typedef void (*Action)(void *);
@@ -31,23 +32,32 @@ static int prologue_complete(void) {
     // not unlock our added travel action while a new profile is loading.
     void *state = ((void *(*)(void))(image + 0xa65ca0))();
     unsigned stage = 0;
-    return state && memory_read((unsigned char *)state + 8, &stage, sizeof(stage)) && stage == 4;
+    if (!state || !memory_read((unsigned char *)state + 8, &stage, sizeof(stage)) || stage != 4) return 0;
+    void *world;
+    unsigned track;
+    if (!memory_read_pointer(image + 0x365ad70, &world) || !world ||
+        !memory_read((unsigned char *)world + 8, &track, sizeof(track)))
+        return 0;
+    // IsIslandIEComplete (0x8a619e) uses 5. The native reader also handles
+    // completed profiles with no remaining islandiestate record.
+    return track == 0x21e || (track == 0x225 && ((unsigned (*)(void))(image + 0xa65f60))() == 5);
 }
 
 static void read_garage_binding(void *page, int initialize) {
-    void *controller; unsigned short buttons;
+    void *controller;
+    unsigned short buttons;
     int available = autodrive_game_buttons(&controller, &buttons) == 0;
     int ready = available || binding_keyboard(BIND_RETURN_GARAGE);
-    int pressed = !ready || !autodrive_game_window_focused() || binding_down(BIND_RETURN_GARAGE,buttons);
-    if (!initialize && input_page == page && input_controller == controller && !garage_pressed &&
-        pressed && ready && autodrive_game_window_focused() &&
-        !*(void **)((unsigned char *)page + 0x2a0)) {
-        void *delegate[2] = {NULL,page};
-        request_garage_confirmation(delegate,NULL);
+    int pressed = !ready || !autodrive_game_window_focused() || binding_down(BIND_RETURN_GARAGE, buttons);
+    if (!initialize && input_page == page && input_controller == controller && !garage_pressed && pressed &&
+        ready && autodrive_game_window_focused() && !*(void **)((unsigned char *)page + 0x2a0)) {
+        void *delegate[2] = {NULL, page};
+        request_garage_confirmation(delegate, NULL);
     }
-    input_page=page;input_controller=controller;garage_pressed=pressed;
+    input_page = page;
+    input_controller = controller;
+    garage_pressed = pressed;
 }
-
 
 static struct {
     void *page, *behavior;
@@ -73,8 +83,7 @@ static int is_target_flow(void *component, const char *expected) {
         return 0;
     }
     char text[32];
-    const char *source =
-        flow.capacity >= 16 ? flow.storage.pointer : (const char *)component + 0xb0;
+    const char *source = flow.capacity >= 16 ? flow.storage.pointer : (const char *)component + 0xb0;
     return flow.length < sizeof(text) && memory_read(source, text, flow.length) &&
            memory_equal(text, expected, flow.length);
 }
@@ -85,8 +94,7 @@ static int is_island_garage(void *component) {
     ((void *(*)(void *, GameString *))(image + 0x1907b30))(component, &name);
     const char *text = name.capacity >= 16 ? name.storage.pointer : name.storage.text;
     size_t length = sizeof(suffix) - 1;
-    int matches = name.length >= length &&
-                  (name.length == length || text[name.length - length - 1] == '/') &&
+    int matches = name.length >= length && (name.length == length || text[name.length - length - 1] == '/') &&
                   memory_equal(text + name.length - length, suffix, length);
     if (name.capacity >= 16) {
         ((Action)(image + 0x31c7b0))((void *)name.storage.pointer);
@@ -100,8 +108,7 @@ static int location_island;
 static const char *waiting_reason;
 
 static void release_weak_location(GameShared value) {
-    if (value.counter &&
-        InterlockedDecrement((volatile LONG *)((unsigned char *)value.counter + 12)) == 0) {
+    if (value.counter && InterlockedDecrement((volatile LONG *)((unsigned char *)value.counter + 12)) == 0) {
         ((Action)(*(void ***)value.counter)[1])(value.counter);
     }
 }
@@ -171,11 +178,15 @@ void return_garage_tick(void) {
         log_append(".\r\n");
         return;
     }
+    if (offline_events_road_trip()) {
+        awaiting_garage = 0;
+        return;
+    }
     if (!autodrive_game_is_freeroam() || autodrive_game_is_carmeet()) {
         waiting_reason = "free-roam simulation is not ready";
         return;
     }
-    if (!prologue_complete()) {
+    if (!autodrive_game_optional_freeroam() || !prologue_complete()) {
         awaiting_garage = 0;
         log_append("GARAGE: return cancelled; prologue is not complete.\r\n");
         return;
@@ -202,10 +213,9 @@ void return_garage_tick(void) {
     if (((unsigned char (*)(void *))(image + 0x559860))(component)) {
         log_append("GARAGE: return cancelled; location flow already active.\r\n");
     } else {
-        unsigned char started = island
-                                    ? ((unsigned char (*)(void *, const char *))(image + 0x5641b0))(
-                                          component, "garage._fh2_return_island")
-                                    : ((unsigned char (*)(void *))(image + 0x564320))(component);
+        unsigned char started = island ? ((unsigned char (*)(void *, const char *))(image + 0x5641b0))(
+                                             component, "garage._fh2_return_island")
+                                       : ((unsigned char (*)(void *))(image + 0x564320))(component);
         log_append(started ? "GARAGE: native location activation accepted.\r\n"
                            : "GARAGE: native location activation declined.\r\n");
     }
@@ -228,18 +238,15 @@ static void release_localized(void *object) {
     }
 }
 
+#ifdef FH2_TWEAKS_TEST
+__declspec(dllexport) int Fh2TestGarageProgress(void) {
+    return prologue_complete();
+}
+#endif
 static int garage_is_available(void *page) {
-    void *manager;
-    GameShared context = {0};
-    if (!garage_flow_ready || !page || !*(void **)((unsigned char *)page + 0x310) ||
-        !memory_read_pointer(image + 0x34c0f40, &manager)) {
-        return 0;
-    }
-    ((void *(*)(void *, GameShared *))(image + 0x2129a0))(manager, &context);
-    int mode = -1;
-    memory_read((unsigned char *)context.object + 0x60, &mode, sizeof(mode));
-    autodrive_game_release_shared(&context);
-    return mode == 2 && !autodrive_game_is_carmeet() && prologue_complete();
+    return garage_flow_ready && page && *(void **)((unsigned char *)page + 0x310) &&
+           !offline_events_road_trip() && autodrive_game_optional_freeroam() &&
+           !autodrive_game_is_carmeet() && prologue_complete();
 }
 
 static void initialize_pause(void *page) {
@@ -250,12 +257,12 @@ static void initialize_pause(void *page) {
         pending_return.page = NULL;
     }
     ((Action)(image + 0xdc6e30))(page);
-    read_garage_binding(page,1);
+    read_garage_binding(page, 1);
     if (!garage_is_available(page)) {
         return;
     }
     void *panel = ((void *(*)(void *))(image + 0xced910))(page), *label = NULL;
-    ((MakeString)(image + 0x13fe8e0))(&label, video_options_text(image)->garage_label);
+    ((MakeString)(image + 0x13fe8e0))(&label, fh2_localized_text(image)->garage_label);
     if (panel && label) {
         ((void (*)(void *, int, void **))(image + 0xb00010))(panel, 2, &label);
         label = NULL;
@@ -301,19 +308,17 @@ static void accept_garage(GarageConfirmation *self) {
 
 static void update_pause(void *page) {
     ((Action)(image + 0xdce660))(page);
-    if (garage_is_available(page)) read_garage_binding(page,0);
+    if (garage_is_available(page)) read_garage_binding(page, 0);
     if (pending_return.page != page) {
         return;
     }
     void *behavior = *(void **)((unsigned char *)page + 0x310);
-    if (!behavior || behavior != pending_return.behavior ||
-        GetTickCount64() > pending_return.deadline) {
+    if (!behavior || behavior != pending_return.behavior || GetTickCount64() > pending_return.deadline) {
         pending_return.page = NULL;
         log_append("GARAGE: return cancelled; pause page changed or timed out.\r\n");
         return;
     }
-    if (*(void **)((unsigned char *)page + 0x2a0) ||
-        !*(unsigned char *)((unsigned char *)behavior + 0x78)) {
+    if (*(void **)((unsigned char *)page + 0x2a0) || !*(unsigned char *)((unsigned char *)behavior + 0x78)) {
         return;
     }
     pending_return.page = NULL;
@@ -325,8 +330,7 @@ static void update_pause(void *page) {
     awaiting_garage = 1;
     garage_deadline = GetTickCount64() + 10000;
     ((Action)(image + 0xdb49e0))(page);
-    log_append(
-        "GARAGE: normal pause-menu exit requested; waiting for native location activation.\r\n");
+    log_append("GARAGE: normal pause-menu exit requested; waiting for native location activation.\r\n");
 }
 
 static void *confirmation_vtable[] = {(void *)clone_confirmation, (void *)clone_confirmation,
@@ -335,8 +339,7 @@ static void *confirmation_vtable[] = {(void *)clone_confirmation, (void *)clone_
 
 static int add_button(void *buttons, int value, unsigned localized_key) {
     void *label = NULL, *button = NULL;
-    ((void **(*)(void **, const char *, unsigned))(image + 0x123a570))(&label, "HelpButtons",
-                                                                       localized_key);
+    ((void **(*)(void **, const char *, unsigned))(image + 0x123a570))(&label, "HelpButtons", localized_key);
     if (!label) {
         return 0;
     }
@@ -370,7 +373,7 @@ static unsigned char request_garage_confirmation(void *delegate, void *args) {
                    add_button(buttons, 1, *(unsigned *)(image + 0x3549c08));
     void *dialog = complete ? ((void *(*)(void *))(image + 0xce2ca0))(page) : NULL;
     if (dialog) {
-        const VideoOptionsText *text = video_options_text(image);
+        const LocalizedText *text = fh2_localized_text(image);
         void **title = (void **)((unsigned char *)dialog + 0x460);
         void **body = (void **)((unsigned char *)dialog + 0x468);
         release_object(*title);
@@ -383,8 +386,7 @@ static unsigned char request_garage_confirmation(void *delegate, void *args) {
         NativeFunction function = {{confirmation_vtable, page, dialog}, NULL};
         function.target = &function.storage;
         confirmation_page = page;
-        ((void (*)(void *, int, NativeFunction *, unsigned char))(image + 0xdd8340))(dialog, 0,
-                                                                                     &function, 1);
+        ((void (*)(void *, int, NativeFunction *, unsigned char))(image + 0xdd8340))(dialog, 0, &function, 1);
     }
     release_object(buttons);
     return 1;
@@ -392,7 +394,7 @@ static unsigned char request_garage_confirmation(void *delegate, void *args) {
 
 static unsigned char show_garage_confirmation(void *delegate, void *args) {
     if (binding_xbox(BIND_RETURN_GARAGE) != 0x4000) return 0;
-    return request_garage_confirmation(delegate,args);
+    return request_garage_confirmation(delegate, args);
 }
 
 void return_garage_resource_parsed(unsigned kind, unsigned char success) {

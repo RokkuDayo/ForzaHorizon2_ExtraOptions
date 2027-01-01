@@ -6,7 +6,7 @@
 #include <windows.h>
 
 #define MOD_NAME "Forza Horizon 2 Extra Options"
-#define MOD_VERSION "0.6.0"
+#define MOD_VERSION "0.7.0"
 #define MOD_INI_NAME L"FH2_ExtraOptions.ini"
 #define MOD_LOG_NAME L"FH2_ExtraOptions.log"
 #define GAME_EXE_NAME L"forza_durango_release_final.exe"
@@ -48,7 +48,8 @@ typedef enum {
     GROUP_ADDONS,
     GROUP_ENGINE_SWAPS,
     GROUP_LAUNCH_CONTROL,
-    GROUP_STATUS_NOTICE
+    GROUP_STATUS_NOTICE,
+    GROUP_ISLAND_FESTIVAL
 } PatchGroup;
 
 typedef struct {
@@ -76,7 +77,6 @@ typedef struct {
     int unlock_storm_island_cars;
     int disable_parental_locks;
     int reserved_profile_option;
-    int free_photo_camera;
     int unlock_treasure_map;
     int autodrive;
     int autodrive_cinematic;
@@ -101,8 +101,6 @@ typedef struct {
     int menu_turbo_interval_ms;
     int all_transmission_swaps;
     int show_playground_events;
-    int launch_control;
     int launch_control_rpm;
 } ModOptions;
 #endif
-

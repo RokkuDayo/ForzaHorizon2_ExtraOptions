@@ -26,5 +26,5 @@ int fh3_write_code(unsigned char *target, const void *bytes, size_t size);
 void fh3_addons_configure(const wchar_t *root, const wchar_t (*names)[MAX_PATH], unsigned count);
 int fh3_addons_pending(void);
 void fh3_addons_engine_audio(void (*fn)(const char *car, const char *donor, int explicit_donor));
-int fh3_addons_database(void *database); /* packages applied, or -1: discard the in-memory copy */
+int fh3_addons_database(void **connection); /* packages applied, or -1: discard the in-memory copy */
 #endif

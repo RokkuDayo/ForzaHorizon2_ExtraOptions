@@ -9,6 +9,9 @@
 
 /* Independent title profile for Fast & Furious. Never initializes FH2 settings, hooks, plugins or save
    compatibility. */
+#ifdef FH2_TWEAKS_TEST
+__declspec(dllexport)
+#endif
 int fh2ff_initialize(unsigned title_id, unsigned char *game, const wchar_t *executable,
-                  const wchar_t *directory);
+                     const wchar_t *directory);
 #endif

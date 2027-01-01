@@ -41,8 +41,9 @@ typedef struct {
 } XmlPlan;
 
 static void clear_xml_plan(XmlPlan *plan) {
-    volatile unsigned char *p=(volatile unsigned char *)plan;
-    for(size_t i=0;i<sizeof(*plan);++i)p[i]=0;
+    volatile unsigned char *p = (volatile unsigned char *)plan;
+    for (size_t i = 0; i < sizeof(*plan); ++i)
+        p[i] = 0;
 }
 
 static XmlParseFn original_xml_parse;
@@ -54,7 +55,7 @@ static int garage_enabled;
 static int return_shortcut_enabled;
 static int skip_ineligible_car_dialogue;
 static int race_dialogue_failed;
-static int spawn_at_festival;
+static int spawn_at_festival, spawn_at_meet;
 static int festival_spawn_failed;
 static int autoshow_exit_ready;
 static int autoshow_switch_pending;
@@ -81,8 +82,7 @@ static uint32_t find_first_text(const char *source, uint32_t length, const char 
     return found ? (uint32_t)(found - source) : length;
 }
 
-static int garage_plan_screen_exits(const char *block, uint32_t block_length, uint32_t start,
-                                    XmlPlan *plan) {
+static int garage_plan_screen_exits(const char *block, uint32_t block_length, uint32_t start, XmlPlan *plan) {
     plan->count = 2;
     const char *back = "<exit id=\"back\" />";
     const char *transition = "<transition id=\"car_selected\" target=\".back\" />";
@@ -95,9 +95,9 @@ static int garage_plan_screen_exits(const char *block, uint32_t block_length, ui
                          "enterback}\">") == block_length) {
         return 0;
     }
-    plan->edits[0] = (XmlEdit){start + back_exit + (uint32_t)text_length(back),
-                               start + back_exit + (uint32_t)text_length(back),
-                               "\n    <exit id=\"car_selected\" />"};
+    plan->edits[0] =
+        (XmlEdit){start + back_exit + (uint32_t)text_length(back),
+                  start + back_exit + (uint32_t)text_length(back), "\n    <exit id=\"car_selected\" />"};
     plan->edits[1] =
         (XmlEdit){start + selected_exit, start + selected_exit + (uint32_t)text_length(transition),
                   "<transition id=\"car_selected\" target=\".car_selected\" />"};
@@ -115,8 +115,8 @@ static int garage_plan_pause_transition(const char *source, uint32_t length, con
     if (start <= parent || end >= parent_end || parent_end == length) {
         return 0;
     }
-    if (find_unique_text(block, block_length,
-                         "<exit id=\"back\" target=\"pause_menu.enterback\" />") == block_length ||
+    if (find_unique_text(block, block_length, "<exit id=\"back\" target=\"pause_menu.enterback\" />") ==
+            block_length ||
         find_unique_text(block, block_length, "<exit id=\"car_view\" target=\"view_car\" />") ==
             block_length ||
         find_unique_text(source, length,
@@ -124,18 +124,16 @@ static int garage_plan_pause_transition(const char *source, uint32_t length, con
                          "state=\"global.dummy_state\">") == length) {
         return 0;
     }
-    plan->edits[0] =
-        (XmlEdit){end, end, "<exit id=\"car_selected\" target=\"_fh2_car_store\" />\n    "};
-    plan->edits[1] = (XmlEdit){end + (uint32_t)text_length(closing),
-                               end + (uint32_t)text_length(closing), car_change_flow_xml};
+    plan->edits[0] = (XmlEdit){end, end, "<exit id=\"car_selected\" target=\"_fh2_car_store\" />\n    "};
+    plan->edits[1] = (XmlEdit){end + (uint32_t)text_length(closing), end + (uint32_t)text_length(closing),
+                               car_change_flow_xml};
     /* Add a dedicated exit to both levels of the pause flow. Every original
        route still uses its original pause-snapshot cleanup. The resume
        nodes sit after a node whose exits are explicit, not after the final
        wait node where implicit fall-through would affect other routes. */
     uint32_t outer = find_unique_text(source, length, "<state id=\"pause_menu_tiled_flow\">");
-    uint32_t outer_end = outer == length
-                             ? length
-                             : find_first_text(source + outer, length - outer, "</state>") + outer;
+    uint32_t outer_end =
+        outer == length ? length : find_first_text(source + outer, length - outer, "</state>") + outer;
     const char *outer_open = "<node id=\"_pause_menu_flow\" state=\"pause_menu_flow\">";
     uint32_t outer_node = find_unique_text(source, length, outer_open);
     uint32_t outer_node_end =
@@ -144,8 +142,8 @@ static int garage_plan_pause_transition(const char *source, uint32_t length, con
             : find_first_text(source + outer_node, length - outer_node, "</node>") + outer_node;
     const char *inner_exit = "<exit id=\"exit_to_hud\" />";
     uint32_t exit_at = find_unique_text(source + parent, parent_end - parent, inner_exit) + parent;
-    if (outer == length || outer_end == length || outer_node <= outer ||
-        outer_node_end >= outer_end || exit_at == parent_end || exit_at >= start) {
+    if (outer == length || outer_end == length || outer_node <= outer || outer_node_end >= outer_end ||
+        exit_at == parent_end || exit_at >= start) {
         return 0;
     }
     const char *outer_block = source + outer_node;
@@ -154,8 +152,7 @@ static int garage_plan_pause_transition(const char *source, uint32_t length, con
                         outer_length - (uint32_t)text_length(outer_open),
                         "<node ") != outer_length - text_length(outer_open) ||
         find_unique_text(outer_block, outer_length,
-                         "<exit id=\"exit_to_hud\" target=\"_show_hud_and_continue\" />") ==
-            outer_length ||
+                         "<exit id=\"exit_to_hud\" target=\"_show_hud_and_continue\" />") == outer_length ||
         find_unique_text(outer_block, outer_length,
                          "<exit id=\"exit_behind_loading_screen\" "
                          "target=\"_disable_mixer_snapshot\" />") == outer_length ||
@@ -170,12 +167,11 @@ static int garage_plan_pause_transition(const char *source, uint32_t length, con
                                "<exit id=\"_fh2_car_resumed\" target=\"_fh2_car_hud\" />\n    "};
     outer_node_end += (uint32_t)text_length("</node>");
     plan->edits[4] = (XmlEdit){outer_node_end, outer_node_end, car_change_resume_xml};
-    plan->edits[5] =
-        (XmlEdit){parent_end + (uint32_t)text_length("</state>"),
-                  parent_end + (uint32_t)text_length("</state>"),
-                  "\n  <state id=\"_fh2_car_store_road\"><behavior id=\"StoreCarPosition\" "
-                  "entity_id=\"_fh2_car_road\" locator_name=\"\" "
-                  "restore_facing_next_event=\"false\" /></state>\n"};
+    plan->edits[5] = (XmlEdit){parent_end + (uint32_t)text_length("</state>"),
+                               parent_end + (uint32_t)text_length("</state>"),
+                               "\n  <state id=\"_fh2_car_store_road\"><behavior id=\"StoreCarPosition\" "
+                               "entity_id=\"_fh2_car_road\" locator_name=\"\" "
+                               "restore_facing_next_event=\"false\" /></state>\n"};
     plan->count = 6;
     return 1;
 }
@@ -195,8 +191,7 @@ static int garage_finalize_edit_plan(XmlPlan *plan, uint32_t length) {
         if (i && plan->edits[i - 1].end > plan->edits[i].begin) {
             return 0;
         }
-        total += (uint32_t)text_length(plan->edits[i].text) -
-                 (plan->edits[i].end - plan->edits[i].begin);
+        total += (uint32_t)text_length(plan->edits[i].text) - (plan->edits[i].end - plan->edits[i].begin);
     }
     if (total > XML_MAX_SIZE) {
         return 0;
@@ -225,28 +220,26 @@ static void plan_autoshow_exit(const char *source, uint32_t length, uint32_t aft
         uint32_t block_end = start + find_first_text(source + start, end - start, "</node>");
         uint32_t at = start + find_unique_text(source + start, block_end - start, exit);
         if (block_end == end || at == block_end) return;
-        exits[i] = (XmlEdit){
-            at, at + (uint32_t)text_length(exit),
-            "<exit id=\"continue\" target=\"_fh2_autoshow_purchased\" />"};
+        exits[i] = (XmlEdit){at, at + (uint32_t)text_length(exit),
+                             "<exit id=\"continue\" target=\"_fh2_autoshow_purchased\" />"};
     }
     for (unsigned i = 0; i < ARRAY_COUNT(exits); ++i)
         plan->edits[plan->count++] = exits[i];
     /* Append after the reload nodes. Their last exit is explicit. */
-    plan->edits[plan->count++] = (XmlEdit){
-        after_reload_nodes, after_reload_nodes,
-        "<node id=\"_fh2_autoshow_purchased\" state=\"_fh2_autoshow_switch_ready\">"
-        "<exit id=\"yes\" target=\"_fh2_car_store\" />"
-        "<exit id=\"no\" target=\"pause_menu.enterback\" />"
-        "</node>\n    "};
+    plan->edits[plan->count++] =
+        (XmlEdit){after_reload_nodes, after_reload_nodes,
+                  "<node id=\"_fh2_autoshow_purchased\" state=\"_fh2_autoshow_switch_ready\">"
+                  "<exit id=\"yes\" target=\"_fh2_car_store\" />"
+                  "<exit id=\"no\" target=\"pause_menu.enterback\" />"
+                  "</node>\n    "};
     end += (uint32_t)text_length("</state>");
-    plan->edits[plan->count++] = (XmlEdit){
-        end, end,
-        "\n  <state id=\"_fh2_autoshow_switch_ready\">"
-        "<entry target=\".\" /><exit id=\"yes\" /><exit id=\"no\" />"
-        "<behavior id=\"IsShowcaseEvent\" event=\"-145\">"
-        "<transition id=\"yes\" target=\".yes\" />"
-        "<transition id=\"no\" target=\".no\" />"
-        "</behavior></state>\n"};
+    plan->edits[plan->count++] = (XmlEdit){end, end,
+                                           "\n  <state id=\"_fh2_autoshow_switch_ready\">"
+                                           "<entry target=\".\" /><exit id=\"yes\" /><exit id=\"no\" />"
+                                           "<behavior id=\"IsShowcaseEvent\" event=\"-145\">"
+                                           "<transition id=\"yes\" target=\".yes\" />"
+                                           "<transition id=\"no\" target=\".no\" />"
+                                           "</behavior></state>\n"};
 }
 
 static int plan_ineligible_car_dialogue(const char *source, uint32_t length, XmlPlan *plan) {
@@ -254,20 +247,17 @@ static int plan_ineligible_car_dialogue(const char *source, uint32_t length, Xml
                           "target=\"IneligibleCar\" blockui=\"true\">";
     uint32_t parent = find_unique_text(source, length, "<state id=\"offline_race_entry_flow\">");
     uint32_t parent_end =
-        parent == length ? length
-                         : find_first_text(source + parent, length - parent, "</state>") + parent;
+        parent == length ? length : find_first_text(source + parent, length - parent, "</state>") + parent;
     uint32_t start = find_unique_text(source, length, opening);
-    uint32_t end = start == length
-                       ? length
-                       : find_first_text(source + start, length - start, "</node>") + start;
+    uint32_t end =
+        start == length ? length : find_first_text(source + start, length - start, "</node>") + start;
     if (parent == length || parent_end == length || start <= parent || end >= parent_end ||
-        find_unique_text(source + start, end - start,
-                         "<exit target=\"prepare_for_car_screen\" />") == end - start ||
+        find_unique_text(source + start, end - start, "<exit target=\"prepare_for_car_screen\" />") ==
+            end - start ||
         find_first_text(source + start + text_length(opening), end - start - text_length(opening),
                         "<node ") != end - start - text_length(opening) ||
         find_unique_text(source + parent, parent_end - parent,
-                         "<exit id=\"no\" target=\"play_car_ineligible_vo\" />") ==
-            parent_end - parent ||
+                         "<exit id=\"no\" target=\"play_car_ineligible_vo\" />") == parent_end - parent ||
         find_unique_text(source + parent, parent_end - parent,
                          "<node id=\"prepare_for_car_screen\" "
                          "state=\"prepare_for_car_screen\" />") == parent_end - parent) {
@@ -293,8 +283,8 @@ static int plan_festival_spawn(const char *source, uint32_t length, XmlPlan *pla
     uint32_t size = end - start;
     uint32_t setup = find_unique_text(block, size, "<node state=\"setup_free_roam_offline\" />");
     uint32_t place = find_unique_text(block, size, placement);
-    uint32_t stream = find_unique_text(
-        block, size, "<node state=\"global.wait_for_streaming_around_local_human_car\" />");
+    uint32_t stream =
+        find_unique_text(block, size, "<node state=\"global.wait_for_streaming_around_local_human_car\" />");
     if (place == size || stream == size || setup >= place || place >= stream ||
         find_first_text(block, size, "<state ") != 0 ||
         find_first_text(block + 1, size - 1, "<state ") != size - 1) {
@@ -302,15 +292,14 @@ static int plan_festival_spawn(const char *source, uint32_t length, XmlPlan *pla
     }
     plan->count = 1;
     plan->edits[0] = (XmlEdit){start + place, start + place + (uint32_t)text_length(placement),
-                               festival_boot_placement_xml};
+                               spawn_at_meet ? meet_boot_placement_xml : festival_boot_placement_xml};
     return garage_finalize_edit_plan(plan, length);
 }
 
 static int frontend_plan_xml_edits(const char *source, uint32_t length, unsigned resource_kind,
                                    XmlPlan *plan) {
     if (!source || !length || length > XML_MAX_SIZE ||
-        (resource_kind != FRONTEND_RESOURCE_UI_SCREENS &&
-         resource_kind != FRONTEND_RESOURCE_PAUSE_FLOW &&
+        (resource_kind != FRONTEND_RESOURCE_UI_SCREENS && resource_kind != FRONTEND_RESOURCE_PAUSE_FLOW &&
          resource_kind != FRONTEND_RESOURCE_RACE_ACTIVATION &&
          resource_kind != FRONTEND_RESOURCE_FREE_ROAM_START)) {
         return 0;
@@ -354,10 +343,10 @@ static int frontend_plan_xml_edits(const char *source, uint32_t length, unsigned
         return 0;
     }
 
-    int planned = resource_kind == FRONTEND_RESOURCE_UI_SCREENS
-                      ? garage_plan_screen_exits(block, block_length, start, plan)
-                      : garage_plan_pause_transition(source, length, block, block_length, start,
-                                                     end, closing, plan);
+    int planned =
+        resource_kind == FRONTEND_RESOURCE_UI_SCREENS
+            ? garage_plan_screen_exits(block, block_length, start, plan)
+            : garage_plan_pause_transition(source, length, block, block_length, start, end, closing, plan);
     if (planned && resource_kind == FRONTEND_RESOURCE_PAUSE_FLOW)
         plan_autoshow_exit(source, length, end + (uint32_t)text_length(closing), plan);
     return planned && garage_finalize_edit_plan(plan, length);
@@ -399,8 +388,7 @@ static void garage_disable_action_on_failure(const char *message) {
 
 static unsigned frontend_identify_resource(const unsigned char *resource) {
     const char *name = (const char *)(resource + 0xb8);
-    size_t length = *(const size_t *)(resource + 0xc8),
-           capacity = *(const size_t *)(resource + 0xd0);
+    size_t length = *(const size_t *)(resource + 0xc8), capacity = *(const size_t *)(resource + 0xd0);
     if (!length || length > 4096 || capacity < length) {
         return 0;
     }
@@ -416,8 +404,9 @@ static unsigned frontend_identify_resource(const unsigned char *resource) {
             start = i + 1;
         }
     }
-    const char *names[] = {"ui_screens.xml", "pause.xml", "race_trigger_activation.xml",
-                           "free_roam_start.xml", "garage.xml", "race_flow.xml", "post_race_flow.xml"};
+    const char *names[] = {"ui_screens.xml",      "pause.xml",  "race_trigger_activation.xml",
+                           "free_roam_start.xml", "garage.xml", "race_flow.xml",
+                           "post_race_flow.xml"};
     for (unsigned kind = 1; kind <= ARRAY_COUNT(names); ++kind) {
         const char *expected = names[kind - 1];
         size_t n = text_length(expected);
@@ -461,22 +450,21 @@ static int return_garage_plan(const char *source, uint32_t length, unsigned kind
     }
     clear_xml_plan(plan);
     uint32_t at = find_unique_text(source, length, "</stategroup>");
-    if (at == length ||
-        find_unique_text(source, length, "<state id=\"root_festival\">") == length) {
+    if (at == length || find_unique_text(source, length, "<state id=\"root_festival\">") == length) {
         return 0;
     }
     // The native entry has already faded to black. Its looping camera establishes
     // the frontend streaming focus; don't reveal the car until those zones load.
-    uint32_t pre = find_unique_text(source,length,"<state id=\"pre_functional_location\">");
-    if(pre==length)return 0;
-    uint32_t pre_end=pre+find_first_text(source+pre,length-pre,"</state>");
-    const char *camera="<node state=\"load_and_start_looping_cutscene\" />";
-    uint32_t camera_at=pre+find_unique_text(source+pre,pre_end-pre,camera);
-    if(pre_end>=length || camera_at>=pre_end)return 0;
-    uint32_t ready_at=camera_at+(uint32_t)text_length(camera);
-    plan->edits[plan->count++] = (XmlEdit){ready_at,ready_at,
-        "<node state=\"global.wait_one_frame\" />"
-        "<node state=\"global.wait_for_streaming\" />"};
+    uint32_t pre = find_unique_text(source, length, "<state id=\"pre_functional_location\">");
+    if (pre == length) return 0;
+    uint32_t pre_end = pre + find_first_text(source + pre, length - pre, "</state>");
+    const char *camera = "<node state=\"load_and_start_looping_cutscene\" />";
+    uint32_t camera_at = pre + find_unique_text(source + pre, pre_end - pre, camera);
+    if (pre_end >= length || camera_at >= pre_end) return 0;
+    uint32_t ready_at = camera_at + (uint32_t)text_length(camera);
+    plan->edits[plan->count++] = (XmlEdit){ready_at, ready_at,
+                                           "<node state=\"global.wait_one_frame\" />"
+                                           "<node state=\"global.wait_for_streaming\" />"};
     plan->edits[plan->count++] = (XmlEdit){at, at, return_garage_flow_xml};
     return garage_finalize_edit_plan(plan, length);
 }
@@ -512,20 +500,18 @@ static int showroom_photo_transform(unsigned char *resource, unsigned kind) {
     if (!source || !length || length > XML_MAX_SIZE || text_find(source, length, "_fh2_photo")) {
         return 0;
     }
-    const char *states[] = {"<state id=\"show_view_car\">",
-                            "<state id=\"show_view_car_from_pause\">",
-                            "<state id=\"car_color_select\">",
-                            "<state id=\"show_car_meet_car_details\">"};
+    const char *states[] = {"<state id=\"show_view_car\">", "<state id=\"show_view_car_from_pause\">",
+                            "<state id=\"car_color_select\">", "<state id=\"show_car_meet_car_details\">"};
     const char *pages[] = {"<state id=\"_fh2_show_view_car\"><entry target=\".\" />"
                            "<exit id=\"_fh2_photo\" />",
                            "<state id=\"_fh2_show_view_car_from_pause\"><entry target=\".\" />"
                            "<exit id=\"_fh2_photo\" />",
                            "<state id=\"_fh2_car_color_select\"><entry target=\".\" />"
                            "<exit id=\"_fh2_photo\" />",
-                            "<state id=\"_fh2_show_car_meet_car_details\"><entry target=\".\" /><exit id=\"_fh2_photo\" />"};
+                           "<state id=\"_fh2_show_car_meet_car_details\"><entry target=\".\" />"
+                           "<exit id=\"_fh2_photo\" />"};
     const char entry[] = "<entry target=\".\" />";
-    const char *behaviors[] = {"<behavior id=\"UIPageCarView\">",
-                               "<behavior id=\"UIPageCarViewPauseMenu\">",
+    const char *behaviors[] = {"<behavior id=\"UIPageCarView\">", "<behavior id=\"UIPageCarViewPauseMenu\">",
                                "<behavior id=\"UIPageCarColorSelect\">",
                                "<behavior id=\"UIPageCarMeetCarDetails\">"};
     const char *reload[] = {"<behavior id=\"UIPageCarView\" force_reload=\"true\">",
@@ -533,7 +519,8 @@ static int showroom_photo_transform(unsigned char *resource, unsigned kind) {
                             "<behavior id=\"UIPageCarColorSelect\" force_reload=\"true\">",
                             "<behavior id=\"UIPageCarMeetCarDetails\" force_reload=\"true\">"};
     const char transition[] = "<transition id=\"_fh2_photo\" target=\"._fh2_photo\" />";
-    XmlPlan plan; clear_xml_plan(&plan);
+    XmlPlan plan;
+    clear_xml_plan(&plan);
     for (unsigned i = 0; i < ARRAY_COUNT(states); ++i) {
         uint32_t start = find_unique_text(source, length, states[i]);
         if (start == length) {
@@ -551,12 +538,19 @@ static int showroom_photo_transform(unsigned char *resource, unsigned kind) {
         if (behavior == end) {
             return 0;
         }
+        // Keep the focus wrapper alive across the page swap, but let the
+        // details page itself unload and rebuild its camera and help bar.
+        if (i == 3) {
+            const char focus[] = "<behavior id=\"SetFocusCarInAutovistaWrapper\" />";
+            uint32_t at = start + find_unique_text(source + start, opening - start, focus);
+            if (at == opening) return 0;
+            plan.edits[plan.count++] = (XmlEdit){at, at + (uint32_t)text_length(focus), ""};
+        }
         uint32_t entry_at = start + find_unique_text(source + start, opening - start, entry);
         if (entry_at == opening) {
             return 0;
         }
-        plan.edits[plan.count++] =
-            (XmlEdit){start, entry_at + (uint32_t)text_length(entry), pages[i]};
+        plan.edits[plan.count++] = (XmlEdit){start, entry_at + (uint32_t)text_length(entry), pages[i]};
         plan.edits[plan.count++] =
             (XmlEdit){opening, opening + (uint32_t)text_length(behaviors[i]), reload[i]};
         plan.edits[plan.count++] = (XmlEdit){behavior, behavior, transition};
@@ -589,7 +583,8 @@ static int offline_career_transform(unsigned char *resource, unsigned kind) {
     if (!source || !length || length > XML_MAX_SIZE || text_find(source, length, "_fh2_career_")) {
         return 0;
     }
-    XmlPlan plan; clear_xml_plan(&plan);
+    XmlPlan plan;
+    clear_xml_plan(&plan);
     for (unsigned i = 0; i < ARRAY_COUNT(offline_career_fallbacks); ++i) {
         const OfflineCareerFallback *rule = &offline_career_fallbacks[i];
         if (kind != rule->kind) continue;
@@ -599,7 +594,8 @@ static int offline_career_transform(unsigned char *resource, unsigned kind) {
         if (end == length) return 0;
         uint32_t node = start + find_unique_text(source + start, end - start, rule->node);
         if (node == end) return 0;
-        plan.edits[plan.count++] = (XmlEdit){node, node + (uint32_t)text_length(rule->node), rule->replacement};
+        plan.edits[plan.count++] =
+            (XmlEdit){node, node + (uint32_t)text_length(rule->node), rule->replacement};
     }
     if (!garage_finalize_edit_plan(&plan, length)) return 0;
     char *replacement = game_alloc((size_t)plan.length + 1);
@@ -614,11 +610,14 @@ static int offline_career_transform(unsigned char *resource, unsigned kind) {
 static unsigned char frontend_parse_resource_hook(void *game_resource) {
     unsigned char *resource = game_resource;
     unsigned resource_kind = frontend_identify_resource(resource);
+    static LONG frontend_logged;
+    if (resource_kind && !InterlockedExchange(&frontend_logged, 1))
+        log_append(EO_LOG_SECTION("FRONTEND"));
     int race_dialogue = resource_kind == FRONTEND_RESOURCE_RACE_ACTIVATION;
     int festival = resource_kind == FRONTEND_RESOURCE_FREE_ROAM_START;
-    int enabled = festival                                    ? spawn_at_festival
-                  : race_dialogue                             ? skip_ineligible_car_dialogue
-                  : resource_kind >= FRONTEND_RESOURCE_GARAGE ? 0
+    int enabled = festival                                        ? (spawn_at_festival || spawn_at_meet)
+                  : race_dialogue                                 ? skip_ineligible_car_dialogue
+                  : resource_kind >= FRONTEND_RESOURCE_GARAGE     ? 0
                   : resource_kind == FRONTEND_RESOURCE_PAUSE_FLOW ? return_shortcut_enabled
                                                                   : garage_enabled;
     int failed = __atomic_load_n(festival        ? &festival_spawn_failed
@@ -640,13 +639,12 @@ static unsigned char frontend_parse_resource_hook(void *game_resource) {
         } else {
             char *replacement = game_alloc((size_t)plan.length + 1);
             if (!replacement) {
-                report_xml_failure(
-                    resource_kind,
-                    "GARAGE: menu-flow allocation failed; car reload unavailable.\r\n",
-                    "FRONTEND: race-flow allocation failed; ineligible-car dialogue "
-                    "unchanged.\r\n",
-                    "STARTUP: cold-boot allocation failed; festival override "
-                    "disabled.\r\n");
+                report_xml_failure(resource_kind,
+                                   "GARAGE: menu-flow allocation failed; car reload unavailable.\r\n",
+                                   "FRONTEND: race-flow allocation failed; ineligible-car dialogue "
+                                   "unchanged.\r\n",
+                                   "STARTUP: cold-boot allocation failed; festival override "
+                                   "disabled.\r\n");
             } else {
                 frontend_apply_xml_edits(*buffer, *length, &plan, replacement);
                 char *original_buffer = *buffer;
@@ -656,55 +654,42 @@ static unsigned char frontend_parse_resource_hook(void *game_resource) {
                 if (resource_kind == FRONTEND_RESOURCE_PAUSE_FLOW)
                     autoshow_ready = text_find(replacement, plan.length,
                                                "<state id=\"_fh2_autoshow_switch_ready\">") != NULL;
-                log_append(festival        ? "STARTUP: mainland festival placement added to "
-                                             "cold-boot flow.\r\n"
-                           : race_dialogue ? "FRONTEND: blocking IneligibleCar "
-                                             "dialogue skipped in memory.\r\n"
+                log_append(festival ? "STARTUP: spawn flow patched.\r\n"
+                           : race_dialogue ? "FRONTEND: race dialogue patched.\r\n"
                            : resource_kind == FRONTEND_RESOURCE_UI_SCREENS
-                               ? "GARAGE: ui_screens.xml car_selected exit patched in "
-                                 "memory.\r\n"
-                               : "GARAGE: pause.xml car reload/resume sequence patched "
-                                 "in memory.\r\n");
-                if (resource_kind == FRONTEND_RESOURCE_PAUSE_FLOW) {
-                    log_append("GARAGE: loading screen and fast-travel arrival animation "
-                               "enabled.\r\n");
-                }
-                if (resource_kind == FRONTEND_RESOURCE_PAUSE_FLOW) {
-                    log_append("GARAGE: transition input locks balanced; loading radio "
-                               "resumed.\r\n");
-                }
-                if (resource_kind == FRONTEND_RESOURCE_PAUSE_FLOW) {
-                    log_append("GARAGE: direct audio handoff; world-streaming and LOD0 waits "
-                               "removed.\r\n");
-                }
+                               ? "GARAGE: car selection patched.\r\n"
+                               : "GARAGE: pause reload patched.\r\n");
             }
         }
     }
     int return_garage_ready = return_garage_transform(resource, resource_kind);
     int photo_ready = showroom_photo_transform(resource, resource_kind);
-    int events_ready = resource_kind == FRONTEND_RESOURCE_RACE_ACTIVATION ? offline_events_transform(resource) : 0;
+    int events_ready =
+        resource_kind == FRONTEND_RESOURCE_RACE_ACTIVATION ? offline_events_transform(resource) : 0;
     int showcases_ready = custom_showcases_transform(resource, resource_kind);
     int career_ready = offline_career_transform(resource, resource_kind);
     unsigned char result = original_xml_parse(resource);
-    if (resource_kind == FRONTEND_RESOURCE_PAUSE_FLOW)
-        autoshow_exit_ready = result && autoshow_ready;
+    if (resource_kind == FRONTEND_RESOURCE_PAUSE_FLOW) autoshow_exit_ready = result && autoshow_ready;
     if (resource_kind == FRONTEND_RESOURCE_RACE_FLOW) {
         custom_showcases_resource_parsed(resource_kind, result && showcases_ready);
     }
     if (resource_kind >= FRONTEND_RESOURCE_RACE_FLOW) {
         if (!result || !career_ready) offline_events_resource_parsed(0);
-        log_append(result && career_ready ? "EVENTS: standalone race career fallbacks ready.\r\n" : "EVENTS: unsupported race lifecycle; offline event points disabled.\r\n");
+        log_append(result && career_ready
+                       ? "EVENTS: standalone race career fallbacks ready.\r\n"
+                       : "EVENTS: unsupported race lifecycle; offline event points disabled.\r\n");
     }
     if (resource_kind == FRONTEND_RESOURCE_RACE_ACTIVATION) {
         offline_events_resource_parsed(result && events_ready);
         custom_showcases_resource_parsed(resource_kind, result && showcases_ready);
-        log_append(result && events_ready ? "EVENTS: offline race setup flow ready.\r\n" : "EVENTS: unsupported race flow; offline event points disabled.\r\n");
+        log_append(result && events_ready
+                       ? "EVENTS: offline race setup flow ready.\r\n"
+                       : "EVENTS: unsupported race flow; offline event points disabled.\r\n");
     }
     if (resource_kind == FRONTEND_RESOURCE_UI_SCREENS) {
         showroom_photo_resource_parsed(result && photo_ready);
-        log_append(result && photo_ready
-                       ? "SHOWROOM: Photo Mode preview transitions ready.\r\n"
-                       : "SHOWROOM: Photo Mode shortcut disabled; unsupported flow.\r\n");
+        log_append(result && photo_ready ? "SHOWROOM: Photo Mode preview transitions ready.\r\n"
+                                         : "SHOWROOM: Photo Mode shortcut disabled; unsupported flow.\r\n");
     }
     if (resource_kind == FRONTEND_RESOURCE_GARAGE) {
         return_garage_resource_parsed(resource_kind, result && return_garage_ready);
@@ -713,8 +698,7 @@ static unsigned char frontend_parse_resource_hook(void *game_resource) {
         }
     }
     if (resource_kind && enabled && !result) {
-        report_xml_failure(resource_kind,
-                           "GARAGE: original XML parser failed; car reload unavailable.\r\n",
+        report_xml_failure(resource_kind, "GARAGE: original XML parser failed; car reload unavailable.\r\n",
                            "FRONTEND: original race-flow XML parser failed.\r\n",
                            "STARTUP: original cold-boot XML parser failed; override "
                            "disabled.\r\n");
@@ -739,10 +723,16 @@ PatchDefinition garage_hook_patch = {XML_PARSE_SLOT_RVA,
 
 static unsigned char autoshow_original[8], autoshow_target[8];
 static const unsigned char *const autoshow_accepted[] = {autoshow_original, autoshow_target};
-PatchDefinition autoshow_exit_hook_patch = {
-    AUTOSHOW_EXIT_YES_SLOT_RVA, 0, 8, GROUP_FRONTEND_XML, "autoshow_purchase_exit",
-    autoshow_original, autoshow_target, autoshow_target, autoshow_accepted, 2
-};
+PatchDefinition autoshow_exit_hook_patch = {AUTOSHOW_EXIT_YES_SLOT_RVA,
+                                            0,
+                                            8,
+                                            GROUP_FRONTEND_XML,
+                                            "autoshow_purchase_exit",
+                                            autoshow_original,
+                                            autoshow_target,
+                                            autoshow_target,
+                                            autoshow_accepted,
+                                            2};
 
 static void autoshow_exit_yes(void *callback) {
     unsigned char *base = garage_game_image;
@@ -796,6 +786,7 @@ void garage_commit_options(const ModOptions *options) {
     garage_enabled = options->garage_from_pause;
     return_shortcut_enabled = options->enabled;
     skip_ineligible_car_dialogue = options->skip_ineligible_car_dialogue;
+    spawn_at_meet = options->skip_car_meet_on_startup && !options->spawn_at_festival;
     spawn_at_festival = options->spawn_at_festival && options->skip_car_meet_on_startup;
 }
 
@@ -803,9 +794,8 @@ void *garage_callback_address(void) {
     return (void *)frontend_parse_resource_hook;
 }
 #ifdef FH2_TWEAKS_TEST
-__declspec(dllexport) uint32_t Fh2TestReturnGarageXml(const char *source, uint32_t length,
-                                                      unsigned kind, char *output,
-                                                      uint32_t capacity) {
+__declspec(dllexport) uint32_t Fh2TestReturnGarageXml(const char *source, uint32_t length, unsigned kind,
+                                                      char *output, uint32_t capacity) {
     XmlPlan plan;
     if (!return_garage_plan(source, length, kind, &plan) || !output || capacity <= plan.length) {
         return 0;
@@ -818,11 +808,13 @@ __declspec(dllexport) void *Fh2TestXmlHookAddress(void) {
     return (void *)frontend_parse_resource_hook;
 }
 
-__declspec(dllexport) uint32_t Fh2TestXmlTransform(const char *input, uint32_t length,
-                                                   unsigned kind, char *output, uint32_t capacity) {
+__declspec(dllexport) void Fh2TestMeetSpawn(int enabled) {
+    spawn_at_meet = enabled;
+}
+__declspec(dllexport) uint32_t Fh2TestXmlTransform(const char *input, uint32_t length, unsigned kind,
+                                                   char *output, uint32_t capacity) {
     XmlPlan plan;
-    if (!frontend_plan_xml_edits(input, length, kind, &plan) || !output ||
-        capacity <= plan.length) {
+    if (!frontend_plan_xml_edits(input, length, kind, &plan) || !output || capacity <= plan.length) {
         return 0;
     }
     frontend_apply_xml_edits(input, length, &plan, output);

@@ -7,8 +7,7 @@ static const char offline_event_dispatch[] =
     "  <node id=\"_online\" state=\"_fh2_online_activation\"><exit target=\".exit\"/></node>\n"
     "  <node id=\"_offline\" state=\"_fh2_offline_activation\"><exit target=\".exit\"/></node>\n"
     "</state>\n"
-    "<state id=\"_fh2_online_activation\">\n"
-    ;
+    "<state id=\"_fh2_online_activation\">\n";
 static const char offline_event_flow[] =
     "<state id=\"_fh2_offline_options\">\n"
     "  <entry target=\".\"/>\n"
@@ -55,5 +54,4 @@ static const char offline_event_flow[] =
     "  <node id=\"_reload\" state=\"wrap_reload_player_car\"/>\n"
     "  <node state=\"global.resolve_cutscene\" cutscene_component_id=\"car_loading_cutscene\"><exit target=\"_prepare\"/></node>\n"
     "  <node id=\"_buy_car\" state=\"race_sign_up_buy_car\"><exit id=\"continue\" target=\"_reload\"/><exit id=\"back\" target=\"_choose_car\"/></node>\n"
-    "</state>\n"
-    ;
+    "</state>\n";

@@ -11,14 +11,14 @@ typedef struct {
         {2, VK_F2}, {0, VK_ESCAPE}, {0x80, 0}, {0x80, 0}, {4, 0}, {8, 0}, {1, 0}, {1, 0},          \
             {0x20, 0}, {0x4000, 0}, {                                                              \
             0x20, VK_TAB                                                                           \
-        }, {0, VK_F1}, {0x8000, VK_TAB}, {0x4000, 0}, {0x30000, 0}                                                                \
+        }, {0, VK_F1}, {0x8000, VK_TAB}, {0x4000, 0}, {0, 0}                                                                \
     }
 static const Binding defaults[BIND_COUNT] = DEFAULT_BINDINGS;
 static Binding bindings[BIND_COUNT] = DEFAULT_BINDINGS;
 static const char *const actions[BIND_COUNT] = {
     "Autodrive",     "CancelAutodrive", "Headlights",        "Roof",
     "SignalLeft",    "SignalRight",     "Hazards",           "PhotoMode",
-    "ShowroomPhoto", "ReturnToGarage",  "JumpToManufacturer", "ToggleUI", "RimJumpToManufacturer", "CarMeetPhoto",
+    "ShowroomPhoto", "ReturnToGarage",  "JumpToFeature", "ToggleUI", "RimJumpToFeature", "CarMeetPhoto",
     "LaunchControl"};
 
 typedef struct {
@@ -75,7 +75,7 @@ static int named_value(const InputName *names, size_t count, const char *text, u
     return 0;
 }
 
-static int keyboard_value(const char *text, unsigned *value) {
+int binding_parse_keyboard(const char *text, unsigned *value) {
     size_t length = text_length(text);
     if (named_value(keys, ARRAY_COUNT(keys), text, value)) {
         return 1;
@@ -124,7 +124,7 @@ static int keyboard_value(const char *text, unsigned *value) {
     return 0;
 }
 
-static int xbox_value(const char *text, unsigned *value) {
+int binding_parse_xbox(const char *text, unsigned *value) {
     char token[32];
     unsigned result = 0;
     for (;;) {
@@ -161,6 +161,11 @@ static int xbox_value(const char *text, unsigned *value) {
 }
 
 int bindings_parse(const char *key, const char *value) {
+    // Keep existing custom bindings when upgrading older INIs.
+    if (text_equal_ignore_case(key,"JumpToManufacturerXbox")) key="JumpToFeatureXbox";
+    else if (text_equal_ignore_case(key,"JumpToManufacturerKeyboard")) key="JumpToFeatureKeyboard";
+    else if (text_equal_ignore_case(key,"RimJumpToManufacturerXbox")) key="RimJumpToFeatureXbox";
+    else if (text_equal_ignore_case(key,"RimJumpToManufacturerKeyboard")) key="RimJumpToFeatureKeyboard";
     for (unsigned i = 0; i < BIND_COUNT; ++i) {
         size_t length = text_length(actions[i]);
         char name[48];
@@ -168,7 +173,7 @@ int bindings_parse(const char *key, const char *value) {
         memory_copy(name + length, "Xbox", 5);
         unsigned parsed;
         if (text_equal_ignore_case(key, name)) {
-            if (!xbox_value(value, &parsed)) {
+            if (!binding_parse_xbox(value, &parsed)) {
                 return 0;
             }
             bindings[i].xbox = parsed;
@@ -176,7 +181,7 @@ int bindings_parse(const char *key, const char *value) {
         }
         memory_copy(name + length, "Keyboard", 9);
         if (text_equal_ignore_case(key, name)) {
-            if (!keyboard_value(value, &parsed)) {
+            if (!binding_parse_keyboard(value, &parsed)) {
                 return 0;
             }
             bindings[i].keyboard = parsed;

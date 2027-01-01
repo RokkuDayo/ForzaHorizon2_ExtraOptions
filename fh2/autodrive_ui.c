@@ -38,9 +38,8 @@ __declspec(noinline) void autodrive_ui_draw(void *application, void *screen, voi
     uintptr_t caller = (uintptr_t)__builtin_return_address(0) - (uintptr_t)game_image;
     unsigned char *root = *(unsigned char **)screen;
     // Keep UserInterface's render-to-texture passes for in-world displays.
-    if (!InterlockedCompareExchange(&rendering_disabled, 0, 0) ||
-        caller == 0x14216af || caller == 0x1421bc8 || caller == 0x1422bdf ||
-        (root && *(void **)root == game_image + 0x2de8380)) {
+    if (!InterlockedCompareExchange(&rendering_disabled, 0, 0) || caller == 0x14216af ||
+        caller == 0x1421bc8 || caller == 0x1422bdf || (root && *(void **)root == game_image + 0x2de8380)) {
         ((DrawScreenFn)(game_image + 0x15b51a0))(application, screen, transform);
         return;
     }

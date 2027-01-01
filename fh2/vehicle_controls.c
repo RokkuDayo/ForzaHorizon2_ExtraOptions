@@ -74,13 +74,7 @@ static struct {
 
 static void *car_meet_car, *car_meet_animation;
 
-typedef enum {
-    ROOF_FADE_IDLE,
-    ROOF_FADE_OUT,
-    ROOF_COVERED,
-    ROOF_FADE_IN,
-    ROOF_MEET_CLOSE
-} RoofFadePhase;
+typedef enum { ROOF_FADE_IDLE, ROOF_FADE_OUT, ROOF_COVERED, ROOF_FADE_IN, ROOF_MEET_CLOSE } RoofFadePhase;
 
 static struct {
     RoofFadePhase phase;
@@ -169,7 +163,7 @@ static void toggle_headlights(void *car) {
     headlights.animation = animation;
     headlights.active = 1;
     headlights.enabled = enabled;
-    headlight_beams_set_car(car,enabled);
+    headlight_beams_set_car(car, enabled);
     ((HeadlightSetter)(game_image + 0xf74ef0))(car, enabled);
     ((HeadlightSetter)(game_image + 0xf74ee0))(car, 1);
 }
@@ -180,8 +174,8 @@ static int car_is_stationary(void *car) {
     uintptr_t getter;
     if (!memory_read_pointer(target, &target_vtable) || target_vtable != game_image + 0x2c5ce28 ||
         !memory_read((unsigned char *)target_vtable + 0x10, &getter, sizeof(getter)) ||
-        getter != (uintptr_t)game_image + 0xf646b0 ||
-        !memory_read_pointer(target + 0x4be8, &body) || !memory_read_pointer(body, &vtable) ||
+        getter != (uintptr_t)game_image + 0xf646b0 || !memory_read_pointer(target + 0x4be8, &body) ||
+        !memory_read_pointer(body, &vtable) ||
         !memory_read((unsigned char *)vtable + 0x288, &getter, sizeof(getter)) ||
         getter < (uintptr_t)game_image + 0x1000 || getter >= (uintptr_t)game_image + 0x1dcc000) {
         return 0;
@@ -211,54 +205,75 @@ static void *car_animation(void *car) {
 // Refresh only the native light-expression/material packet, not the vehicle or
 // physics update. Give light fades a single settling tick so they do not remain
 // at the pre-photo intensity while the simulation is frozen.
-static void refresh_photo_lights(void *car){
-    void *presentation,*vtable,*controllers,*first;uintptr_t publish;
-    if(!memory_read_pointer((unsigned char *)car+0x4d38,&presentation) ||
-       !memory_read_pointer(presentation,&vtable) ||
-       !memory_read((unsigned char *)vtable+0x250,&publish,sizeof(publish)) ||
-       publish<(uintptr_t)game_image+0x1000 || publish>=(uintptr_t)game_image+0x1dcc000 ||
-       !memory_read_pointer((unsigned char *)car+0x51c0,&controllers) ||
-       !memory_read_pointer(controllers,&first))return;
-    ((void (*)(void *,float))(game_image+0xf5c900))(car,1.0f);
+static void refresh_photo_lights(void *car) {
+    void *presentation, *vtable, *controllers, *first;
+    uintptr_t publish;
+    if (!memory_read_pointer((unsigned char *)car + 0x4d38, &presentation) ||
+        !memory_read_pointer(presentation, &vtable) ||
+        !memory_read((unsigned char *)vtable + 0x250, &publish, sizeof(publish)) ||
+        publish < (uintptr_t)game_image + 0x1000 || publish >= (uintptr_t)game_image + 0x1dcc000 ||
+        !memory_read_pointer((unsigned char *)car + 0x51c0, &controllers) ||
+        !memory_read_pointer(controllers, &first))
+        return;
+    ((void (*)(void *, float))(game_image + 0xf5c900))(car, 1.0f);
 }
 
-static struct {void *car,*animation;unsigned char manual,forced;int value;HeadlightState previous;} photo_lights;
-void vehicle_photo_lights_begin(void){
-    photo_lights.car=NULL;photo_lights.value=0;
-    void *car=autodrive_game_get_car();if(!car)return;
-    if(memory_read((unsigned char *)car+0x51a1,&photo_lights.manual,1) && memory_read((unsigned char *)car+0x51a2,&photo_lights.forced,1)){
-        photo_lights.car=car;photo_lights.animation=car_animation(car);photo_lights.previous=headlights;
+static struct {
+    void *car, *animation;
+    unsigned char manual, forced;
+    int value;
+    HeadlightState previous;
+} photo_lights;
+void vehicle_photo_lights_begin(void) {
+    photo_lights.car = NULL;
+    photo_lights.value = 0;
+    void *car = autodrive_game_get_car();
+    if (!car) return;
+    if (memory_read((unsigned char *)car + 0x51a1, &photo_lights.manual, 1) &&
+        memory_read((unsigned char *)car + 0x51a2, &photo_lights.forced, 1)) {
+        photo_lights.car = car;
+        photo_lights.animation = car_animation(car);
+        photo_lights.previous = headlights;
     }
     autodrive_game_release_car(car);
 }
-int vehicle_photo_lights_get(void){return photo_lights.value;}
-int vehicle_photo_lights_set(int value){
-    if(value<0 || value>2 || value==photo_lights.value || !photo_lights.car)return 0;
-    void *car=autodrive_game_get_car();if(!car)return 0;
-    if(car!=photo_lights.car || car_animation(car)!=photo_lights.animation){autodrive_game_release_car(car);return 0;}
-    unsigned char enabled=value?(value==2):photo_lights.forced;
-    ((HeadlightSetter)(game_image+0xf74ef0))(car,enabled);
-    ((HeadlightSetter)(game_image+0xf74ee0))(car,value?1:photo_lights.manual);
-    if(value)headlights=(HeadlightState){car,photo_lights.animation,1,enabled};
-    else headlights=photo_lights.previous;
-    headlight_beams_set_car(car,headlights.active && headlights.enabled && headlights.car==car &&
-                               headlights.animation==photo_lights.animation);
-    refresh_photo_lights(car);
-    photo_lights.value=value;autodrive_game_release_car(car);return 1;
+int vehicle_photo_lights_get(void) {
+    return photo_lights.value;
 }
-void vehicle_photo_lights_end(void){
-    if(photo_lights.value)vehicle_photo_lights_set(0);
-    photo_lights.car=NULL;photo_lights.value=0;
+int vehicle_photo_lights_set(int value) {
+    if (value < 0 || value > 2 || value == photo_lights.value || !photo_lights.car) return 0;
+    void *car = autodrive_game_get_car();
+    if (!car) return 0;
+    if (car != photo_lights.car || car_animation(car) != photo_lights.animation) {
+        autodrive_game_release_car(car);
+        return 0;
+    }
+    unsigned char enabled = value ? (value == 2) : photo_lights.forced;
+    ((HeadlightSetter)(game_image + 0xf74ef0))(car, enabled);
+    ((HeadlightSetter)(game_image + 0xf74ee0))(car, value ? 1 : photo_lights.manual);
+    if (value)
+        headlights = (HeadlightState){car, photo_lights.animation, 1, enabled};
+    else
+        headlights = photo_lights.previous;
+    headlight_beams_set_car(car, headlights.active && headlights.enabled && headlights.car == car &&
+                                     headlights.animation == photo_lights.animation);
+    refresh_photo_lights(car);
+    photo_lights.value = value;
+    autodrive_game_release_car(car);
+    return 1;
+}
+void vehicle_photo_lights_end(void) {
+    if (photo_lights.value) vehicle_photo_lights_set(0);
+    photo_lights.car = NULL;
+    photo_lights.value = 0;
 }
 
 static void finish_roof_transition(void) {
     void *animator;
     if (roof_transition.accelerated &&
         memory_read_pointer((unsigned char *)roof_transition.car + 0x4d40, &animator) &&
-        animator == roof_transition.animator &&
-        memory_is_writable((unsigned char *)animator + 0x20, 4)) {
-        ((AnimationSpeed)(game_image + 0xf74e00))(roof_transition.car,
-                                                  roof_transition.original_speed);
+        animator == roof_transition.animator && memory_is_writable((unsigned char *)animator + 0x20, 4)) {
+        ((AnimationSpeed)(game_image + 0xf74e00))(roof_transition.car, roof_transition.original_speed);
     }
     roof_transition.phase = ROOF_FADE_IDLE;
     roof_transition.accelerated = 0;
@@ -296,17 +311,16 @@ static void update_roof_lock(void *car, uint64_t now) {
     float speed;
     // Long gaps and paused updates must not count as time spent animating.
     if (autodrive_game_window_focused() && autodrive_game_is_freeroam() &&
-        memory_read((unsigned char *)animator + 0x20, &speed, sizeof(speed)) &&
-        float_is_finite(speed) && speed > 0.0f) {
+        memory_read((unsigned char *)animator + 0x20, &speed, sizeof(speed)) && float_is_finite(speed) &&
+        speed > 0.0f) {
         roof_lock.remaining -= (float)elapsed * 0.001f * speed;
     }
 }
 
 static int has_animation_event(void *animation, const char *name) {
     uintptr_t map[7];
-    if (!animation || !memory_read((unsigned char *)animation + 0x268, map, sizeof(map)) ||
-        !map[0] || !map[2] || !map[6] || map[5] > 65535 || map[6] > map[5] + 1 || !map[1] ||
-        map[1] > 65536) {
+    if (!animation || !memory_read((unsigned char *)animation + 0x268, map, sizeof(map)) || !map[0] ||
+        !map[2] || !map[6] || map[5] > 65535 || map[6] > map[5] + 1 || !map[1] || map[1] > 65536) {
         return 0;
     }
     AnimationName key = {.length = text_length(name), .capacity = 15};
@@ -317,10 +331,11 @@ static int has_animation_event(void *animation, const char *name) {
         key.capacity = key.length;
     }
     void *entry = NULL;
-    ((FindAnimationEvent)(game_image + 0x16fd4d0))((unsigned char *)animation + 0x268, &entry,
-                                                   &key);
+    ((FindAnimationEvent)(game_image + 0x16fd4d0))((unsigned char *)animation + 0x268, &entry, &key);
     return entry && entry != (void *)map[0];
 }
+
+#include "fh2/photo_parts.inl"
 
 static void update_popup_lights(void *car, void *animation, uint64_t now) {
     if (!roof.active || roof.car != car || roof.animation != animation || now < roof.ready_at) {
@@ -372,8 +387,8 @@ static void request_roof_toggle(void *car, void *animation, uint64_t now) {
         void *animator;
         float speed;
         if (memory_read_pointer((unsigned char *)car + 0x4d40, &animator) &&
-            memory_read((unsigned char *)animator + 0x20, &speed, sizeof(speed)) &&
-            float_is_finite(speed) && memory_is_writable((unsigned char *)animator + 0x20, 4)) {
+            memory_read((unsigned char *)animator + 0x20, &speed, sizeof(speed)) && float_is_finite(speed) &&
+            memory_is_writable((unsigned char *)animator + 0x20, 4)) {
             roof_transition.phase = ROOF_FADE_OUT;
             roof_transition.started_at = now;
             roof_transition.car = car;
@@ -396,8 +411,7 @@ static void close_roof_for_car_meet(void *car) {
         return;
     }
     size_t event_count;
-    if (!animation ||
-        !memory_read((unsigned char *)animation + 0x270, &event_count, sizeof(event_count)) ||
+    if (!animation || !memory_read((unsigned char *)animation + 0x270, &event_count, sizeof(event_count)) ||
         !event_count) {
         return;
     }
@@ -412,8 +426,8 @@ static void close_roof_for_car_meet(void *car) {
     void *animator;
     float speed;
     if (!memory_read_pointer((unsigned char *)car + 0x4d40, &animator) ||
-        !memory_read((unsigned char *)animator + 0x20, &speed, sizeof(speed)) ||
-        !float_is_finite(speed) || speed < 0.0f) {
+        !memory_read((unsigned char *)animator + 0x20, &speed, sizeof(speed)) || !float_is_finite(speed) ||
+        speed < 0.0f) {
         return;
     }
     car_meet_car = car;
@@ -457,8 +471,7 @@ static void vehicle_controls_tick(void *car, int focused) {
         return;
     }
     int freeroam = autodrive_game_is_freeroam();
-    if (!autodrive_game_has_gameplay_input(controller) ||
-        (gesture.pending && gesture.freeroam != freeroam)) {
+    if (!autodrive_game_has_gameplay_input(controller) || (gesture.pending && gesture.freeroam != freeroam)) {
         cancel_gesture();
         return;
     }
@@ -488,8 +501,7 @@ static void vehicle_controls_tick(void *car, int focused) {
             gesture.roof_hold = 0;
         }
         uint64_t now = clock_milliseconds();
-        if (!gesture.consumed && gesture.roof_hold &&
-            now - gesture.pressed_at >= ROOF_HOLD_MILLISECONDS) {
+        if (!gesture.consumed && gesture.roof_hold && now - gesture.pressed_at >= ROOF_HOLD_MILLISECONDS) {
             gesture.consumed = 1;
             if (gesture.stationary && !gesture.roof_blocked) {
                 request_roof_toggle(car, animation, now);
@@ -525,8 +537,7 @@ static void update_roof_transition(void *car, void *animation, uint64_t now) {
         return;
     }
     if (roof_transition.phase == ROOF_FADE_OUT) {
-        float opacity =
-            elapsed < ROOF_FADE_MILLISECONDS ? (float)elapsed / ROOF_FADE_MILLISECONDS : 1.0f;
+        float opacity = elapsed < ROOF_FADE_MILLISECONDS ? (float)elapsed / ROOF_FADE_MILLISECONDS : 1.0f;
         roof_fade_set_opacity(opacity);
         if (elapsed >= ROOF_RENDER_TIMEOUT_MILLISECONDS) {
             roof.pending_event = NULL;
@@ -551,8 +562,8 @@ static void update_roof_transition(void *car, void *animation, uint64_t now) {
 }
 
 static void maintain_controls(void *car) {
-    headlight_beams_set_car(car,headlights.active && headlights.enabled && headlights.car==car &&
-                               headlights.animation==car_animation(car));
+    headlight_beams_set_car(car, headlights.active && headlights.enabled && headlights.car == car &&
+                                     headlights.animation == car_animation(car));
     if (!headlights.active && !roof.active && !roof.pending_event &&
         roof_transition.phase == ROOF_FADE_IDLE && roof_lock.remaining <= 0.0f) {
         return;
@@ -571,8 +582,7 @@ static void maintain_controls(void *car) {
         ((AnimationDetail)(game_image + 0x16fbe90))(animation, 0);
     }
     update_popup_lights(car, animation, now);
-    if (roof.pending_event && roof.car == car && roof.animation == animation &&
-        now >= roof.ready_at &&
+    if (roof.pending_event && roof.car == car && roof.animation == animation && now >= roof.ready_at &&
         (roof_transition.phase == ROOF_FADE_IDLE || roof_transition.phase == ROOF_MEET_CLOSE ||
          roof_fade_black_frame_presented())) {
         const char *event = roof.pending_event;
@@ -596,9 +606,7 @@ static void maintain_controls(void *car) {
                 roof_lock.animator = animator;
                 roof_lock.last_tick = now;
                 roof_lock.remaining =
-                    (duration > 0.0f ? duration
-                                     : ROOF_COVER_MILLISECONDS * 0.001f * ROOF_COVER_SPEED) +
-                    0.5f;
+                    (duration > 0.0f ? duration : ROOF_COVER_MILLISECONDS * 0.001f * ROOF_COVER_SPEED) + 0.5f;
             }
         } else {
             finish_roof_transition();
@@ -618,7 +626,7 @@ static void vehicle_update(void *self, float dt, float frame_dt, unsigned frame)
         close_roof_for_car_meet(local_car);
         vehicle_controls_tick(local_car, focused);
         maintain_controls(self);
-        launch_control_tick(local_car, dt, autodrive_game_window_focused());
+        launch_control_tick(local_car, dt, focused);
     }
     ((CarUpdate)(game_image + 0x2a9400))(self, dt, frame_dt, frame);
     if (owned) {
@@ -639,7 +647,7 @@ __declspec(dllexport) void Fh2TestVehicleReset(void) {
     blinkers_reset();
     gesture = (VehicleGesture){.blocked = 1};
     headlights = (HeadlightState){0};
-    headlight_beams_set_car(NULL,0);
+    headlight_beams_set_car(NULL, 0);
     roof = (RoofState){0};
     popup_lights.active = 0;
     car_meet_car = car_meet_animation = NULL;

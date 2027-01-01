@@ -1,0 +1,73 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "26234fd489e0a7e7e796a57d61579f5bfdd4aa57ba4a6e6fe0dcd20dfa6669ab",
+  "ordinal": 1009,
+  "media_name": "mit_lancerevoxgsr_08",
+  "parts": [],
+  "groups": [
+    {
+      "op": "merge",
+      "key": 9,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "aba55efd486bb049a4860949c2c46e84",
+          "value": {
+            "version": 14,
+            "path": "game:\\media\\cars\\mit_lancerevoxgsr_08\\scene\\exterior\\trunk\\wing_race.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 7,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "Aluminum",
+                "value": 0
+              },
+              {
+                "name": "BlackPlastic",
+                "value": 0
+              },
+              {
+                "name": "BoltSteel",
+                "value": 0
+              },
+              {
+                "name": "CarbonFiber",
+                "value": 0
+              },
+              {
+                "name": "Chrome",
+                "value": 0
+              }
+            ],
+            "has_hash": 1,
+            "hash_hex": "0000803fe7964470",
+            "unknown8_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\_library\\textures\\genericassetao\\wing_race_ao.swatchbin",
+                "data_hex": "ffffffffffffffff0000000000000000000000000000000001001f"
+              }
+            ],
+            "unknown10_hex": "00",
+            "unknown11_hex": "010101000000010000000100000001000000",
+            "part_name": "Trunk",
+            "guid": "aba55efd486bb049a4860949c2c46e84",
+            "unknown14_hex": "0000000000000000000000000000000000000000",
+            "unknown15_hex": "",
+            "upgrade_ids": [
+              1009002
+            ]
+          }
+        }
+      ],
+      "upgrades": []
+    }
+  ]
+}

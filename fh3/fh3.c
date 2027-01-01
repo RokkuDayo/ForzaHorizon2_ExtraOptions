@@ -1,9 +1,12 @@
+#include "shared/ini_upgrade.h"
 #include "fh3.h"
+#include "shared/mod_limits.h"
 #include "fh3_internal.h"
 #include "fh3_text.h"
 #include "fh3_plugin.h"
 #include "shared/sha256.h"
 #include "shared/support.h"
+#include "shared/drift_blend.h"
 #include <xmmintrin.h>
 #include "shared/adapters/azimuth_markers.h"
 #include "shared/logging.h"
@@ -43,7 +46,7 @@ static void open_log(const wchar_t *directory) {
                              FILE_ATTRIBUTE_NORMAL, NULL);
     if (log != INVALID_HANDLE_VALUE) CloseHandle(log);
     log_set_named(directory, L"FH3_ExtraOptions.log");
-    log_append("Forza Horizon 3 Extra Options " MOD_VERSION "\r\n");
+    log_append("Forza Horizon 3 Extra Options " MOD_VERSION "\r\n" EO_LOG_RULE);
 }
 
 static int rejected(const char *reason) {
@@ -136,6 +139,11 @@ static int media_overrides;
 /* Services for fh3_mods.c (fh3_internal.h). */
 unsigned char *fh3_image(void) { return image; }
 const wchar_t *fh3_ini_path(void) { return ini_path; }
+#ifdef FH2_TWEAKS_TEST
+__declspec(dllexport) void Fh3TestIni(const wchar_t *root) {
+    path_join(ini_path,root,L"FH3_ExtraOptions.ini");
+}
+#endif
 int fh3_mount(void *filesystem, const char *folder, unsigned priority) {
     return mount_folder_at(filesystem, folder, "game:\\media\\", priority);
 }
@@ -150,7 +158,7 @@ static unsigned char initialize_files(void *filesystem) {
         return result;
     }
     int override = !media_overrides || mount_folder_at(filesystem, "game:\\mediaoverride\\", "game:\\media\\", 0x7ffffffe);
-    int pc = !media_overrides || mount_folder_at(filesystem, "game:\\mediapc\\", "game:\\media\\", 0x7ffffffd - 0x100);
+    int pc = !media_overrides || mount_folder_at(filesystem, "game:\\mediapc\\", "game:\\media\\", 0x7ffffffc - 2 * MAX_ADDONS);
     fh3_mods_mount(filesystem);
     ((Sort)(*(void ***)filesystem)[0x1f8 / 8])(filesystem);
     fh3_mods_mount_cars(filesystem);
@@ -246,7 +254,7 @@ static int open_database(const char *filename, void **database) {
                               "ON ','||p.CarAwardIds||',' LIKE '%,'||h.CarId||',%')");
     if (horns) log_append("UNLOCKS: Forzathon horns unlocked (in memory).\r\n");
     if (spins) log_append("UNLOCKS: every Horizon Edition car can be won in Wheelspins (in memory).\r\n");
-    int mods = copied ? fh3_addons_database(copy) : 0; /* -1: the copy failed its integrity check */
+    int mods = copied ? fh3_addons_database(&copy) : 0; /* -1: the copy failed its integrity check */
     if (mods >= 0 && (cars || editions || horns || spins || mods) &&
         !((SqliteCall)(image + SQLITE_CLOSE))(*database)) {
         *database = copy;
@@ -682,19 +690,6 @@ static void drift_apply_tuning(void) {
 static void *drift_camera_seen;
 static float drift_slide;
 
-static float smoothstep(float edge0, float edge1, float value) {
-    if (value <= edge0) return 0.0f;
-    if (value >= edge1) return 1.0f;
-    float t = (value - edge0) / (edge1 - edge0);
-    return t * t * (3.0f - 2.0f * t);
-}
-
-static float wrap_angle(float angle) {
-    if (angle > 3.14159265f) angle -= 6.28318531f;
-    else if (angle < -3.14159265f) angle += 6.28318531f;
-    return angle;
-}
-
 /* Horizontal travel direction in the camera's basis, as (x, z) pointing the
    same way as the -forward vector the native heading uses. Returns the
    slide weight: 0 when gripping, 1 when well into a slide. */
@@ -726,9 +721,9 @@ static float drift_weight(void *camera, float body_x, float body_z, float *trave
     float alignment = x * bx + z * bz, cross = x * bz - z * bx;
     if (cross < 0) cross = -cross;
     if (alignment <= -0.5f) return 0.0f; /* reversing */
-    /* Slip angle 6..18 degrees (sin), fading in from 3 to 8 m/s. */
-    float weight = smoothstep(0.105f, 0.31f, alignment < 0 ? 1.0f : cross) *
-                   smoothstep(3.0f, 8.0f, speed);
+    /* Slip angle (sin) reaches full weight near 16 degrees, fading in from 3 to 8 m/s. */
+    float weight = drift_slip_curve(alignment < 0 ? 1.0f : cross, 0.052f, 0.363f) *
+                   drift_curve(speed, 3, 8);
     if (alignment < 0) weight *= (alignment + 0.5f) * 2.0f;
     *travel_x = x;
     *travel_z = z;
@@ -741,13 +736,11 @@ static float drift_heading(float body_z, float body_x, void *camera) {
     float travel_x, travel_z;
     float weight = drift_weight(camera, body_x, body_z, &travel_x, &travel_z);
     if (!weight || !float_is_finite(body_heading)) return body_heading;
-    float length = square_root(body_x * body_x + body_z * body_z);
-    float bx = body_x / length, bz = body_z / length;
-    float heading = atan2_native(bz + (travel_z - bz) * weight, bx + (travel_x - bx) * weight);
-    float offset = wrap_angle(heading - body_heading) * drift_sensitivity;
+    float heading = atan2_native(travel_z, travel_x);
+    float offset = heading_difference(heading, body_heading) * drift_sensitivity;
     if (offset > drift_range) offset = drift_range;
     else if (offset < -drift_range) offset = -drift_range;
-    return body_heading + offset;
+    return body_heading + weight * offset;
 }
 
 /* Loosen the yaw spring while sliding so the camera can swing out, and ease
@@ -772,15 +765,11 @@ static void drift_chase_update(void *camera, float dt, unsigned char reset) {
             }
         }
     }
-    if (drift_camera_seen != camera || reset) {
+    if (drift_camera_seen != camera || reset || !drift_camera) {
         drift_camera_seen = camera;
         drift_slide = slide;
     }
-    if (slide < drift_slide && dt > 0.0f && dt < 0.25f) {
-        float decay = dt * 4.0f / (1.0f + dt * 4.0f);
-        slide = drift_slide + (slide - drift_slide) * decay;
-        if (slide < 0.0001f) slide = 0.0f;
-    }
+    slide = recover_slide(drift_slide, slide, dt);
     drift_slide = slide;
     float *settings;
     _Alignas(16) float tuned[16];
@@ -1825,11 +1814,11 @@ static const char ui_controls[] =
 
 static const char video_resources[] =
     "\r\n<local:TileMenuDataItem x:Key=\"EO_Item_Livery4K\" "
-    "Description=\"Extra Options: render car liveries at 4096x4096 instead of 1024 or 2048. Applies after restarting the game.\" />"
+    "Description=\"Render livery textures at 4096x4096. Default follows the translation layer. Restart the game to update.\" />"
     "\r\n<local:TileMenuDataItem x:Key=\"EO_Item_LiveryMSAA\" "
-    "Description=\"Extra Options: smooth livery and vinyl edges with 4x MSAA instead of 2x. Applies after restarting the game.\" />"
+    "Description=\"Extra Options: smooth livery and vinyl edges with 4x MSAA instead of 2x. Restart the game to update.\" />"
     "\r\n<local:TileMenuDataItem x:Key=\"EO_Item_LiverySupersampling\" "
-    "Description=\"Extra Options: render liveries at twice the resolution before downsampling (heavier). Applies after restarting the game.\" />\r\n";
+    "Description=\"Extra Options: render liveries at twice the resolution before downsampling (heavier). Restart the game to update.\" />\r\n";
 
 static const char video_controls[] =
     "<local:SpinnerControl Tag=\"{StaticResource EO_Item_Livery4K}\" Label=\"4K Liveries\" "
@@ -2418,6 +2407,7 @@ int fh3_initialize(unsigned title_id, unsigned char *game, const wchar_t *execut
         !executable || !verify_file(executable))
         return rejected("REFUSED: unsupported or modified FH3 executable; only the unmodified "
                         "1.0.125.0 build is supported. No FH3 patches applied.");
+    ini_upgrade(ini_path, INI_FH3, log_append);
     if (!option(L"Global", L"Enabled", 1)) {
         status_set("OK: FH3 Extra Options disabled in FH3_ExtraOptions.ini.");
         log_append(status_get());
@@ -2425,6 +2415,7 @@ int fh3_initialize(unsigned title_id, unsigned char *game, const wchar_t *execut
         return 1;
     }
     image = game;
+    log_append(EO_LOG_SECTION("Startup and features"));
     fh3_text_init(directory, game_language_code);
     int load_mods = option(L"Mods", L"Enabled", 1);
     static Site sites[160]; /* static: too large for the stack without __chkstk */
@@ -2627,7 +2618,11 @@ int fh3_initialize(unsigned title_id, unsigned char *game, const wchar_t *execut
     if (!apply(game, sites, count))
         return rejected("REFUSED: FH3 patch bytes or page protections changed; no FH3 patches "
                         "applied.");
-    if (load_mods) fh3_mods_configure(directory, executable);
+    if (load_mods) {
+        log_append(EO_LOG_SECTION("Mod loader"));
+        fh3_mods_configure(directory, executable);
+    }
+    log_append(EO_LOG_SECTION("Game initialization"));
     if (option(L"Compatibility", L"GenerateMissingSaveCommits", 1))
         azimuth_repair_title_markers((unsigned char *)GetModuleHandleW(NULL), FH3_TITLE_ID,
                                      log_append);

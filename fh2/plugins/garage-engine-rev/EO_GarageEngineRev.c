@@ -9,7 +9,10 @@ static void *owned_target,*owned_physics;
 static float saved_clutch,saved_handbrake;
 static int parked_prepared;
 static HANDLE log_handle=INVALID_HANDLE_VALUE;
-static volatile LONG throttle_seen,park_rejected,callback_seen,park_sync_seen;
+static volatile LONG park_rejected,callback_seen;
+#ifdef EO_RUNTIME_DIAGNOSTICS
+static volatile LONG throttle_seen,park_sync_seen;
+#endif
 static void *last_skipped;
 static ULONGLONG attached_at;
 static int warned_no_tick;
@@ -18,68 +21,6 @@ typedef struct { char text[16];size_t length,capacity; } NativeString;
 typedef struct {const char *name;void *controller;float previous;int held;} SnapshotHold;
 static SnapshotHold garage_mix={"FLOW_Garage",NULL,0,0};
 static SnapshotHold outpost_mix={"FLOW_DestinationHub",NULL,0,0};
-static SnapshotHold music_mix={"AOPT_Radio",NULL,0,0};
-// AOPT_SFX is a slider/snapshot parameter, not a linear output gain. Its
-// minimum can remain audible. Use the SFX mixer strip fader for real ducking.
-static struct {void *engine,*strip;float previous;int held;} effects_fader;
-static ULONGLONG effects_retry;
-static const unsigned char sfx_id[16]={
-    0x65,0x9e,0xba,0xc7,0xb0,0xd3,0x8c,0x4c,0x95,0x27,0x65,0xa1,0x2d,0xb6,0x68,0xc0};
-static int sfx_strip(void **engine,void **studio,void **strip){
-    unsigned char *e=*(void **)(image+0x365d3d8);
-    if(!e || *(void **)e!=image+0x2e73898)return 0;
-    *engine=e;*studio=*(void **)(e+0x7f0);*strip=NULL;
-    return *studio && !((int (*)(void *,const void *,unsigned,void **))(image+0x1a98300))
-        (*studio,sfx_id,0,strip) && *strip;
-}
-// Use FMOD's locked command queue, exactly as the native fader API does.
-// No live audio object is modified from the UI thread.
-static int set_fader(void *studio,void *strip,float value){
-    void *context=NULL,*scope=NULL,*command=NULL;
-    int result=((int (*)(void *,void **))(image+0x1ae90d0))(studio,&context);
-    if(result)return result;
-    if(!*((unsigned char *)context+0xfd))return 0x65;
-    result=((int (*)(void **,void *))(image+0x1ae9240))(&scope,context);
-    if(!result){
-        unsigned char *queue=*(void **)((unsigned char *)context+0x78);
-        command=queue+0x200;
-        if(!((unsigned char (*)(void *))(image+0x1aeaf90))(queue))
-            result=((int (*)(void *,void **,unsigned))(image+0x1ae9a70))
-                (*(void **)(queue+0x1e8),&command,0x20);
-        if(!result && command){
-            unsigned char *bytes=command;
-            *(void **)bytes=image+0x2347198;
-            *(uint64_t *)(bytes+8)=0x20;
-            *(unsigned *)(bytes+0x10)=(unsigned)(uintptr_t)strip;
-            *(float *)(bytes+0x18)=value;
-            result=((int (*)(void *,void *))(image+0x1aea6e0))(queue,command);
-        }
-    }
-    ((int (*)(void **))(image+0x1ae9290))(&scope);
-    return result;
-}
-static void hold_effects(void){
-    if(effects_fader.held || GetTickCount64()<effects_retry)return;
-    effects_retry=GetTickCount64()+500;
-    void *engine,*studio,*strip;float previous=-1;
-    if(!sfx_strip(&engine,&studio,&strip) ||
-       ((int (*)(void *,float *))(image+0x1a99a50))(strip,&previous) ||
-       !(previous>=0 && previous<=1) || set_fader(studio,strip,previous*.05f))return;
-    effects_fader.engine=engine;effects_fader.strip=strip;
-    effects_fader.previous=previous;effects_fader.held=1;
-    log_line("Entire SFX mixer layer lowered to 5 percent; car layer unchanged.");
-}
-static void restore_effects(void){
-    if(effects_fader.held){
-        void *engine,*studio,*strip;
-        if(sfx_strip(&engine,&studio,&strip) && engine==effects_fader.engine && strip==effects_fader.strip){
-            if(set_fader(studio,strip,effects_fader.previous))
-                log_line("Could not queue restoration of the SFX mixer layer.");
-            else log_line("Previous SFX mixer layer restored.");
-        }
-    }
-    effects_fader.held=0;effects_fader.engine=effects_fader.strip=NULL;effects_retry=0;
-}
 // Read-only names may borrow static storage. The deferred setter consumes its
 // argument, so long names must receive a separate game-allocated owned buffer.
 static NativeString snapshot_name(const char *text){
@@ -116,11 +57,112 @@ static void restore_snapshot(SnapshotHold *hold){
     }
     hold->held=0;hold->controller=NULL;
 }
-static void restore_garage_mix(void){
-    if(garage_mix.held||outpost_mix.held||music_mix.held||effects_fader.held)log_line("Previous garage, music and effects snapshot levels queued for restoration.");
-    restore_effects();restore_snapshot(&music_mix);restore_snapshot(&outpost_mix);restore_snapshot(&garage_mix);
+// Match the Music and SFX VCAs used by FH2 Audio Options. The native
+// snapshot fade alone can leave an audible floor at minimum volume.
+static const unsigned char channel_ids[2][16]={
+    {0x63,0xd9,0x65,0x4f,0x9a,0xbb,0xb8,0x49,0x80,0xce,0x16,0xe9,0xf3,0xd7,0x44,0x0a}, // Music
+    {0x65,0x9e,0xba,0xc7,0xb0,0xd3,0x8c,0x4c,0x95,0x27,0x65,0xa1,0x2d,0xb6,0x68,0xc0}, // SFX
+};
+enum { OUTSIDE_SWAP, FESTIVAL_SWAP, OUTPOST_SWAP };
+static volatile LONG swap_location;
+
+// Use FMOD's locked command queue, exactly as the native fader API does.
+// No live audio object is modified from the UI thread.
+static int set_fader(void *studio,void *strip,float value){
+    void *context=NULL,*scope=NULL,*command=NULL;
+    int result=((int (*)(void *,void **))(image+0x1ae90d0))(studio,&context);
+    if(result)return result;
+    if(!*((unsigned char *)context+0xfd))return 0x65;
+    result=((int (*)(void **,void *))(image+0x1ae9240))(&scope,context);
+    if(!result){
+        unsigned char *queue=*(void **)((unsigned char *)context+0x78);
+        command=queue+0x200;
+        if(!((unsigned char (*)(void *))(image+0x1aeaf90))(queue))
+            result=((int (*)(void *,void **,unsigned))(image+0x1ae9a70))
+                (*(void **)(queue+0x1e8),&command,0x20);
+        if(!result && command){
+            unsigned char *bytes=command;
+            *(void **)bytes=image+0x2347198;
+            *(uint64_t *)(bytes+8)=0x20;
+            *(unsigned *)(bytes+0x10)=(unsigned)(uintptr_t)strip;
+            *(float *)(bytes+0x18)=value;
+            result=((int (*)(void *,void *))(image+0x1aea6e0))(queue,command);
+        }
+    }
+    ((int (*)(void **))(image+0x1ae9290))(&scope);
+    return result;
 }
-static void hold_snapshot(SnapshotHold *hold,float multiplier,int include_zero){
+
+static void *current_studio(void){
+    unsigned char *engine=*(void **)(image+0x365d3d8);
+    if(!engine || *(void **)engine!=image+0x2e73898)return NULL;
+    return *(void **)(engine+0x7f0);
+}
+static void *channel_strip(void *studio,unsigned i){
+    void *strip=NULL;
+    if(!studio || ((int (*)(void *,const void *,unsigned,void **))(image+0x1a98300))
+        (studio,channel_ids[i],0,&strip))return NULL;
+    return strip;
+}
+// The mixer continues ticking after the parts page closes. Only it owns
+// the fade state. The UI publishes the location and never touches a fader.
+__declspec(dllexport) void WINAPI FH2PluginAudioTick(ULONGLONG now,unsigned muted){
+    typedef struct {void *strip;float gain,last;} Channel;
+    static Channel channels[2];
+    static void *owner;
+    static unsigned location;
+    static float progress;
+    static ULONGLONG previous,retry;
+    unsigned target=(unsigned)swap_location;
+    if(!target && !location)return;
+
+    // Releasing the stock location preset brings the engine up. Reapplying
+    // it uses the shorter attack. Reverse from the current blend on re-entry.
+    void *studio=current_studio();
+    if(studio!=owner || !location){
+        owner=studio;
+        channels[0]=channels[1]=(Channel){0};
+        progress=0;
+        previous=now;
+        retry=0;
+        if(!target){location=0;return;}
+    }
+    if(target)location=target;
+    unsigned duration=location==OUTPOST_SWAP ? (target?1000:500) : (target?3000:2000);
+    float step=(float)(now-previous)/duration;
+    previous=now;
+    progress+=target?step:-step;
+    if(progress>1)progress=1;
+    if(progress<0)progress=0;
+    float factor=1-progress*progress*(3-2*progress);
+    int pending=0;
+    for(unsigned i=0;i<2;++i){
+        Channel *c=&channels[i];
+        // A zero slider is owned by EO's category mute. Never unmute it.
+        if(muted&(1u<<i)){*c=(Channel){0};continue;}
+        if(!c->strip){
+            if(!target || !studio || now<retry)continue;
+            void *strip=channel_strip(studio,i);
+            float gain=-1;
+            if(!strip || ((int (*)(void *,float *))(image+0x1a99a50))(strip,&gain) ||
+               !(gain>=0 && gain<=1)){pending=1;continue;}
+            *c=(Channel){strip,gain,gain};
+        }
+        float gain=c->gain*factor;
+        if(c->last==gain)continue;
+        if(!target && channel_strip(studio,i)!=c->strip){*c=(Channel){0};continue;}
+        if(set_fader(studio,c->strip,gain))pending=1;
+        else c->last=gain;
+    }
+    if(pending)retry=now+500;
+    if(!target && !progress && !pending)location=0;
+}
+static void restore_garage_mix(void){
+    InterlockedExchange(&swap_location,OUTSIDE_SWAP);
+    restore_snapshot(&outpost_mix);
+    restore_snapshot(&garage_mix);
+}
+static void release_preset(SnapshotHold *hold){
     if(hold->held)return;
     void *controller=*(void **)(image+0x365a298);
     void *manager=*(void **)(image+0x365d418);
@@ -130,14 +172,17 @@ static void hold_snapshot(SnapshotHold *hold,float multiplier,int include_zero){
        (*(void ***)manager)[0x30/8]!=image+0x1008a60)return;
     NativeString name=snapshot_name(hold->name);
     float value=((float (*)(void *,NativeString *))(*(void ***)manager)[0x30/8])(manager,&name);
-    if(!(value>=0 && value<=1) || (!include_zero && value==0))return;
-    if(!queue_snapshot(controller,hold->name,value*multiplier))return;
+    if(!(value>0 && value<=1))return;
+    if(!queue_snapshot(controller,hold->name,0))return;
     hold->previous=value;hold->controller=controller;hold->held=1;
-    log_line(hold==&music_mix?"Music level queued to 5 percent during Engine Swap.":
-        hold==&outpost_mix?"Outpost audio snapshot blend queued to zero during Engine Swap.":
-        "Garage audio snapshot blend queued to zero during Engine Swap.");
 }
-static void hold_garage_mix(void){hold_snapshot(&garage_mix,0,0);hold_snapshot(&outpost_mix,0,0);hold_snapshot(&music_mix,.05f,1);hold_effects();}
+// Release the location presets so the preview engine stays audible.
+static void hold_garage_mix(void){
+    release_preset(&garage_mix);
+    release_preset(&outpost_mix);
+    LONG location=outpost_mix.held && !garage_mix.held ? OUTPOST_SWAP : FESTIVAL_SWAP;
+    if(swap_location!=location)InterlockedExchange(&swap_location,location);
+}
 // Car Meet's XAML uses RTriggerDescription = HelpButtons.IDS_Gas.
 // Native b2e040 maps footer9 to RTriggerDescription; IDS_Gas is59849.
 static void release_ui(void *value){
@@ -225,7 +270,9 @@ static int prepare_parked(void *car){
     if(!parked_prepared){
         if(!(frame.floats[3]>=0&&frame.floats[3]<=1&&frame.floats[4]>=0&&frame.floats[4]<=1))return 0;
         saved_clutch=frame.floats[3];saved_handbrake=frame.floats[4];parked_prepared=1;
+#ifdef EO_RUNTIME_DIAGNOSTICS
         log_line("Preview clutch/handbrake prepared through native input setter.");
+#endif
     }
     frame.floats[3]=frame.floats[4]=1;
     ((void (*)(void *,const void *))(*(void ***)physics)[0x90/8])(physics,frame.bytes);
@@ -235,8 +282,13 @@ static int prepare_parked(void *car){
 // Prepare the parked fields at that read boundary, before the snapshot exists.
 // Ordinary world cars and callbacks owned by anyone else retain the native getter.
 static const float *input_for_preview(void *physics){
-    if(physics==owned_physics&&owner_page&&own_callback()&&prepare_parked(owned_car))
-        InterlockedCompareExchange(&park_sync_seen,1,0);
+    if(physics==owned_physics&&owner_page&&own_callback()){
+#ifdef EO_RUNTIME_DIAGNOSTICS
+        if(prepare_parked(owned_car))InterlockedCompareExchange(&park_sync_seen,1,0);
+#else
+        prepare_parked(owned_car);
+#endif
+    }
     return native_input(physics);
 }
 static void restore_parked(void *car){
@@ -251,7 +303,9 @@ static void restore_parked(void *car){
     if(frame.floats[3]==1)frame.floats[3]=saved_clutch;
     if(frame.floats[4]==1)frame.floats[4]=saved_handbrake;
     ((void (*)(void *,const void *))(*(void ***)physics)[0x90/8])(physics,frame.bytes);
+#ifdef EO_RUNTIME_DIAGNOSTICS
     log_line("Preview parked-input overrides released.");
+#endif
 }
 static void clear_car(void){
     void *car=owned_car;
@@ -263,7 +317,9 @@ static void clear_car(void){
         void *empty[4]={0};
         ((void (*)(void *,void *))(image+0x2a6c10))(car,empty);
         restore_parked(car);
+#ifdef EO_RUNTIME_DIAGNOSTICS
         log_line("Native throttle detached.");
+#endif
     }
     owned_car=owned_target=owner_page=owned_physics=NULL;parked_prepared=0;
     release(car);
@@ -291,7 +347,9 @@ static float throttle(void *car){
         InterlockedCompareExchange(&park_rejected,1,0);return 0;
     }
     float value=((float (*)(void *))(image+0xc9fa10))(NULL);
+#ifdef EO_RUNTIME_DIAGNOSTICS
     if(value>0.01f)InterlockedCompareExchange(&throttle_seen,1,0);
+#endif
     return value>=0 && value<=1?value:0;
 }
 static void attach(void *page){
@@ -322,10 +380,15 @@ static void attach(void *page){
     if(!prepare_parked(car)){owner_page=owned_car=owned_physics=NULL;release(car);((void (*)(void *))(image+0x31c7b0))(bound);restore_garage_mix();log_line("Skipped: preview input frame is not ready.");return;}
     ((void (*)(void *,void *))(image+0x2a6c10))(car,source);
     owned_target=*(void **)((unsigned char *)car+0x5d50);
-    InterlockedExchange(&callback_seen,0);InterlockedExchange(&park_rejected,0);InterlockedExchange(&park_sync_seen,0);
-    InterlockedExchange(&throttle_seen,0);attached_at=GetTickCount64();warned_no_tick=0;
+    InterlockedExchange(&callback_seen,0);InterlockedExchange(&park_rejected,0);
+#ifdef EO_RUNTIME_DIAGNOSTICS
+    InterlockedExchange(&park_sync_seen,0);InterlockedExchange(&throttle_seen,0);
+#endif
+    attached_at=GetTickCount64();warned_no_tick=0;
     hold_garage_mix();gas_prompt(page);
+#ifdef EO_RUNTIME_DIAGNOSTICS
     log_line("Engine Swap: native throttle attached; preview parked; global pause and volume settings untouched.");
+#endif
 }
 static void enter(void *page){
     ((Action)(image+0xec2530))(page);attach(page);
@@ -333,9 +396,11 @@ static void enter(void *page){
 static void update(void *page){
     ((Action)(image+0xec7170))(page);
     attach(page); // A preview change can replace the native car.
+#ifdef EO_RUNTIME_DIAGNOSTICS
     if(InterlockedCompareExchange(&callback_seen,2,1)==1)log_line("Native car update invoked throttle callback.");
     if(InterlockedCompareExchange(&park_sync_seen,2,1)==1)log_line("Parked inputs synchronized at native preview read.");
     if(InterlockedCompareExchange(&throttle_seen,2,1)==1)log_line("Native throttle accepted RT.");
+#endif
     if(InterlockedCompareExchange(&park_rejected,2,1)==1)log_line("Throttle blocked: native parked input not present.");
     if(owner_page && !warned_no_tick && GetTickCount64()-attached_at>2000 && !callback_seen){
         warned_no_tick=1;log_line("Native car update has not invoked throttle: preview may be paused.");
@@ -388,7 +453,7 @@ __declspec(dllexport) BOOL WINAPI FH2PluginInitialize(const FH2PluginContext *ct
         patch(0x2e5dbe0,update,image+0xec7170);
         patch(0x2e5dba0,enter,image+0xec2530);return FALSE;
     }
-    log_line("EO Garage Engine Rev 1.0.3 loaded. Engine Swap only. Native RT prompt and temporary music/effects ducking.");return TRUE;
+    log_line("EO Garage Engine Rev 1.0.8 loaded.");return TRUE;
 }
 #ifdef GARAGE_REV_TEST
 __declspec(dllexport) void RevTestSetImage(void *base){image=base;}

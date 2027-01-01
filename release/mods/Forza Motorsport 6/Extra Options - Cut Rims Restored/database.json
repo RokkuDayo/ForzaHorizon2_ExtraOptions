@@ -1,0 +1,509 @@
+{
+  "format_version": 2,
+  "target": {
+    "database": "media/db/gamedb.slt",
+    "base_sha256": "ba8aad4d22a07a77721496087190b5eac9e7b64d28879411f51619d249dfaf25"
+  },
+  "policy": {
+    "id_conflicts": "nearest",
+    "update_conflicts": "last_wins"
+  },
+  "requires": {
+    "records": {
+      "WheelCategories": [
+        {
+          "ID": 4
+        },
+        {
+          "ID": 3
+        },
+        {
+          "ID": 2
+        }
+      ]
+    }
+  },
+  "tables": {
+    "List_PartManufacturer": {
+      "key": [
+        "Id"
+      ],
+      "insert": [
+        {
+          "Id": 801,
+          "PartManufacturer": "_&14785158508248596481",
+          "LogoPath": "decalzen"
+        },
+        {
+          "Id": 802,
+          "PartManufacturer": "_&14785158508248596482",
+          "LogoPath": "decallor"
+        }
+      ]
+    },
+    "List_Wheels": {
+      "key": [
+        "ID"
+      ],
+      "insert": [
+        {
+          "ID": 800,
+          "MediaName": "ZEN_Challenge",
+          "DisplayName": "Challenge",
+          "PartManufacturerID": 801,
+          "Mass": 30.0,
+          "Price": 3400,
+          "IsStock": 0,
+          "Type": "",
+          "Lip": 0,
+          "CenterCap": 0,
+          "Logo": 0,
+          "ActualColor": "",
+          "WheelColor": "",
+          "RGB": 0,
+          "BrakeDrawOffset": 0.0,
+          "IconPath": "ZEN_Challenge",
+          "MassLevel": 4
+        },
+        {
+          "ID": 801,
+          "MediaName": "ZEN_Dynamic",
+          "DisplayName": "Dynamic",
+          "PartManufacturerID": 801,
+          "Mass": 30.0,
+          "Price": 3400,
+          "IsStock": 0,
+          "Type": "",
+          "Lip": 0,
+          "CenterCap": 0,
+          "Logo": 0,
+          "ActualColor": "",
+          "WheelColor": "",
+          "RGB": 0,
+          "BrakeDrawOffset": 0.0,
+          "IconPath": "ZEN_Dynamic",
+          "MassLevel": 4
+        },
+        {
+          "ID": 802,
+          "MediaName": "ZEN_Turbo2",
+          "DisplayName": "Turbo Phase 2",
+          "PartManufacturerID": 801,
+          "Mass": 30.0,
+          "Price": 3400,
+          "IsStock": 0,
+          "Type": "",
+          "Lip": 0,
+          "CenterCap": 0,
+          "Logo": 0,
+          "ActualColor": "",
+          "WheelColor": "",
+          "RGB": 0,
+          "BrakeDrawOffset": 0.0,
+          "IconPath": "ZEN_Turbo2",
+          "MassLevel": 4
+        },
+        {
+          "ID": 803,
+          "MediaName": "LOR_RSK6",
+          "DisplayName": "RSK6",
+          "PartManufacturerID": 802,
+          "Mass": 35.0,
+          "Price": 3700,
+          "IsStock": 0,
+          "Type": "",
+          "Lip": 0,
+          "CenterCap": 0,
+          "Logo": 0,
+          "ActualColor": "",
+          "WheelColor": "",
+          "RGB": 0,
+          "BrakeDrawOffset": 0.0,
+          "IconPath": "LOR_RSK6",
+          "MassLevel": 4
+        },
+        {
+          "ID": 804,
+          "MediaName": "LOR_Type_LM6",
+          "DisplayName": "LM6",
+          "PartManufacturerID": 802,
+          "Mass": 35.0,
+          "Price": 3700,
+          "IsStock": 0,
+          "Type": "",
+          "Lip": 0,
+          "CenterCap": 0,
+          "Logo": 0,
+          "ActualColor": "",
+          "WheelColor": "",
+          "RGB": 0,
+          "BrakeDrawOffset": 0.0,
+          "IconPath": "LOR_Type_LM6",
+          "MassLevel": 4
+        },
+        {
+          "ID": 805,
+          "MediaName": "BLI_Technospeed_Type_03",
+          "DisplayName": "Technospeed Type 03",
+          "PartManufacturerID": 12,
+          "Mass": 30.0,
+          "Price": 3400,
+          "IsStock": 0,
+          "Type": "",
+          "Lip": 0,
+          "CenterCap": 0,
+          "Logo": 0,
+          "ActualColor": "",
+          "WheelColor": "",
+          "RGB": 0,
+          "BrakeDrawOffset": 0.0,
+          "IconPath": "BLI_TechnospeedType03",
+          "MassLevel": 4
+        },
+        {
+          "ID": 806,
+          "MediaName": "BLI_TechnospeedZ1",
+          "DisplayName": "Technospeed Z1",
+          "PartManufacturerID": 12,
+          "Mass": 30.0,
+          "Price": 3400,
+          "IsStock": 0,
+          "Type": "",
+          "Lip": 0,
+          "CenterCap": 0,
+          "Logo": 0,
+          "ActualColor": "",
+          "WheelColor": "",
+          "RGB": 0,
+          "BrakeDrawOffset": 0.0,
+          "IconPath": "BLI_TechnospeedZ1",
+          "MassLevel": 4
+        },
+        {
+          "ID": 807,
+          "MediaName": "CEN_AutoDragIII",
+          "DisplayName": "Auto Drag III",
+          "PartManufacturerID": 128,
+          "Mass": 30.0,
+          "Price": 3400,
+          "IsStock": 0,
+          "Type": "",
+          "Lip": 0,
+          "CenterCap": 0,
+          "Logo": 0,
+          "ActualColor": "",
+          "WheelColor": "",
+          "RGB": 0,
+          "BrakeDrawOffset": 0.0,
+          "IconPath": "CEN_AutoDragIII",
+          "MassLevel": 4
+        },
+        {
+          "ID": 808,
+          "MediaName": "DRO_DS03",
+          "DisplayName": "DS03",
+          "PartManufacturerID": 346,
+          "Mass": 30.0,
+          "Price": 3400,
+          "IsStock": 0,
+          "Type": "",
+          "Lip": 0,
+          "CenterCap": 0,
+          "Logo": 0,
+          "ActualColor": "",
+          "WheelColor": "",
+          "RGB": 0,
+          "BrakeDrawOffset": 0.0,
+          "IconPath": "DRO_DS03",
+          "MassLevel": 4
+        },
+        {
+          "ID": 809,
+          "MediaName": "GEM_LeMans",
+          "DisplayName": "Le Mans",
+          "PartManufacturerID": 152,
+          "Mass": 30.0,
+          "Price": 3400,
+          "IsStock": 0,
+          "Type": "",
+          "Lip": 0,
+          "CenterCap": 0,
+          "Logo": 0,
+          "ActualColor": "",
+          "WheelColor": "",
+          "RGB": 0,
+          "BrakeDrawOffset": 0.0,
+          "IconPath": "GEM_LeMans",
+          "MassLevel": 4
+        },
+        {
+          "ID": 810,
+          "MediaName": "GEM_TurboSport",
+          "DisplayName": "Turbo Sport",
+          "PartManufacturerID": 152,
+          "Mass": 30.0,
+          "Price": 3400,
+          "IsStock": 0,
+          "Type": "",
+          "Lip": 0,
+          "CenterCap": 0,
+          "Logo": 0,
+          "ActualColor": "",
+          "WheelColor": "",
+          "RGB": 0,
+          "BrakeDrawOffset": 0.0,
+          "IconPath": "GEM_TurboSport",
+          "MassLevel": 4
+        },
+        {
+          "ID": 811,
+          "MediaName": "HRE_454",
+          "DisplayName": "Vintage 454",
+          "PartManufacturerID": 170,
+          "Mass": 30.0,
+          "Price": 3700,
+          "IsStock": 0,
+          "Type": "",
+          "Lip": 0,
+          "CenterCap": 0,
+          "Logo": 0,
+          "ActualColor": "",
+          "WheelColor": "",
+          "RGB": 0,
+          "BrakeDrawOffset": 0.0,
+          "IconPath": "HRE_454",
+          "MassLevel": 4
+        },
+        {
+          "ID": 812,
+          "MediaName": "HRE_501",
+          "DisplayName": "Vintage 501",
+          "PartManufacturerID": 170,
+          "Mass": 30.0,
+          "Price": 3700,
+          "IsStock": 0,
+          "Type": "",
+          "Lip": 0,
+          "CenterCap": 0,
+          "Logo": 0,
+          "ActualColor": "",
+          "WheelColor": "",
+          "RGB": 0,
+          "BrakeDrawOffset": 0.0,
+          "IconPath": "HRE_501",
+          "MassLevel": 4
+        },
+        {
+          "ID": 813,
+          "MediaName": "HRE_505",
+          "DisplayName": "Vintage 505",
+          "PartManufacturerID": 170,
+          "Mass": 30.0,
+          "Price": 3700,
+          "IsStock": 0,
+          "Type": "",
+          "Lip": 0,
+          "CenterCap": 0,
+          "Logo": 0,
+          "ActualColor": "",
+          "WheelColor": "",
+          "RGB": 0,
+          "BrakeDrawOffset": 0.0,
+          "IconPath": "HRE_505",
+          "MassLevel": 4
+        },
+        {
+          "ID": 814,
+          "MediaName": "HRE_935",
+          "DisplayName": "Vintage 935",
+          "PartManufacturerID": 170,
+          "Mass": 30.0,
+          "Price": 3700,
+          "IsStock": 0,
+          "Type": "",
+          "Lip": 0,
+          "CenterCap": 0,
+          "Logo": 0,
+          "ActualColor": "",
+          "WheelColor": "",
+          "RGB": 0,
+          "BrakeDrawOffset": 0.0,
+          "IconPath": "HRE_935",
+          "MassLevel": 4
+        },
+        {
+          "ID": 815,
+          "MediaName": "LOW_LDR",
+          "DisplayName": "LDR",
+          "PartManufacturerID": 406,
+          "Mass": 30.0,
+          "Price": 3400,
+          "IsStock": 0,
+          "Type": "",
+          "Lip": 0,
+          "CenterCap": 0,
+          "Logo": 0,
+          "ActualColor": "",
+          "WheelColor": "",
+          "RGB": 0,
+          "BrakeDrawOffset": 0.0,
+          "IconPath": "LOW_LDR",
+          "MassLevel": 4
+        },
+        {
+          "ID": 816,
+          "MediaName": "RAC_C4",
+          "DisplayName": "C4",
+          "PartManufacturerID": 222,
+          "Mass": 30.0,
+          "Price": 3400,
+          "IsStock": 0,
+          "Type": "",
+          "Lip": 0,
+          "CenterCap": 0,
+          "Logo": 0,
+          "ActualColor": "",
+          "WheelColor": "",
+          "RGB": 0,
+          "BrakeDrawOffset": 0.0,
+          "IconPath": "RAC_C4",
+          "MassLevel": 4
+        },
+        {
+          "ID": 817,
+          "MediaName": "RAC_J5",
+          "DisplayName": "J5",
+          "PartManufacturerID": 222,
+          "Mass": 30.0,
+          "Price": 3400,
+          "IsStock": 0,
+          "Type": "",
+          "Lip": 0,
+          "CenterCap": 0,
+          "Logo": 0,
+          "ActualColor": "",
+          "WheelColor": "",
+          "RGB": 0,
+          "BrakeDrawOffset": 0.0,
+          "IconPath": "RAC_J5",
+          "MassLevel": 4
+        }
+      ]
+    },
+    "WheelAnnotations": {
+      "key": [
+        "ID"
+      ],
+      "insert": [
+        {
+          "ID": 144,
+          "WheelID": 800,
+          "CategoryID": 3,
+          "DisplayOrder": 7000
+        },
+        {
+          "ID": 145,
+          "WheelID": 801,
+          "CategoryID": 3,
+          "DisplayOrder": 7100
+        },
+        {
+          "ID": 146,
+          "WheelID": 802,
+          "CategoryID": 3,
+          "DisplayOrder": 7200
+        },
+        {
+          "ID": 147,
+          "WheelID": 803,
+          "CategoryID": 3,
+          "DisplayOrder": 7300
+        },
+        {
+          "ID": 148,
+          "WheelID": 804,
+          "CategoryID": 3,
+          "DisplayOrder": 7400
+        },
+        {
+          "ID": 149,
+          "WheelID": 805,
+          "CategoryID": 3,
+          "DisplayOrder": 7500
+        },
+        {
+          "ID": 150,
+          "WheelID": 806,
+          "CategoryID": 3,
+          "DisplayOrder": 7600
+        },
+        {
+          "ID": 151,
+          "WheelID": 807,
+          "CategoryID": 4,
+          "DisplayOrder": 7700
+        },
+        {
+          "ID": 152,
+          "WheelID": 808,
+          "CategoryID": 4,
+          "DisplayOrder": 7800
+        },
+        {
+          "ID": 153,
+          "WheelID": 809,
+          "CategoryID": 3,
+          "DisplayOrder": 7900
+        },
+        {
+          "ID": 154,
+          "WheelID": 810,
+          "CategoryID": 3,
+          "DisplayOrder": 8000
+        },
+        {
+          "ID": 155,
+          "WheelID": 811,
+          "CategoryID": 3,
+          "DisplayOrder": 8100
+        },
+        {
+          "ID": 156,
+          "WheelID": 812,
+          "CategoryID": 3,
+          "DisplayOrder": 8200
+        },
+        {
+          "ID": 157,
+          "WheelID": 813,
+          "CategoryID": 3,
+          "DisplayOrder": 8300
+        },
+        {
+          "ID": 158,
+          "WheelID": 814,
+          "CategoryID": 3,
+          "DisplayOrder": 8400
+        },
+        {
+          "ID": 159,
+          "WheelID": 815,
+          "CategoryID": 4,
+          "DisplayOrder": 8500
+        },
+        {
+          "ID": 160,
+          "WheelID": 816,
+          "CategoryID": 2,
+          "DisplayOrder": 8600
+        },
+        {
+          "ID": 161,
+          "WheelID": 817,
+          "CategoryID": 2,
+          "DisplayOrder": 8700
+        }
+      ]
+    }
+  }
+}

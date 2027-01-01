@@ -1,0 +1,189 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "c316d3fe68df47af9e3888b9853bd4e46fc5e832b7d2c6b3680195b32beee018",
+  "ordinal": 1040,
+  "media_name": "bmw_m1_81",
+  "parts": [
+    {
+      "op": "merge",
+      "key": 2,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "64d3cab523917546a5b23b17421c2202",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\bmw_m1_81\\scene\\exterior\\bumperr\\trunkbay_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 63,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 15,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "frame",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\bmw_m1_81\\textures\\ao\\trunkbay_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 1,
+            "receives_splatter_mask": 1,
+            "receives_damage": 1,
+            "receives_dirt": 1,
+            "receives_oil": 1,
+            "receives_rubber": 1,
+            "part_name": "BumperR",
+            "guid": "64d3cab523917546a5b23b17421c2202",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [],
+            "receives_rain": 0,
+            "proxy_lod_id": 42
+          }
+        }
+      ]
+    },
+    {
+      "op": "merge",
+      "key": 36,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "680582fbbc12ac4d97c6cd5239cba892",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\bmw_m1_81\\scene\\exterior\\engine\\enginebay_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 63,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "enginelow",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\bmw_m1_81\\textures\\ao\\enginebay_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 0,
+            "receives_splatter_mask": 0,
+            "receives_damage": 0,
+            "receives_dirt": 0,
+            "receives_oil": 0,
+            "receives_rubber": 0,
+            "part_name": "Engine",
+            "guid": "680582fbbc12ac4d97c6cd5239cba892",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [],
+            "receives_rain": 0,
+            "proxy_lod_id": 80
+          }
+        }
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "op": "merge",
+      "key": 34,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "3cb4f7f35a017a489e31b672358cd7e5",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\bmw_m1_81\\scene\\exterior\\bumperf\\bumperf_race.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "blkplastic_mgl",
+                "value": 0
+              },
+              {
+                "name": "chrome",
+                "value": 0
+              }
+            ],
+            "is_droppable": 1,
+            "drop_value_hex": "0000803f",
+            "drop_part_id": 3776972091,
+            "break_amount_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\bmw_m1_81\\textures\\ao\\bumperf_race_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 1,
+            "receives_splatter_mask": 1,
+            "receives_damage": 1,
+            "receives_dirt": 1,
+            "receives_oil": 1,
+            "receives_rubber": 1,
+            "part_name": "BumperF",
+            "guid": "3cb4f7f35a017a489e31b672358cd7e5",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [],
+            "receives_rain": 1,
+            "proxy_lod_id": 77,
+            "upgrade_ids": [
+              1040001
+            ]
+          }
+        }
+      ],
+      "upgrades": []
+    }
+  ]
+}

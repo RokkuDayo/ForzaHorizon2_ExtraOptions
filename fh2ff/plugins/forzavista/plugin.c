@@ -226,8 +226,8 @@ __declspec(dllexport) BOOL WINAPI FH2PluginInitialize(const PluginContext *conte
     find_media(context->plugin_path);
     find_photo();
     if (!forzavista_start()) return FALSE;
-    fv_log(pins_in_media ? "FORZAVISTA: ready (Y on the garage's car; pins from the mod's media).\r\n"
-                         : "FORZAVISTA: ready (Y on the garage's car; the mod's pin pictures aren't there: drawn pins).\r\n");
+    fv_log(pins_in_media ? "FORZAVISTA: ready.\r\n"
+                         : "FORZAVISTA: pin images missing. Using drawn pins.\r\n");
     if (!photo_start) fv_log("FORZAVISTA: Extra Options' garage Photo Mode isn't there; no photos from the seat.\r\n");
     return TRUE;
 }

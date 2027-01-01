@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   azimuth:
-    name: Azimuth (FH2, FM5, FH3, FM6)
+    name: Azimuth (FH2, FH2FF, FM5, FM6, FH3)
     runs-on: windows-latest
 
     steps:
@@ -46,22 +46,14 @@ jobs:
       - name: Build Extra Options and FH2 plugins
         run: |
           $zig = (Get-Command zig.exe).Source
-          python build.py $zig --azimuth --fm5 --fh3 --fm6 --build-dir "$env:RUNNER_TEMP/extra-options-build" --output dist/package/winmm.dll
+          python build.py $zig --azimuth --fm5 --fm6 --fh3 --fh2ff --build-dir "$env:RUNNER_TEMP/extra-options-build" --output dist/package/winmm.dll
           if ($LASTEXITCODE -ne 0) { throw 'Extra Options build failed' }
           python fh2/plugins/garage-engine-rev/build.py $zig
           if ($LASTEXITCODE -ne 0) { throw 'Garage Revving build failed' }
           python fh2/plugins/weather-control/build.py $zig
           if ($LASTEXITCODE -ne 0) { throw 'Weather Control build failed' }
 
-          $gcc = 'C:/mingw64/bin/g++.exe'
-          if (!(Test-Path $gcc)) { throw 'MinGW GCC missing' }
-          cmake -S fm6 -B "$env:RUNNER_TEMP/fm6-build" -G Ninja "-DCMAKE_CXX_COMPILER:FILEPATH=$gcc" -DCMAKE_BUILD_TYPE=Release
-          if ($LASTEXITCODE -ne 0) { throw 'FM6 configure failed' }
-          cmake --build "$env:RUNNER_TEMP/fm6-build"
-          if ($LASTEXITCODE -ne 0) { throw 'FM6 build failed' }
-          Copy-Item "$env:RUNNER_TEMP/fm6-build/FM6ExtraOptions.dll" dist/package
-          Copy-Item config/FH2_ExtraOptions.ini,config/FM5_ExtraOptions.ini,config/FH3_ExtraOptions.ini,config/FM6_ExtraOptions.ini dist/package
-          Copy-Item fm6/LICENSE-Victor.txt dist/package
+          Copy-Item config/FH2_ExtraOptions.ini,config/FH2FF_ExtraOptions.ini,config/FM5_ExtraOptions.ini,config/FM6_ExtraOptions.ini,fm6/LICENSE-Victor.txt,config/FH3_ExtraOptions.ini dist/package
           Copy-Item release/mods dist/package -Recurse
           $mods = 'dist/package/mods/Forza Horizon 2'
           Copy-Item fh2/plugins/garage-engine-rev/dist/EO_GarageEngineRev.dll "$mods/Extra Options - Garage Revving/plugins"
@@ -69,6 +61,20 @@ jobs:
           $weatherPackage = "$mods/Extra Options - Weather Control/plugins"
           Copy-Item "$weatherBuild/EO_WeatherControl.dll" $weatherPackage
           Copy-Item "$weatherBuild/EO_WeatherControl" $weatherPackage -Recurse
+
+      - name: Build Fast & Furious plugins
+        shell: pwsh
+        run: |
+          $zig = (Get-Command zig).Source
+          python fh2ff/plugins/forzavista/build.py $zig
+          if ($LASTEXITCODE -ne 0) { throw 'Forzavista build failed' }
+          python fh2ff/plugins/weather-control/build.py $zig
+          if ($LASTEXITCODE -ne 0) { throw 'Weather Control build failed' }
+          $mods = 'dist/package/mods/Forza Horizon 2 Presents Fast & Furious'
+          New-Item -ItemType Directory -Force "$mods/Weather Control/plugins"
+          Copy-Item fh2ff/plugins/forzavista/dist/Forzavista $mods -Recurse
+          Copy-Item fh2ff/plugins/weather-control/dist/FH2FFWeatherControl.dll "$mods/Weather Control/plugins"
+          Copy-Item fh2ff/plugins/weather-control/LICENSE,fh2ff/plugins/weather-control/README.md,fh2ff/plugins/weather-control/CREDITS.md "$mods/Weather Control"
 
       - name: Build FH3 plugins
         shell: bash
@@ -83,7 +89,7 @@ jobs:
       - name: Create Azimuth ZIP
         working-directory: dist/package
         run: |
-          python -m zipfile -c ../ExtraOptions-Azimuth.zip winmm.dll FH2_ExtraOptions.ini FM5_ExtraOptions.ini FH3_ExtraOptions.ini FM6_ExtraOptions.ini FM6ExtraOptions.dll LICENSE-Victor.txt mods
+          python -m zipfile -c ../ExtraOptions-Azimuth.zip winmm.dll FH2_ExtraOptions.ini FH2FF_ExtraOptions.ini FM5_ExtraOptions.ini FM6_ExtraOptions.ini LICENSE-Victor.txt FH3_ExtraOptions.ini mods
           if ($LASTEXITCODE -ne 0) { throw 'Azimuth ZIP creation failed' }
           python -m zipfile -t ../ExtraOptions-Azimuth.zip
 

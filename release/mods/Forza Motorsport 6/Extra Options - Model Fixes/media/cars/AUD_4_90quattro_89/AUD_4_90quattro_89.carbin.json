@@ -1,0 +1,86 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "82fc33b56670d334b808dfc2c12127236f97f037b458977adec5e77aa0659293",
+  "ordinal": 1573,
+  "media_name": "aud_4_90quattro_89",
+  "parts": [
+    {
+      "op": "merge",
+      "key": 2,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "e168ed1bc50e304581bbea4f2b10861b",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\aud_4_90quattro_89\\scene\\exterior\\secondarylights\\taillightl_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [
+              {
+                "name": "LBK_smoothchrome",
+                "data_hex": "62757247010100006c00000094020000020000004954414d01000200440000006c00000058000000580000005250544d020000006c000000c4000000cd010000cd010000656d614e700110005453544111001f006c69676874735f63683162756d705f6368316c6d61736b005747616d653a5c4d656469615c636172735c5f6c6962726172795c6d6174657269616c735c6578746572696f725f6c69676874735c6c69676874735f63683162756d705f6368316c6d61736b2e6d6174657269616c62696e0703008af25e250326cb46d878c8a842bcbc37c129a84520000000000300ea06834401cb1c601431d97b4fb3f5d83fe264b37226dd7a3d1e64d13d26dd7a3d0000803f0300ddf8caa7026281e089f0196e4fa4c585556b41dfd100000c420300fe6c41190403bd2015ca5c794a8944463a599c098e450000000300767cc0860b3000c0372561a84fb6001fc5db92b8270000803f0000803f0300d1ba2d310609bbe85a36dfab41b14ce9d849bac8f57647616d653a5c4d656469615c636172735c5f6c6962726172795c74657874757265735c6c69676874676c6f77735c73776174636865735c6c67745f6c65645f3030325f6c6974655f33313265373864662d396535392d346135372d393266372d3333323037313739303131322e73776174636862696e81d87bba03008b008033067ef9a40752331a428abd0ee2177c9dc17b47616d653a5c4d656469615c636172735c5f6c6962726172795c74657874757265735c6c69676874676c6f77735c73776174636865735c6c696768745f7371756172655f3030315f6d61736b5f30376130643764332d643431372d346633362d396166332d3737623666373263613334632e73776174636862696e73aec1dd23b9e445aa9d9f9700000000000000"
+              }
+            ],
+            "material_indices": [
+              {
+                "name": "Chrome",
+                "value": 0
+              },
+              {
+                "name": "LBK_smoothchrome",
+                "value": 0
+              },
+              {
+                "name": "LBK_smoothchrome_turnleft",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "0000003f",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\aud_4_90quattro_89\\textures\\ao\\taillightl_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 1,
+            "receives_splatter_mask": 1,
+            "receives_damage": 1,
+            "receives_dirt": 0,
+            "receives_oil": 0,
+            "receives_rubber": 0,
+            "part_name": "SecondaryLights",
+            "guid": "e168ed1bc50e304581bbea4f2b10861b",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [
+              {
+                "guid": "a07548309c77cd4d9cf4c8b4f65304d3"
+              },
+              {
+                "guid": "13eef2811d601d4d8c44d00027a7bb0d"
+              }
+            ],
+            "receives_rain": 0,
+            "proxy_lod_id": 10
+          }
+        }
+      ]
+    }
+  ],
+  "groups": []
+}

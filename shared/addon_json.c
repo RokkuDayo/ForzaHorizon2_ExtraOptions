@@ -28,15 +28,13 @@ static void whitespace(Parser *parser) {
 static int hex4(Parser *parser, unsigned *value) {
     *value = 0;
     for (unsigned i = 0; i < 4; ++i) {
-        if (parser->cursor == parser->end)
-            return fail(parser, "truncated Unicode escape");
+        if (parser->cursor == parser->end) return fail(parser, "truncated Unicode escape");
         unsigned char ch = (unsigned char)*parser->cursor++;
         unsigned digit = ch >= '0' && ch <= '9'   ? ch - '0'
                          : ch >= 'a' && ch <= 'f' ? ch - 'a' + 10
                          : ch >= 'A' && ch <= 'F' ? ch - 'A' + 10
                                                   : 16;
-        if (digit == 16)
-            return fail(parser, "invalid Unicode escape");
+        if (digit == 16) return fail(parser, "invalid Unicode escape");
         *value = *value * 16 + digit;
     }
     return 1;
@@ -52,14 +50,12 @@ static int string(Parser *parser, char **text, size_t *length) {
             *write = 0;
             return 1;
         }
-        if (ch < 32)
-            return fail(parser, "control character in string");
+        if (ch < 32) return fail(parser, "control character in string");
         if (ch != '\\') {
             *write++ = (char)ch;
             continue;
         }
-        if (parser->cursor == parser->end)
-            return fail(parser, "truncated escape");
+        if (parser->cursor == parser->end) return fail(parser, "truncated escape");
         ch = (unsigned char)*parser->cursor++;
         if (ch == '"' || ch == '\\' || ch == '/')
             *write++ = (char)ch;
@@ -75,11 +71,9 @@ static int string(Parser *parser, char **text, size_t *length) {
             *write++ = '\t';
         else if (ch == 'u') {
             unsigned code;
-            if (!hex4(parser, &code))
-                return 0;
+            if (!hex4(parser, &code)) return 0;
             if (code >= 0xd800 && code <= 0xdbff) {
-                if (parser->end - parser->cursor < 6 || parser->cursor[0] != '\\' ||
-                    parser->cursor[1] != 'u')
+                if (parser->end - parser->cursor < 6 || parser->cursor[0] != '\\' || parser->cursor[1] != 'u')
                     return fail(parser, "missing low surrogate");
                 parser->cursor += 2;
                 unsigned low;
@@ -161,8 +155,7 @@ static JsonValue *value(Parser *parser, unsigned depth) {
                 }
             }
             JsonValue *child = value(parser, depth + 1);
-            if (!child)
-                return NULL;
+            if (!child) return NULL;
             child->name = name;
             *tail = child;
             tail = &child->next;
@@ -173,8 +166,7 @@ static JsonValue *value(Parser *parser, unsigned depth) {
                 return NULL;
             }
             ch = *parser->cursor++;
-            if (ch == close)
-                return item;
+            if (ch == close) return item;
             if (ch != ',') {
                 fail(parser, "missing comma");
                 return NULL;
@@ -189,8 +181,7 @@ static JsonValue *value(Parser *parser, unsigned depth) {
     item->text = parser->cursor;
     if (ch == '-' || (ch >= '0' && ch <= '9')) {
         item->kind = JSON_NUMBER;
-        if (ch == '-')
-            ++parser->cursor;
+        if (ch == '-') ++parser->cursor;
         if (parser->cursor < parser->end && *parser->cursor == '0')
             ++parser->cursor;
         else {
@@ -200,20 +191,17 @@ static JsonValue *value(Parser *parser, unsigned depth) {
             }
             do {
                 ++parser->cursor;
-            } while (parser->cursor < parser->end && *parser->cursor >= '0' &&
-                     *parser->cursor <= '9');
+            } while (parser->cursor < parser->end && *parser->cursor >= '0' && *parser->cursor <= '9');
         }
         for (unsigned stage = 0; stage < 2; ++stage) {
             if (parser->cursor < parser->end &&
-                (stage == 0 ? *parser->cursor == '.'
-                            : (*parser->cursor == 'e' || *parser->cursor == 'E'))) {
+                (stage == 0 ? *parser->cursor == '.' : (*parser->cursor == 'e' || *parser->cursor == 'E'))) {
                 ++parser->cursor;
                 if (stage && parser->cursor < parser->end &&
                     (*parser->cursor == '+' || *parser->cursor == '-'))
                     ++parser->cursor;
                 char *first = parser->cursor;
-                while (parser->cursor < parser->end && *parser->cursor >= '0' &&
-                       *parser->cursor <= '9')
+                while (parser->cursor < parser->end && *parser->cursor >= '0' && *parser->cursor <= '9')
                     ++parser->cursor;
                 if (first == parser->cursor) {
                     fail(parser, "invalid number");
@@ -242,12 +230,10 @@ int addon_json_parse(JsonDocument *document, char *source, size_t size) {
     if (!size || size > 16 * 1024 * 1024 ||
         !MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, source, (int)size, NULL, 0))
         return fail(&parser, "JSON must be valid UTF-8, at most 16 MiB");
-    if (size >= 3 && memory_equal(source, "\xef\xbb\xbf", 3))
-        parser.cursor += 3;
+    if (size >= 3 && memory_equal(source, "\xef\xbb\xbf", 3)) parser.cursor += 3;
     document->root = value(&parser, 0);
     whitespace(&parser);
-    if (!document->root || parser.cursor != parser.end)
-        return fail(&parser, "trailing or invalid JSON data");
+    if (!document->root || parser.cursor != parser.end) return fail(&parser, "trailing or invalid JSON data");
     return 1;
 }
 
@@ -258,17 +244,14 @@ void addon_json_free(JsonDocument *document) {
         HeapFree(GetProcessHeap(), 0, block);
         block = next;
     }
-    if (document->source)
-        HeapFree(GetProcessHeap(), 0, document->source);
+    if (document->source) HeapFree(GetProcessHeap(), 0, document->source);
     *document = (JsonDocument){0};
 }
 
 JsonValue *addon_json_get(const JsonValue *object, const char *name) {
-    if (!object || object->kind != JSON_OBJECT)
-        return NULL;
+    if (!object || object->kind != JSON_OBJECT) return NULL;
     for (JsonValue *item = object->child; item; item = item->next)
-        if (text_length(item->name) == text_length(name) &&
-            memory_equal(item->name, name, text_length(name)))
+        if (text_length(item->name) == text_length(name) && memory_equal(item->name, name, text_length(name)))
             return item;
     return NULL;
 }
@@ -279,13 +262,11 @@ int addon_json_is(const JsonValue *value, const char *text) {
 }
 
 int addon_json_uint(const JsonValue *value, unsigned *number) {
-    if (!value || value->kind != JSON_NUMBER || !value->length)
-        return 0;
+    if (!value || value->kind != JSON_NUMBER || !value->length) return 0;
     unsigned result = 0;
     for (size_t i = 0; i < value->length; ++i) {
         unsigned digit = (unsigned char)value->text[i] - '0';
-        if (digit > 9 || result > (0xffffffffu - digit) / 10)
-            return 0;
+        if (digit > 9 || result > (0xffffffffu - digit) / 10) return 0;
         result = result * 10 + digit;
     }
     *number = result;

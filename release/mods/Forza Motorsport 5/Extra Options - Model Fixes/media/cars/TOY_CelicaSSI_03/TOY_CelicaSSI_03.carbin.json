@@ -1,0 +1,150 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "fdde40e1b078ccd0c99f6f8f25d9b8414dbbcbfc828c2c4eabac98611abb58af",
+  "ordinal": 295,
+  "media_name": "toy_celicassi_03",
+  "parts": [
+    {
+      "op": "merge",
+      "key": 2,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "356dea0278e51c4e8d6a369962905e68",
+          "value": {
+            "version": 14,
+            "path": "game:\\media\\cars\\toy_celicassi_03\\scene\\exterior\\secondarylights\\eo_taillightrbulbs_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 15,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "gls_lightbulb",
+                "value": 0
+              },
+              {
+                "name": "gls_lightbulb_costom_001",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "0000003f",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\toy_celicassi_03\\textures\\ao\\taillightl_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 31
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 1,
+            "receives_splatter_mask": 1,
+            "receives_damage": 1,
+            "receives_dirt": 1,
+            "receives_oil": 1,
+            "receives_rubber": 1,
+            "part_name": "SecondaryLights",
+            "guid": "356dea0278e51c4e8d6a369962905e68",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": ""
+          }
+        },
+        {
+          "op": "upsert",
+          "key": "644fb4c17823c84bab6b39f2feaa809a",
+          "value": {
+            "version": 14,
+            "path": "game:\\media\\cars\\toy_celicassi_03\\scene\\exterior\\secondarylights\\eo_taillightr_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "LBK_smoothChrome",
+                "value": 0
+              },
+              {
+                "name": "LBK_smoothChrome_costom_01",
+                "value": 0
+              },
+              {
+                "name": "gls_clear",
+                "value": 0
+              },
+              {
+                "name": "gls_cred",
+                "value": 0
+              },
+              {
+                "name": "gls_custom01",
+                "value": 0
+              },
+              {
+                "name": "gls_patternCH1_009",
+                "value": 0
+              },
+              {
+                "name": "gls_patternch1_005",
+                "value": 0
+              },
+              {
+                "name": "gls_patternch1_005_costom_03",
+                "value": 0
+              },
+              {
+                "name": "gls_ridgesCH1_003",
+                "value": 0
+              },
+              {
+                "name": "plastic_smooth_colored",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "0000003f",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\toy_celicassi_03\\textures\\ao\\taillightl_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 31
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 1,
+            "receives_splatter_mask": 1,
+            "receives_damage": 0,
+            "receives_dirt": 1,
+            "receives_oil": 1,
+            "receives_rubber": 1,
+            "part_name": "SecondaryLights",
+            "guid": "644fb4c17823c84bab6b39f2feaa809a",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": ""
+          }
+        }
+      ]
+    }
+  ],
+  "groups": []
+}

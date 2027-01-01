@@ -37,8 +37,12 @@ Hour=12          ; saved by the page: 0-23.99, "18:30", or a preset name
 [Presets]
 Dawn=5:45        ; optional overrides of the built-in Dawn, Noon, Sunset, Night
 [Bindings]
-ChangeTimeXbox=Y         ; None, A, B, X, Y or View
-ChangeTimeKeyboard=0     ; a virtual-key code, 0 for none
+; None, A, B, X, Y, RightStick or View
+ChangeTimeXbox=Y
+; When Game Party takes Y, use RightStick (click), View, X, A, B or None.
+ChangeTimeXboxSecondary=RightStick
+; Windows virtual-key code, 0 for none
+ChangeTimeKeyboard=0
 [Logging]
 Enabled=0        ; 1: the plugin's lines go to FH2FF_ExtraOptions.log (FH2 writes its own log file)
 ```
@@ -63,5 +67,5 @@ on (WeatherManager+0x211); Fast & Furious's weather code uses that flag differen
 ## Build
 
 `python build.py <path to zig.exe>` writes `dist/FH2FFWeatherControl.dll` (and `translations.h`, the pages, from
-`translations.json` and `weather_page.template.xaml`). It uses only Windows' own DLLs. The main Extra Options build
+`shared/locales/weather.json` and `weather_page.template.xaml`). It uses only Windows' own DLLs. The main Extra Options build
 does not compile it.

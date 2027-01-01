@@ -1,0 +1,83 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "5d269a4ba8a88847260cd29103d4e8b7b06b7bc26a76ce8d8fe396a50835bcbd",
+  "ordinal": 2007,
+  "media_name": "toy_gt86_13",
+  "parts": [],
+  "groups": [
+    {
+      "op": "merge",
+      "key": 35,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "9f43c33cfb89ab4f8d74d814e317b648",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\toy_gt86_13\\scene\\exterior\\secondarylights\\taillightc_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 63,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "lbk_standard",
+                "value": 0
+              },
+              {
+                "name": "lbk_standardch1_004",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "0000003f",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\toy_gt86_13\\textures\\ao\\taillightc_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 1,
+            "receives_splatter_mask": 1,
+            "receives_damage": 1,
+            "receives_dirt": 0,
+            "receives_oil": 0,
+            "receives_rubber": 0,
+            "part_name": "SecondaryLights",
+            "guid": "9f43c33cfb89ab4f8d74d814e317b648",
+            "drop_guid": "764c047f2abfab4295c9a4b44a62333d",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [
+              {
+                "guid": "0d5d3c7dcc79aa4a97dd99474e932202"
+              },
+              {
+                "guid": "8e5d16c6c88b784bbc285d5cf089a342"
+              }
+            ],
+            "receives_rain": 0,
+            "proxy_lod_id": 119,
+            "upgrade_ids": [
+              2007000,
+              2007002,
+              2007003
+            ]
+          }
+        }
+      ],
+      "upgrades": []
+    }
+  ]
+}

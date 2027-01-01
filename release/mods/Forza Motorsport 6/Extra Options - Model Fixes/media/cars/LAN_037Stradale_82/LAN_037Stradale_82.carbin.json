@@ -1,0 +1,360 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "0f7f78a118fd7a89a4252367b7678e73e301b132dbd9df5307eb3d0985ce4708",
+  "ordinal": 1295,
+  "media_name": "lan_037stradale_82",
+  "parts": [
+    {
+      "op": "merge",
+      "key": 43,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "f8a0b60175b90441ad88fc882a388660",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\lan_037stradale_82\\scene\\_library\\scene\\wheels\\lan_037stradale_82_wheellr.modelbin",
+            "transform_hex": "feff7fbf00000000692122340000000000000000feff7f3f0000000000000000692122b400000000feff7fbf00000000b675623fa9c3453e6cecaabffeff7f3f",
+            "lod": 127,
+            "bone_name": "spindleRR",
+            "bone_index": 13,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "black",
+                "value": 0
+              },
+              {
+                "name": "blur_lip",
+                "value": 0
+              },
+              {
+                "name": "blur_rim",
+                "value": 0
+              },
+              {
+                "name": "inner_rim",
+                "value": 0
+              },
+              {
+                "name": "lug",
+                "value": 0
+              },
+              {
+                "name": "rim",
+                "value": 0
+              },
+              {
+                "name": "rim2",
+                "value": 0
+              },
+              {
+                "name": "valve_cap",
+                "value": 0
+              },
+              {
+                "name": "wheel_badge",
+                "value": 0
+              },
+              {
+                "name": "wheel_emblem",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\_library\\textures\\libraryao\\wheels\\lan_037stradale_82_wheellr_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 0,
+            "receives_splatter_mask": 0,
+            "receives_damage": 0,
+            "receives_dirt": 1,
+            "receives_oil": 1,
+            "receives_rubber": 1,
+            "part_name": "Wheels",
+            "guid": "f8a0b60175b90441ad88fc882a388660",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [],
+            "receives_rain": 1,
+            "proxy_lod_id": 113
+          }
+        },
+        {
+          "op": "upsert",
+          "key": "1ebe680e0119e24bb71273623313975c",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\lan_037stradale_82\\scene\\_library\\scene\\wheels\\lan_037stradale_82_wheellr.modelbin",
+            "transform_hex": "feff7f3f00000000000000000000000000000000feff7f3f00000000000000000000000000000000feff7f3f00000000be7562bfa9c3453e3203abbffeff7f3f",
+            "lod": 127,
+            "bone_name": "spindleLR",
+            "bone_index": 9,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "black",
+                "value": 0
+              },
+              {
+                "name": "blur_lip",
+                "value": 0
+              },
+              {
+                "name": "blur_rim",
+                "value": 0
+              },
+              {
+                "name": "inner_rim",
+                "value": 0
+              },
+              {
+                "name": "lug",
+                "value": 0
+              },
+              {
+                "name": "rim",
+                "value": 0
+              },
+              {
+                "name": "rim2",
+                "value": 0
+              },
+              {
+                "name": "valve_cap",
+                "value": 0
+              },
+              {
+                "name": "wheel_badge",
+                "value": 0
+              },
+              {
+                "name": "wheel_emblem",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\_library\\textures\\libraryao\\wheels\\lan_037stradale_82_wheellr_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 0,
+            "receives_splatter_mask": 0,
+            "receives_damage": 0,
+            "receives_dirt": 1,
+            "receives_oil": 1,
+            "receives_rubber": 1,
+            "part_name": "Wheels",
+            "guid": "1ebe680e0119e24bb71273623313975c",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [],
+            "receives_rain": 1,
+            "proxy_lod_id": 114
+          }
+        },
+        {
+          "op": "upsert",
+          "key": "1cc26966acded04587b697296bb2ca54",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\lan_037stradale_82\\scene\\_library\\scene\\wheels\\lan_037stradale_82_wheellr.modelbin",
+            "transform_hex": "feff7fbf00000000692122340000000000000000feff7f3f0000000000000000692122b400000000feff7fbf0000000089c3643f8b48463e12678d3ffeff7f3f",
+            "lod": 127,
+            "bone_name": "spindleRF",
+            "bone_index": 11,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "black",
+                "value": 0
+              },
+              {
+                "name": "blur_lip",
+                "value": 0
+              },
+              {
+                "name": "blur_rim",
+                "value": 0
+              },
+              {
+                "name": "inner_rim",
+                "value": 0
+              },
+              {
+                "name": "lug",
+                "value": 0
+              },
+              {
+                "name": "rim",
+                "value": 0
+              },
+              {
+                "name": "rim2",
+                "value": 0
+              },
+              {
+                "name": "valve_cap",
+                "value": 0
+              },
+              {
+                "name": "wheel_badge",
+                "value": 0
+              },
+              {
+                "name": "wheel_emblem",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\_library\\textures\\libraryao\\wheels\\lan_037stradale_82_wheellr_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 0,
+            "receives_splatter_mask": 0,
+            "receives_damage": 0,
+            "receives_dirt": 1,
+            "receives_oil": 1,
+            "receives_rubber": 1,
+            "part_name": "Wheels",
+            "guid": "1cc26966acded04587b697296bb2ca54",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [],
+            "receives_rain": 1,
+            "proxy_lod_id": 115
+          }
+        },
+        {
+          "op": "upsert",
+          "key": "6625468793c07640be188fa965855569",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\lan_037stradale_82\\scene\\_library\\scene\\wheels\\lan_037stradale_82_wheellr.modelbin",
+            "transform_hex": "feff7f3f00000000000000000000000000000000feff7f3f00000000000000000000000000000000feff7f3f000000007ec364bf3205463eb14e8d3ffeff7f3f",
+            "lod": 127,
+            "bone_name": "spindleLF",
+            "bone_index": 7,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "black",
+                "value": 0
+              },
+              {
+                "name": "blur_lip",
+                "value": 0
+              },
+              {
+                "name": "blur_rim",
+                "value": 0
+              },
+              {
+                "name": "inner_rim",
+                "value": 0
+              },
+              {
+                "name": "lug",
+                "value": 0
+              },
+              {
+                "name": "rim",
+                "value": 0
+              },
+              {
+                "name": "rim2",
+                "value": 0
+              },
+              {
+                "name": "valve_cap",
+                "value": 0
+              },
+              {
+                "name": "wheel_badge",
+                "value": 0
+              },
+              {
+                "name": "wheel_emblem",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\_library\\textures\\libraryao\\wheels\\lan_037stradale_82_wheellr_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 0,
+            "receives_splatter_mask": 0,
+            "receives_damage": 0,
+            "receives_dirt": 1,
+            "receives_oil": 1,
+            "receives_rubber": 1,
+            "part_name": "Wheels",
+            "guid": "6625468793c07640be188fa965855569",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [],
+            "receives_rain": 1,
+            "proxy_lod_id": 116
+          }
+        }
+      ]
+    }
+  ],
+  "groups": []
+}

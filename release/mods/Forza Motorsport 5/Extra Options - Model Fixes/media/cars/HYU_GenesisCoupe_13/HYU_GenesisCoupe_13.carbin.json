@@ -1,0 +1,120 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "268e3744d834d8da4ec38deeb522a1f103f67d5549f4a0f20f0d572fbd8b22c1",
+  "ordinal": 1569,
+  "media_name": "hyu_genesiscoupe_13",
+  "parts": [],
+  "groups": [
+    {
+      "op": "merge",
+      "key": 9,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "299498f0f2c81840b1d63e69139c2c52",
+          "value": {
+            "version": 14,
+            "path": "game:\\media\\cars\\hyu_genesiscoupe_13\\scene\\exterior\\trunk\\wing_race.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "AlumPolished",
+                "value": 0
+              },
+              {
+                "name": "CarPaint",
+                "value": 16
+              },
+              {
+                "name": "CarbonFiber",
+                "value": 0
+              }
+            ],
+            "has_hash": 1,
+            "hash_hex": "0000803f4215752b",
+            "unknown8_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\_library\\textures\\genericassetao\\wing_race_ao.swatchbin",
+                "data_hex": "ffffffffffffffff0000000000000000000000000000000001001f"
+              }
+            ],
+            "unknown10_hex": "00",
+            "unknown11_hex": "010101000000010000000100000001000000",
+            "part_name": "Trunk",
+            "guid": "299498f0f2c81840b1d63e69139c2c52",
+            "unknown14_hex": "0000000000000000000000000000000000000000",
+            "unknown15_hex": "",
+            "upgrade_ids": [
+              1569001
+            ]
+          }
+        }
+      ],
+      "upgrades": []
+    },
+    {
+      "op": "merge",
+      "key": 34,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "1317caa3f24cc54a982c8f34760c97d3",
+          "value": {
+            "version": 14,
+            "path": "game:\\media\\cars\\hyu_genesiscoupe_13\\scene\\exterior\\bumperf\\bumperf_race.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "Carbonfiber_001",
+                "value": 0
+              },
+              {
+                "name": "PaintedMetal",
+                "value": 0
+              },
+              {
+                "name": "SteelCast",
+                "value": 0
+              }
+            ],
+            "has_hash": 1,
+            "hash_hex": "0000803f3a29c391",
+            "unknown8_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\hyu_genesiscoupe_13\\textures\\ao\\bumperf_race_ao.swatchbin",
+                "data_hex": "ffffffffffffffff0000000000000000000000000000000001001f"
+              }
+            ],
+            "unknown10_hex": "00",
+            "unknown11_hex": "010100000000010000000100000001000000",
+            "part_name": "BumperF",
+            "guid": "1317caa3f24cc54a982c8f34760c97d3",
+            "unknown14_hex": "0000000000000000000000000000000000000000",
+            "unknown15_hex": "",
+            "upgrade_ids": [
+              1569001
+            ]
+          }
+        }
+      ],
+      "upgrades": []
+    }
+  ]
+}

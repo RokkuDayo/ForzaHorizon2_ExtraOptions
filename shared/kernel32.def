@@ -4,6 +4,8 @@ EXPORTS
     CreateFileW
     FlushInstructionCache
     GetCurrentProcess
+    GetFileInformationByHandle
+    GetFileInformationByHandleEx
     GetFileSizeEx
     GetLastError
     GetModuleFileNameW
@@ -19,6 +21,7 @@ EXPORTS
     GetCurrentThreadId
     GetCurrentProcessId
     GetFullPathNameW
+    GetPrivateProfileSectionW
     GetPrivateProfileStringW
     ExitProcess
     GetProcessHeap
@@ -30,7 +33,11 @@ EXPORTS
     WideCharToMultiByte
     LCMapStringEx
     FreeLibrary
+    SetFileAttributesW
     GetFileAttributesW
+    FindFirstChangeNotificationW
+    FindCloseChangeNotification
+    WaitForSingleObject
     FindFirstFileW
     FindNextFileW
     FindClose
@@ -52,6 +59,10 @@ EXPORTS
     lstrlenW
     CreateEventW
     CreateThread
+    CreateThreadpoolWork
+    SubmitThreadpoolWork
+    WaitForThreadpoolWorkCallbacks
+    CloseThreadpoolWork
     GetOverlappedResult
     EnterCriticalSection
     LeaveCriticalSection
@@ -68,6 +79,7 @@ DeleteCriticalSection
 
     GetPrivateProfileIntW
     CreateDirectoryW
+    GetTempPathW
     GetTempFileNameW
 
     GetFileAttributesExW
@@ -82,4 +94,5 @@ DeleteCriticalSection
     lstrcmpW
     CreateHardLinkW
     CopyFileW
+    VirtualFree
     VirtualAlloc

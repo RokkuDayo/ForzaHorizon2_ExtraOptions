@@ -1,0 +1,102 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "a9db1cea310103f3fb0905aac5292e7256299336c6d69125a329494c81751acb",
+  "ordinal": 1650,
+  "media_name": "hon_civicsi_86",
+  "parts": [
+    {
+      "op": "merge",
+      "key": 2,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "78e0af921a0fcb419fdb1f4bf4d0c923",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\hon_civicsi_86\\scene\\exterior\\secondarylights\\taillightc_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "LBK_smoothChrome_custom_none",
+                "value": 0
+              },
+              {
+                "name": "LBK_smoothChrome_custom_reverse",
+                "value": 0
+              },
+              {
+                "name": "gls_lightBulb_reverse",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "0000003f",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\hon_civicsi_86\\textures\\ao\\taillightc_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 0,
+            "receives_splatter_mask": 0,
+            "receives_damage": 0,
+            "receives_dirt": 0,
+            "receives_oil": 0,
+            "receives_rubber": 0,
+            "part_name": "SecondaryLights",
+            "guid": "78e0af921a0fcb419fdb1f4bf4d0c923",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [
+              {
+                "guid": "34017c0b39416b4ca13a52e222ccb2d9"
+              },
+              {
+                "guid": "48708dcca60f6f40ae457007413486b6"
+              },
+              {
+                "guid": "c599a0be2ad41544972fbf41a38f2c30"
+              },
+              {
+                "guid": "e9c8193636c0864f890412c7960a1ba3"
+              },
+              {
+                "guid": "78e90cc1e4b30244a02432445138d334"
+              },
+              {
+                "guid": "2dfdcf166878904ebf3e33f15beabf23"
+              },
+              {
+                "guid": "78e33514f5764e4fb615193139629f3d"
+              },
+              {
+                "guid": "91abee7cf8a75146b8ec819eb769f22b"
+              },
+              {
+                "guid": "99322035a54a1c439e789fc6e3644886"
+              }
+            ],
+            "receives_rain": 0,
+            "proxy_lod_id": 38
+          }
+        }
+      ]
+    }
+  ],
+  "groups": []
+}

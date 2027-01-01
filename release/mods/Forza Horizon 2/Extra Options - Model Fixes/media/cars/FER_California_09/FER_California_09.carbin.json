@@ -1,0 +1,65 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "c4b8750b1d6ffbab22a328209415c64bfb83a3384fa8acba676fded2d69a30d8",
+  "ordinal": 1062,
+  "media_name": "fer_california_09",
+  "parts": [
+    {
+      "op": "merge",
+      "key": 35,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "52e984211ef6d749a99f059e122d312c",
+          "value": {
+            "version": 15,
+            "path": "game:\\media\\cars\\fer_california_09\\scene\\exterior\\platform\\doorsill_eo_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 2,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 7,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "carpaint",
+                "value": 1
+              },
+              {
+                "name": "chrome",
+                "value": 0
+              },
+              {
+                "name": "emblem",
+                "value": 0
+              },
+              {
+                "name": "frame",
+                "value": 0
+              }
+            ],
+            "has_hash": 0,
+            "hash_hex": "",
+            "unknown8_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\fer_california_09\\textures\\ao\\doorjambs_a_ao.swatchbin",
+                "data_hex": "ffffffffffffffff0000000000000000000000000000000001001f"
+              }
+            ],
+            "unknown10_hex": "00",
+            "unknown11_hex": "010101000000010000000100000001000000",
+            "part_name": "Platform",
+            "guid": "52e984211ef6d749a99f059e122d312c",
+            "unknown14_hex": "0000000000000000000000000000000000000000",
+            "unknown15_hex": "00000000"
+          }
+        }
+      ]
+    }
+  ],
+  "groups": []
+}

@@ -4,7 +4,7 @@
   "name": "Extra Options - Model Fixes",
   "author": "Arthur (RokkuDayo)",
   "version": "1.0.0",
-  "description": "Fixes the AO texture not being assigned to the Trial front bumper for the Toyota Supra RZ.",
+  "description": "Restores missing ambient occlusion textures on upgrade parts, including the Toyota Supra RZ Trial front bumper.",
   "media": "media",
   "dependencies": []
 }

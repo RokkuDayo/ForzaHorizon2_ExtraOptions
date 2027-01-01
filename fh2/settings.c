@@ -1,9 +1,12 @@
+#include "shared/ini_upgrade.h"
+#include "shared/logging.h"
 #include "fh2/settings.h"
 #include "fh2/features.h"
 #include "shared/support.h"
 #include "fh2/bindings.h"
 
-#define INI_MAX_SIZE 8192
+#include "shared/ingame.h"
+#define INI_MAX_SIZE INGAME_LIMIT
 #define SETTING(section, key, field, type) {section, key, key, offsetof(ModOptions, field), type}
 
 const SettingDefinition setting_definitions[] = {
@@ -15,6 +18,7 @@ const SettingDefinition setting_definitions[] = {
     SETTING("Frontend", "SkipIntro", skip_intro, SETTING_BOOLEAN),
     SETTING("Frontend", "ShowPlaygroundEvents", show_playground_events, SETTING_BOOLEAN),
     SETTING("Frontend", "CarsNextToHome", cars_next_to_home, SETTING_BOOLEAN),
+    SETTING("LaunchControl", "RPM", launch_control_rpm, SETTING_PERCENT),
     SETTING("Frontend", "MenuTurboIntervalMs", menu_turbo_interval_ms, SETTING_TURBO_INTERVAL),
     SETTING("Frontend", "AllRimsCategory", all_rims_category, SETTING_BOOLEAN),
     SETTING("Experiments", "AllEngineSwaps", all_engine_swaps, SETTING_BOOLEAN),
@@ -27,14 +31,9 @@ const SettingDefinition setting_definitions[] = {
     SETTING("Content", "UnlockStormIslandCars", unlock_storm_island_cars, SETTING_BOOLEAN),
     SETTING("Content", "UnlockTreasureMap", unlock_treasure_map, SETTING_BOOLEAN),
     SETTING("Compatibility", "DisableParentalLocks", disable_parental_locks, SETTING_BOOLEAN),
-    SETTING("Compatibility", "GenerateMissingSaveCommits", generate_missing_save_commits,
-            SETTING_BOOLEAN),
-    SETTING("PhotoMode", "FreeCamera", free_photo_camera, SETTING_BOOLEAN),
+    SETTING("Compatibility", "GenerateMissingSaveCommits", generate_missing_save_commits, SETTING_BOOLEAN),
     SETTING("Files", "EnableMediaOverrides", media_overrides, SETTING_BOOLEAN),
     SETTING("Experiments", "UnlockAeroTuning", unlock_aero_tuning, SETTING_BOOLEAN),
-    {"Autodrive", "Enabled", "AutodriveEnabled", offsetof(ModOptions, autodrive), SETTING_BOOLEAN},
-    SETTING("LaunchControl", "Enabled", launch_control, SETTING_BOOLEAN),
-    SETTING("LaunchControl", "RPM", launch_control_rpm, SETTING_PERCENT),
 };
 
 static const SettingDefinition legacy_settings[] = {
@@ -55,7 +54,6 @@ static const SettingDefinition legacy_settings[] = {
 };
 
 const size_t setting_count = ARRAY_COUNT(setting_definitions);
-static char ini_buffer[INI_MAX_SIZE + 1];
 static wchar_t ini_path[PATH_CAPACITY];
 
 void settings_defaults(ModOptions *options) {
@@ -72,12 +70,10 @@ void settings_defaults(ModOptions *options) {
         .snap_car_to_road = 1,
         .unlock_storm_island_cars = 1,
         .disable_parental_locks = 1,
-        .free_photo_camera = 1,
         .unlock_treasure_map = 0,
-        .autodrive = 0,
-        .autodrive_cinematic = 1,
-        .launch_control = 1,
         .launch_control_rpm = 60,
+        .autodrive = 1,
+        .autodrive_cinematic = 1,
         .generate_missing_save_commits = 1,
         .smooth_sun_shadows = -1,
         .skip_ineligible_car_dialogue = 0,
@@ -111,15 +107,15 @@ static char *trim_whitespace(char *text) {
         ++text;
     }
     size_t length = text_length(text);
-    while (length &&
-           (text[length - 1] == ' ' || text[length - 1] == '\t' || text[length - 1] == '\r')) {
+    while (length && (text[length - 1] == ' ' || text[length - 1] == '\t' || text[length - 1] == '\r')) {
         text[--length] = 0;
     }
     return text;
 }
 
 static int known_section(const char *name) {
-    if (text_equal_ignore_case(name, "Gameplay") || text_equal_ignore_case(name, "Camera") ||
+    if (text_equal_ignore_case(name, "PhotoMode") || text_equal_ignore_case(name, "Autodrive") ||
+        text_equal_ignore_case(name, "Gameplay") || text_equal_ignore_case(name, "Camera") ||
         text_equal_ignore_case(name, "Graphics") || text_equal_ignore_case(name, "Livery") ||
         text_equal_ignore_case(name, "HUD") || text_equal_ignore_case(name, "Bindings") ||
         text_equal_ignore_case(name, "General") || text_equal_ignore_case(name, "Language") ||
@@ -156,25 +152,16 @@ static const SettingDefinition *find_setting(const char *section, const char *ke
 }
 
 static int parse_value(const SettingDefinition *definition, const char *text, int *value) {
-    if (definition->type == SETTING_PERCENT) {
-        unsigned percent = 0;
-        if (!*text) return 0;
-        for (; *text; ++text) {
-            if (*text < '0' || *text > '9' || percent > 100) return 0;
-            percent = percent * 10 + (unsigned)(*text - '0');
-        }
-        if (percent < 20 || percent > 95) return 0;
-        *value = (int)percent;
-        return 1;
-    }
-    if (definition->type == SETTING_TURBO_INTERVAL) {
+    if (definition->type == SETTING_TURBO_INTERVAL || definition->type == SETTING_PERCENT) {
         unsigned interval = 0;
         if (!*text) return 0;
         for (; *text; ++text) {
             if (*text < '0' || *text > '9' || interval > 1000) return 0;
             interval = interval * 10 + (unsigned)(*text - '0');
         }
-        if (interval > 1000 || (interval && interval < 20)) return 0;
+        if (definition->type == SETTING_PERCENT ? (interval < 20 || interval > 95)
+                                                : (interval > 1000 || (interval && interval < 20)))
+            return 0;
         *value = (int)interval;
         return 1;
     }
@@ -226,8 +213,7 @@ static int parse_value(const SettingDefinition *definition, const char *text, in
 
 static int parse_ini(char *text, ModOptions *options) {
     char section[32] = {0};
-    if ((unsigned char)text[0] == 0xef && (unsigned char)text[1] == 0xbb &&
-        (unsigned char)text[2] == 0xbf) {
+    if ((unsigned char)text[0] == 0xef && (unsigned char)text[1] == 0xbb && (unsigned char)text[2] == 0xbf) {
         text += 3;
     }
 
@@ -261,13 +247,17 @@ static int parse_ini(char *text, ModOptions *options) {
             *closing = 0;
             char *name = trim_whitespace(line + 1);
             size_t length = text_length(name);
-            if (length >= sizeof(section) || !known_section(name)) {
+            if (length >= sizeof(section) ||
+                (!known_section(name) && !text_equal_ignore_case(name, "In-game") &&
+                 !text_equal_ignore_case(name, "Favorites"))) {
                 goto invalid;
             }
             memory_copy(section, name, length + 1);
             continue;
         }
 
+        if (text_equal_ignore_case(section, "In-game") || text_equal_ignore_case(section, "Favorites"))
+            continue;
         char *separator = line;
         while (*separator && *separator != '=') {
             ++separator;
@@ -280,16 +270,14 @@ static int parse_ini(char *text, ModOptions *options) {
         char *value = trim_whitespace(separator + 1);
 
         // The loader reads this setting separately; still validate the packaged INI.
-        if (text_equal_ignore_case(section, "Mods") &&
-            text_equal_ignore_case(key, "DatabaseCache")) {
+        if (text_equal_ignore_case(section, "Mods") && text_equal_ignore_case(key, "DatabaseCache")) {
             if (!text_equal_ignore_case(value, "0") && !text_equal_ignore_case(value, "1")) {
                 goto invalid;
             }
             continue;
         }
 
-        if (text_equal_ignore_case(section, "Frontend") &&
-            text_equal_ignore_case(key, "HideOnlineTabs")) {
+        if (text_equal_ignore_case(section, "Frontend") && text_equal_ignore_case(key, "HideOnlineTabs")) {
             if (!text_equal_ignore_case(value, "0") && !text_equal_ignore_case(value, "1")) {
                 goto invalid;
             }
@@ -297,8 +285,9 @@ static int parse_ini(char *text, ModOptions *options) {
         }
 
         // Retired keys are ignored so an older INI still loads.
-        if ((text_equal_ignore_case(section, "Profile") &&
-             text_equal_ignore_case(key, "CustomGamerpic")) ||
+        if ((text_equal_ignore_case(section, "PhotoMode") && text_equal_ignore_case(key, "FreeCamera")) ||
+            (text_equal_ignore_case(section, "Autodrive") && text_equal_ignore_case(key, "Enabled")) ||
+            (text_equal_ignore_case(section, "Profile") && text_equal_ignore_case(key, "CustomGamerpic")) ||
             (text_equal_ignore_case(section, "Compatibility") &&
              text_equal_ignore_case(key, "DisableAzimuthSaveChecksums")) ||
             (text_equal_ignore_case(section, "Language") &&
@@ -345,6 +334,7 @@ int settings_read(const wchar_t *directory, ModOptions *options) {
         status_set("REFUSED: INI path is too long.");
         return 0;
     }
+    ini_upgrade(ini_path, INI_FH2, log_append);
     HANDLE file = CreateFileW(ini_path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
                               FILE_ATTRIBUTE_NORMAL, NULL);
     if (file == INVALID_HANDLE_VALUE) {
@@ -356,20 +346,20 @@ int settings_read(const wchar_t *directory, ModOptions *options) {
     }
     LARGE_INTEGER size;
     DWORD bytes_read;
-    if (!GetFileSizeEx(file, &size) || size.QuadPart > INI_MAX_SIZE ||
-        !ReadFile(file, ini_buffer, (DWORD)size.QuadPart, &bytes_read, NULL) ||
-        bytes_read != size.QuadPart) {
-        CloseHandle(file);
-        status_set("REFUSED: INI read failed or file exceeds 8192 bytes.");
-        return 0;
-    }
+    char *ini_buffer = NULL;
+    if (GetFileSizeEx(file, &size) && size.QuadPart <= INI_MAX_SIZE)
+        ini_buffer = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, size.LowPart + 4);
+    int ok = ini_buffer && ReadFile(file, ini_buffer, size.LowPart, &bytes_read, NULL) &&
+             bytes_read == size.LowPart;
     CloseHandle(file);
-    ini_buffer[bytes_read] = 0;
-    for (unsigned index = 0; index < bytes_read; ++index) {
-        if (!ini_buffer[index]) {
-            status_set("REFUSED: INI must use UTF-8 or ASCII, not UTF-16.");
-            return 0;
-        }
+    if (!ok) {
+        status_set("REFUSED: INI read failed or file exceeds 4 MiB.");
+    } else if (text_length(ini_buffer) != bytes_read) {
+        status_set("REFUSED: INI must use UTF-8 or ASCII, not UTF-16.");
+        ok = 0;
+    } else {
+        ok = parse_ini(ini_buffer, options);
     }
-    return parse_ini(ini_buffer, options);
+    if (ini_buffer) HeapFree(GetProcessHeap(), 0, ini_buffer);
+    return ok;
 }

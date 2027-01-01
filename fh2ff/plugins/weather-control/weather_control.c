@@ -45,6 +45,7 @@ enum {
     FOOTER_KEY = 0xb68300,           // FH2 0xb2e040
     DESCRIPTION_KEY = 0x354ed38,     // FH2 0x34e2c18
     MAKE_STRING = 0x1425a40,         // FH2 0x13fe8e0
+    FOOTER_CLEAR = 0xb96340,
     FOOTER_LABEL = 0xb39a50,         // FH2 0xb00010
     SET_VALUE = 0x161fea0,           // FH2 0x15f8a70
     VISIBILITY = 0x370dfd0,          // FH2 0x36a47b0
@@ -79,11 +80,15 @@ static int logging;
 static Action pause_init_next,pause_update_next,reset_next;
 static void (*open_file_next)(void *reader);
 static void **(*build_path_next)(void **out,void *base,void *uri);
+#ifdef EO_RUNTIME_DIAGNOSTICS
 static volatile LONG open_file_calls;
+#endif
 // The page the path builder just matched, on the thread that's reading it (the file read runs right after).
 static const void *volatile pending_page;
 static volatile DWORD pending_thread;
+#ifdef EO_RUNTIME_DIAGNOSTICS
 static volatile ULONGLONG requested_at;  // open_menu's time: every path seen in the next 10 s is logged
+#endif
 static wchar_t ini_path[MAX_PATH];
 static void *pause_page,*controller_seen,*weather_page;
 static int pressed=1,ready;
@@ -94,20 +99,28 @@ static void *hidden_pause,*pause_visibility,*pause_opacity;
 static int pause_fade;
 static ULONGLONG pause_fade_at;
 static float pause_alpha,pause_fade_from,pause_saved_alpha;
-static unsigned xbox=0x8000,keyboard;
-static int footer=3;
+typedef struct {const wchar_t *name;unsigned mask;int id;} Binding;
+enum {Y_BUTTON=3, RIGHT_STICK=11};
+static const Binding choices[]={
+    {L"Y",0x8000,Y_BUTTON},{L"RightStick",0x80,RIGHT_STICK},
+    {L"None",0,-1},{L"A",0x1000,0},{L"B",0x2000,1},{L"X",0x4000,2},{L"View",0x20,5}
+};
+static const Binding *primary=choices,*secondary=choices+1,*active=choices;
+static unsigned keyboard;
 static ULONGLONG milliseconds(void){return GetTickCount64();}
 
 // Into Extra Options' log (FH2FF_ExtraOptions.log) while [Logging] Enabled=1 (FH2 writes its own file); the
 // start-up result always.
 static void log_line(const char *text){if(logging && context_log)context_log(text);}
 static void log_always(const char *text){if(context_log)context_log(text);}
+#ifdef EO_RUNTIME_DIAGNOSTICS
 static void log_wide(const char *label,const wchar_t *text){
     if(!logging || !context_log)return;
     char line[600];
     snprintf(line,sizeof line,"%s%ls\r\n",label,text?text:L"(none)");
     context_log(line);
 }
+#endif
 static void release_ui(void *p){
     if(p && InterlockedDecrement((volatile LONG *)((unsigned char *)p+0x10))==0)
         ((Action)(game+DELETE_OBJECT))(p);
@@ -162,7 +175,7 @@ static int available(void *page){
     return free_roam_context();
 }
 
-static void move_last(void *panel){
+static void move_last(void *panel,int footer){
     void *button=((void *(*)(void *,int))(game+FOOTER_BUTTON))(panel,footer);
     unsigned char *children=((void *(*)(void *))(game+CHILDREN))(panel);
     if(!button || !children)return;
@@ -178,10 +191,7 @@ static void move_last(void *panel){
         ((void (*)(void *,void *))methods[0])(list,button);
     release_ui(button);
 }
-static void prompt(void *page){
-    if(!xbox)return;
-    void *panel=((void *(*)(void *))(game+FOOTER))(page);
-    if(!panel)return;
+static int own_prompt(void *panel,int footer){
     void *button=((void *(*)(void *,int))(game+FOOTER_BUTTON))(panel,footer);
     if(button){
         void *attached=NULL,*description=NULL;
@@ -192,12 +202,35 @@ static void prompt(void *page){
         ((void **(*)(void *,void **,void *))(game+GET_VALUE))(xaml?panel:button,&description,key);
         const wchar_t *text=description?*(const wchar_t **)((unsigned char *)description+0x28):NULL;
         int own=text&&!wcscmp(text,language()->prompt);release_ui(description);
-        if(own){move_last(panel);return;}
+        return own;
     }
+    return 0;
+}
+static void prompt(void *page){
+    if(!primary->mask)return;
+    // FH2FF's pause footer at +0xdf1955 sets Game Party on Y when both
+    // flags are set, and clears Y otherwise. Follow the native update.
+    unsigned char *p=page;
+    int party=primary->id==Y_BUTTON && p[0x48f] && p[0x48e];
+    const Binding *next=party?secondary:primary;
+    if(active!=next){
+        active=next;
+        // Don't count a stick/button already held during the handoff.
+        pressed=1;
+    }
+    void *panel=((void *(*)(void *))(game+FOOTER))(page);
+    if(!panel)return;
+    // Never clear a native prompt that replaced ours.
+    const Binding *other=party?primary:secondary;
+    if(primary->id==Y_BUTTON && other->mask && other!=active && own_prompt(panel,other->id))
+        ((void (*)(void *,int))(game+FOOTER_CLEAR))(panel,other->id);
+    if(!active->mask)return;
+    int footer=active->id;
+    if(own_prompt(panel,footer)){move_last(panel,footer);return;}
     void *label=NULL;
     ((void **(*)(void **,const wchar_t *))(game+MAKE_STRING))(&label,language()->prompt);
     if(label)((void (*)(void *,int,void **))(game+FOOTER_LABEL))(panel,footer,&label);
-    move_last(panel);
+    move_last(panel,footer);
 }
 // UIPage is a native controller; LayoutRoot is its rendered visual. Hide that
 // named element, retaining its exact visibility until the separate modal closes.
@@ -278,31 +311,39 @@ static void open_menu(void *page){
     // Assign through native std::wstring so ownership/capacity remain correct.
     ((void *(*)(void *,const wchar_t *,size_t))(game+ASSIGN_WSTRING))
         ((unsigned char *)dialog+0x250,path,wcslen(path));
+#ifdef EO_RUNTIME_DIAGNOSTICS
     {
         const unsigned char *uri=(const unsigned char *)dialog+0x250;  // std::wstring: SSO below 8 characters
         const wchar_t *text=*(const size_t *)(uri+0x18)>=8?*(const wchar_t *const *)uri:(const wchar_t *)uri;
         log_wide("WEATHER CONTROL: page URI set to ",text);
     }
+#endif
     weather_page=dialog;
+#ifdef EO_RUNTIME_DIAGNOSTICS
     requested_at=GetTickCount64();
     LONG calls=open_file_calls;
+#endif
     void *screens=((void *(*)(void))(game+SCREENS))();
     if(screens)((void (*)(void *,void *,void *))(*(void ***)screens)[0x1d8/8])(screens,page,dialog);
     else{weather_page=NULL;log_line("WEATHER CONTROL: no screen manager; not opened.\r\n");}
     void *child=*(void **)((unsigned char *)page+0x2a0);
+#ifdef EO_RUNTIME_DIAGNOSTICS
     if(logging){
         char line[200];
         snprintf(line,sizeof line,"WEATHER CONTROL: pushed; the pause menu's child is %s; %ld file reads during the push.\r\n",
                  child==dialog?"our page":child?"another page":"none",(long)(open_file_calls-calls));
         log_line(line);
     }
+#endif
     if(weather_page && child==dialog)hide_pause(page);
     release_ui(dialog);
+#ifdef EO_RUNTIME_DIAGNOSTICS
     log_line("WEATHER CONTROL: native standalone time/weather page requested.\r\n");
+#endif
 }
 static void sample_input(void *page,int initial){
     void *selected=NULL;unsigned state=buttons(&selected);
-    int down=(xbox && (state&xbox)==xbox);
+    int down=(state&active->mask)!=0;
     down=down || (keyboard && (GetAsyncKeyState((int)keyboard)&0x8000));
     int focus=focused();
     if(!initial && pause_page==page && selected==controller_seen && !pressed && down && focus)
@@ -317,7 +358,9 @@ static void pause_init(void *page){
 static void pause_update(void *page){
     pause_update_next(page);
     if(weather_page && *(void **)((unsigned char *)page+0x2a0)!=weather_page){
+#ifdef EO_RUNTIME_DIAGNOSTICS
         log_line("WEATHER CONTROL: the page is gone from the pause menu; pause menu shown again.\r\n");
+#endif
         return_pause();weather_page=NULL;
     }
     if(weather_page && !hidden_pause)hide_pause(page);
@@ -363,11 +406,15 @@ static void **build_path(void **out,void *base,void *uri){
     const wchar_t *path=made?*(const wchar_t *const *)(made+0x28):NULL;
     const Translation *page=page_for(path);
     pending_page=page;pending_thread=GetCurrentThreadId();
+#ifdef EO_RUNTIME_DIAGNOSTICS
     if(page || GetTickCount64()-requested_at<10000)log_wide(page?"WEATHER CONTROL: loader path (ours): ":"WEATHER CONTROL: loader path: ",path);
+#endif
     return result;
 }
 static void open_file(void *reader){
+#ifdef EO_RUNTIME_DIAGNOSTICS
     InterlockedIncrement(&open_file_calls);
+#endif
     open_file_next(reader);
     const Translation *page=pending_thread==GetCurrentThreadId()?(const Translation *)pending_page:NULL;
     pending_page=NULL;
@@ -384,11 +431,13 @@ static void open_file(void *reader){
     }
     memcpy(bytes,page->page,page->page_length);
     *resource=made;  // the reader's reference, as the game's own read leaves it
+#ifdef EO_RUNTIME_DIAGNOSTICS
     if(logging){
         char line[160];
         snprintf(line,sizeof line,"WEATHER CONTROL: page served (%s, %u bytes).\r\n",page->code,(unsigned)page->page_length);
         log_line(line);
     }
+#endif
 }
 
 static int install_menu(void){
@@ -409,22 +458,27 @@ static int install_menu(void){
     }
     return 1;
 }
+static const Binding *read_binding(const wchar_t *key,const Binding *fallback){
+    wchar_t value[32];
+    GetPrivateProfileStringW(L"Bindings",key,fallback->name,value,32,ini_path);
+    for(unsigned i=0;i<sizeof(choices)/sizeof(*choices);++i)
+        if(!_wcsicmp(value,choices[i].name))return choices+i;
+    log_line("WEATHER CONTROL: invalid controller binding; using default.\r\n");
+    return fallback;
+}
 static void load_binding(void){
-    static const struct {const wchar_t *name;unsigned mask;int id;} choices[]={
-        {L"None",0,3},{L"A",0x1000,0},{L"B",0x2000,1},{L"X",0x4000,2},{L"Y",0x8000,3},{L"View",0x20,5}};
-    wchar_t value[32];GetPrivateProfileStringW(L"Bindings",L"ChangeTimeXbox",L"Y",value,32,ini_path);
-    int found=0;
-    for(unsigned i=0;i<sizeof(choices)/sizeof(*choices);++i){
-        if(!_wcsicmp(value,choices[i].name)){xbox=choices[i].mask;footer=choices[i].id;found=1;break;}
-    }
-    if(!found)log_line("WEATHER CONTROL: invalid ChangeTimeXbox; using Y.\r\n");
+    active=primary=read_binding(L"ChangeTimeXbox",choices);
+    secondary=read_binding(L"ChangeTimeXboxSecondary",choices+1);
+    if(secondary->id==Y_BUTTON)secondary=choices+1;
     int key=GetPrivateProfileIntW(L"Bindings",L"ChangeTimeKeyboard",0,ini_path);
     keyboard=key>=0 && key<=255?(unsigned)key:0;
 }
-
 // The code the page loader hook and the slots need, checked before anything is changed.
 static int code_matches(void){
     static const struct {unsigned rva;const char *bytes;unsigned length;} code[]={
+        {FOOTER_CLEAR,"\x40\x53\x56\x57\x48\x83\xec\x20\x8b\xf2\x48\x8b",12},
+        {0xdf1955,"\x80\xbe\x8f\x04\x00\x00\x00",7},
+        {0xdf1962,"\x80\xbe\x8e\x04\x00\x00\x00",7},
         {OPEN_FILE_CALL-5,"\x48\x8d\x4c\x24\x40\xe8",6},  // lea rcx,[rsp+0x40] / call OPEN_FILE
         {OPEN_FILE,"\x40\x55\x53\x56\x57\x41\x56\x41\x57\x48\x8d\x6c\x24",13},
         {OPEN_FILE+0x21,"\x4c\x8b\x41\x30\x48\x8b\x51\x28\x48\x8d\x8d\xb8\x00\x00\x00\xe8",16},  // base, URI, out; call BUILD_PATH
@@ -477,7 +531,7 @@ __declspec(dllexport) BOOL WINAPI FH2PluginInitialize(const FH2PluginContext *ct
     clock_hold_set_tick(recovery_tick);
     int clock=weather && clock_hold_install(game,ctx->game_image_size,log_line);
     ready=clock && install_menu();
-    log_always(ready?"WEATHER CONTROL: 1.0.9 ready; Y in the free-roam pause menu opens Time of Day Lock, Locked Hour and Weather.\r\n":
+    log_always(ready?"WEATHER CONTROL: 1.0.9 ready.\r\n":
                      "WEATHER CONTROL: UI or clock hook refused; standalone menu unavailable.\r\n");
     return TRUE;
 }

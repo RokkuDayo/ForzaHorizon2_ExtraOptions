@@ -186,14 +186,13 @@ __declspec(dllexport) int Fh2TestMemoryRead(const void *address, void *output, s
     return memory_read(address, output, size);
 }
 
-__declspec(dllexport) uint64_t Fh2TestMemoryBenchmark(const void *address, unsigned count,
-                                                      int process_api) {
+__declspec(dllexport) uint64_t Fh2TestMemoryBenchmark(const void *address, unsigned count, int process_api) {
     uint64_t sum = 0, value = 0;
     for (unsigned index = 0; index < count; ++index) {
         SIZE_T copied;
-        int read = process_api ? ReadProcessMemory(GetCurrentProcess(), address, &value,
-                                                   sizeof(value), &copied)
-                               : memory_read(address, &value, sizeof(value));
+        int read = process_api
+                       ? ReadProcessMemory(GetCurrentProcess(), address, &value, sizeof(value), &copied)
+                       : memory_read(address, &value, sizeof(value));
         if (read) {
             sum += value;
         }

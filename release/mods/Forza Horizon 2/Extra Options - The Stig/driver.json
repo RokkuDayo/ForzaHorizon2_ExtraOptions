@@ -1,0 +1,28 @@
+{
+  "format_version": 1,
+  "drivers": {
+    "stig": {
+      "localized_name": {
+        "AR": "ذا ستيغ",
+        "BR": "The Stig",
+        "CHS": "斯蒂格",
+        "CHT": "史提格",
+        "CZ": "The Stig",
+        "DE": "The Stig",
+        "EN": "The Stig",
+        "ES": "The Stig",
+        "FR": "The Stig",
+        "GB": "The Stig",
+        "HE": "הסטיג",
+        "HU": "The Stig",
+        "IT": "The Stig",
+        "JP": "ザ・スティグ",
+        "KO": "스티그",
+        "MX": "The Stig",
+        "NL": "The Stig",
+        "PL": "The Stig",
+        "RU": "СТИГ"
+      }
+    }
+  }
+}

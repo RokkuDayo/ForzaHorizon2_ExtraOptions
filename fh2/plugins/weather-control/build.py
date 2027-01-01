@@ -12,11 +12,12 @@ for key,name in [('ZIG_GLOBAL_CACHE_DIR','global'),('ZIG_LOCAL_CACHE_DIR','local
     path=cache/name;path.mkdir(exist_ok=True);env[key]=str(path.resolve())
 output=src/'dist/Extra Options - Weather Control'
 plugins=output/'plugins';plugins.mkdir(parents=True,exist_ok=True)
+(plugins / 'EO_WeatherControl.ini').write_bytes((src / 'EO_WeatherControl.ini').read_bytes())
 media=plugins/'EO_WeatherControl/Media/UI/Scenes/Anthem';media.mkdir(parents=True,exist_ok=True)
-catalog=json.loads((src/'translations.json').read_text(encoding='utf8'))
+catalog=json.loads((src.parents[2] / 'shared/locales/weather.json').read_text(encoding='utf8'))
 keys=['TITLE','LOCK','HOUR','WEATHER','LOCK_DESC','HOUR_DESC','WEATHER_DESC']
 template=(src/'weather_page.template.xaml').read_text(encoding='utf8')
-header=['// Generated from translations.json; includes every EO language.\n',
+header=['// Generated from shared/locales/weather.json; includes every EO language.\n',
         'typedef struct {const char *code;const wchar_t *prompt;} Translation;\n',
         'static const Translation translations[]={\n']
 for code,values in catalog.items():
@@ -54,6 +55,7 @@ for test in (False,True):
               '-Wall','-Wextra','-Wno-missing-field-initializers','-Werror',
               '-isystem',str(zig.parent/'lib/include'),'-isystem',str(zig.parent/'lib/libc/include/any-windows-any'),
               '-include',str(src/'compat.h')]
+        if '--runtime-diagnostics' in sys.argv[2:]:args.append('-DEO_RUNTIME_DIAGNOSTICS=1')
         if test:args+=['-DWEATHER_CONTROL_TEST=1']
         subprocess.run(args+[str(src/name),'-o',str(obj)],check=True)
     subprocess.run([str(zig),'lld-link','/dll','/entry:DllMain','/machine:x64','/nodefaultlib',

@@ -4,126 +4,129 @@
 A quality-of-life mod for the Forza titles released on the Xbox One.
 </div>
 
-# Forza Horizon 2
+## Getting started
 
-Wiki page: https://github.com/RokkuDayo/ForzaHorizon2_ExtraOptions/wiki/1.1.-Features-%E2%80%90-Forza-Horizon-2
+1. Download the [latest release](https://github.com/RokkuDayo/ForzaHorizon2_ExtraOptions/releases/latest) and close Azimuth.
+2. Extract `winmm.dll`, the game INIs, `mods` and the included license notice beside `azimuth.exe`. All five games use the same DLL.
+3. Launch your game. Change settings in the game menus or edit the matching INI while the game is closed. Restart after changing startup options.
 
-## Features
- - Mod loader with addon and hooking support.
- - "mediapc" modding folder support.
- - "Jump to manufacturer" on car and rim menus.
- - "Return to garage" button in the pause menu.
- - Time of day and weather control in the pause menu.
- - Change your car anywhere (as seen in Forza Horizon 3/4/5/6).
- - Drift camera (as seen in Forza Horizon 4/5/6).
- - Autodrive (as seen in Forza Horizon 6).
- - Expanded photo mode controls (Time, weather, driver visiblity, vehicle lights).
- - All one-off races from online available offline.
- - Ability to rev your engine in the engine swap menu.
- - FOV sliders for every camera type.
- - Roof toggle for supported cars during free-roam.
- - Lights, hazards, and turn-signal toggles for all cars.
- - New rim style category with all stock rims.
- - Driver model selector
- - Custom spawn locations.
- 
-## Tweaks
- - Skip for the developer opening videos.
- - All DLC packs properly unlocked.
- - VIP status & "Treasure Map" unlocks.
- - Overrides for 4K liveries w/ enhanced sampling.
- - Drivatars can now use liveries from your local library.
- - New rim style category with all aftermarket rims.
- - Toggle for having the minimap follow the orbit camera.
- - "Cars" tab moved to the right of the "Home" tab.
- - Unrestricted photo mode.
- - Stock rims can now be resized.
- - Choosing "Yes" in the "Leave Autoshow" prompt now places you inside the newly bought car.
- - The left mirror on the SRT Viper ACR GTS has been fixed to no longer use the material for the right mirror.
- - Choosing "Yes" in the "Exit Autoshow" prompt will now place you in the newly purchased car.
+**Updating?** Keep your existing INIs and merge the `mods` folders. Extra Options adds missing settings on startup and imports older DAT settings. If you used the standalone FM6 loader, remove `FM6ExtraOptions.dll` before updating.
 
-## Experiments (Unstable; Must be enabled manually.)
- - Add all engines to the engine swap list.
- - Add all transmissions to the transmission swap list.
- - Aero tuning without equipping Forza Aero parts.
+**Linux / Wine** · Add `WINEDLLOVERRIDES="winmm.dll=n,b" %command%` to your launch options. [Linux setup guide](https://github.com/RokkuDayo/ForzaHorizon2_ExtraOptions/pull/35#issuecomment-6233015259)
 
-# Forza Motorsport 5
+## Features at a glance
 
-Wiki page: W.I.P.
+All five games support **mod loading, camera FOV adjustments, drift camera, unrestricted Photo Mode and skipping the intro**. Select a game below for its documentation or expand its section for more details.
 
-## Features
- - Mod loader with addon and hooking support.
- - "mediapc" modding folder support.
- - "Jump to manufacturer" on car and rim menus.
- - New rim style category with all stock rims.
- - Drift camera (as seen in Forza Horizon 4/5/6).
- - Expanded photo mode controls (Focus ring is now properly hidden, driver visiblity, vehicle lights, reset visual damage).
- - FOV sliders for every camera type.
- - Volume sliders for each audio channel.
- - Restored cut Zender and Lorinser rims.
- - Driver model selector
- - Your Gamerpic as an added badge emblem.
- - E3 start screen as an option.
- - Light toggles for all cars.
+| Feature | [FH2](docs/fh2/README.md) | [FH2FF](docs/fh2ff/README.md) | [FH3](docs/fh3/README.md) | [FM5](docs/fm5/README.md) | [FM6](docs/fm6/README.md) |
+|---|:---:|:---:|:---:|:---:|:---:|
+| Autodrive | ✓ | — | ✓ | ✓ | ✓ |
+| Launch Control | ✓ | ✓ | — | ✓ | ✓ |
+| Garage favorites and filtering | ✓ | — | — | ✓ | ✓ |
+| Jump to manufacturer | ✓ | — | ✓ | ✓ | ✓ |
+| Photo Mode grids and sample presets | ✓ | ✓ | — | ✓ | ✓ |
+| Movable parts in Photo Mode | ✓ | — | — | ✓ | ✓ |
+| Time and weather controls | ✓ | ✓ | — | — | — |
+| Custom drivers | ✓ | ✓ | — | ✓ | ✓ |
+| Local Drivatar liveries | ✓ | — | — | ✓ | ✓ |
+| Independent power and spring units | ✓ | ✓ | — | ✓ | ✓ |
 
-## Tweaks
- - Skip for the developer opening videos.
- - VIP status unlocked.
- - Overrides for 4K liveries w/ enhanced sampling.
- - Motion blur is now rendered in the cockpit view.
- - Drivatars can now use liveries from your local library.
- - Fix for the missing AO texture on the Trial front bumper for the Supra RZ.
- - New rim style category with all aftermarket rims.
- - Stock rims can now be resized.
- - Unrestricted photo mode.
+### Shared features
 
-# Forza Horizon 3
+- **Photo Mode (FH2, FH2FF, FM5 and FM6)** · Choose white or black composition grids in Effects, including flipped layouts. Grids hide the focus reticle and camera readouts. Set the sample count in Video settings.
+- **Driving** · Adjust Chase, Far Chase, Driver, Hood and Bumper FOV independently. In FH2, FM5 and FM6, tap **D-pad Down** for Autodrive, choose a cinematic camera and set motion blur to Short, Default or Long. Rewind is blocked during Autodrive.
+- **Car selection** · In FH2, FM5 and FM6, filter My Cars by Favorites. Jump to a manufacturer, class, division, year or value where available, starting at the highlighted car’s group. Recommended cars also appear under their manufacturers. Hide the Recommended section in HUD settings or jump straight to it.
+- **Customization** · FH2, FM5 and FM6 offer 4K liveries, local designs for Drivatars, driver selection, headlight controls and separate categories for stock and aftermarket rims.
 
-Wiki page: https://github.com/RokkuDayo/ForzaHorizon2_ExtraOptions/wiki/1.2.-Features-%E2%80%90-Forza-Horizon-3
+## Game-specific features
 
-A port of the Extra Options feature set by @qiangqiang101. Contains much of the same features and tweaks as Forza Horizon 2, with the addition of:
+<details>
+<summary><strong>Forza Horizon 2</strong> · Free roam, events, lighting and photography</summary>
 
- - FPS counter with optional GPU usage and frame time.
- - Every car hidden from the Autoshow can be bought, including Forzathon prizes (Horizon Editions optional).
- - All Forzathon horns unlocked.
- - "Horn Accelerator" add-on unlocked.
- - Every Horizon Edition car can be won in Wheelspins.
+- **Free roam** · Change cars anywhere, return to the garage from pause, choose a spawn location and let the minimap follow the camera. Toggle roofs on supported cars, turn signals and hazards.
+- **Driving** · Choose when Autodrive is available in Difficulty. Hold **D-pad Down** for telemetry and tap again to close it. Telemetry stays hidden during cinematic Autodrive. Disabling Autodrive restores the original controls.
+- **Lighting and photos** · Enable Night Shadows for headlight shadows on cars and scenery, or real-time sun shadows in Video. Adjust time, weather, driver visibility and lights in Photo Mode. Take Promo Quickshots or enter Photo Mode at car meets.
+- **Events and content** · Play one-off online races offline, customize showcases and toggle free-roam Drivatars. Show All Events and Return to Garage stay out of road trips and introductory drives. Options include DLC, VIP, Treasure Map and Storm Island cars. The island itself requires the mounted expansion.
+- **Garage and Autoshow** · Rev engines during swaps with music and ambient sounds muted. Resize stock rims, improve livery sampling and drive away in a newly purchased car when leaving the Autoshow. The Cars tab sits next to Home.
+- **HUD and audio** · Adjust notifications, vignette effects, skill counter shake, checkpoint sounds and dialogue from ANNA, Ashley and Ben.
+- **Fixes** · Corrected Storm Island spawns, roof animations, Ferrari California interior geometry and the SRT Viper’s left mirror. Fixed Photo Mode freezes at car meets and slow Effects scrolling.
 
-# Forza Motorsport 6
+**Experimental** · Enable all engine swaps, all transmission swaps or aero tuning without Forza Aero parts in the INI. These options are disabled by default and may be unstable.
 
-Wiki page: W.I.P.
+[Settings](config/FH2_ExtraOptions.ini) · [FH2 wiki](https://github.com/RokkuDayo/ForzaHorizon2_ExtraOptions/wiki/1.1.-Features-%E2%80%90-Forza-Horizon-2)
 
-## Features
- - FOV sliders for all five driving camera types (Driver, Hood, Bumper, Chase, and Far Chase).
- - Independent vertical FOV adjustments from 50 to 67 degrees in 0.5-degree increments, with numerical readouts.
- - Motion blur intensity presets (Off, Short, and Long).
- - Separate toggle for rendering motion blur in the cockpit view.
- - Native HUD options menu integration, with live adjustments and settings saved to `FM6_ExtraOptions.ini`.
+</details>
 
-## Tweaks
- - Motion blur is now rendered in the cockpit view when enabled.
- - Skip for the developer opening videos and startup logo parade.
- - Optional skip for the first-race presentation and the Porsche/NASCAR expansion introduction videos.
- - Optional DLC ownership-check override for previously owned content (disabled by default; does not install missing content or grant account entitlements).
+<details>
+<summary><strong>Forza Horizon 2 Presents Fast &amp; Furious</strong> · Nitrous, Forzavista and garage Photo Mode</summary>
 
-## Notes
- - Short uses the stock motion blur intensity; Long uses three times the stock intensity. Custom intensity values from 0 to 400 percent can be configured in the INI.
- - Set a camera's FOV entry to 0 in the INI to restore its original field of view.
- - HUD camera and motion blur adjustments are saved immediately. Intro, presentation and DLC settings require a game restart.
- - FM6 uses `FM6ExtraOptions.dll` alongside the shared `winmm.dll` loader.
- - VIP support is not included at this time.
- - The camera and HUD integration was tested in-game in RC1 Hotfix 2. The additional RC2 startup tweaks still require runtime testing.
+- Use refillable nitrous in free roam. Press **X** to return to the garage after its introduction.
+- In the garage, press **Y** for a Forzavista walkaround with interactive parts or **View** for Photo Mode.
+- Adjust time, weather, driver visibility and headlights in Photo Mode. Customize minimap behavior, HUD effects, audio, real-time shadows and livery quality.
+- The garage does not support addon cars.
 
-The intro, presentation and DLC tweaks are based on [Victor Alves' Forza Motorsport Extra Options](https://github.com/victoralvesf/ForzaMotorsport_ExtraOptions). The original MIT license notice is included with the distribution.
+[Settings](config/FH2FF_ExtraOptions.ini) · [Forzavista controls](fh2ff/plugins/forzavista/README.md)
 
-# Installation
+</details>
 
-Move `winmm.dll`, `FM6ExtraOptions.dll`, the `mods` folder, and all the INI files to the main directory of your Azimuth installation where `azimuth.exe` is located. Keep the included license notice with the distribution.
+**Both Horizon 2 games** · In free roam, pause and press **Y** to change time and weather. When Game Party uses Y, the shortcut moves to **Right Stick Click**. [Both bindings are configurable](docs/common/WEATHER_CONTROL.md). Video settings show more rows, and navigating Photo Mode Effects plays menu sounds instead of zoom sounds.
 
-For FM6, remove any previous standalone Extra Options loader before installing the combined package. Back up your existing INI if you want to retain your camera settings.
+<details>
+<summary><strong>Forza Horizon 3</strong> · Autoshow, Forzathon and performance monitoring</summary>
 
-Note: Add this command if you're running Linux and using Wine: `WINEDLLOVERRIDES="winmm.dll=n,b" %command%`
-More information on Linux support here: https://github.com/RokkuDayo/ForzaHorizon2_ExtraOptions/pull/35#issuecomment-6233015259
+- Buy hidden Autoshow cars, including Forzathon prizes. Optionally include Horizon Editions or win them through Wheelspins.
+- Unlock Forzathon horns, Horn Accelerator, VIP and Treasure Map.
+- Use Autodrive and vehicle controls through ANNA, return to the garage and enable a camera-following minimap.
+- Display FPS with optional GPU usage and frame time. The NoPause plugin keeps the game running when its window loses focus. Configure 4K liveries, MSAA and supersampling.
+- Mod indexing and caching retain FH3’s native mounting system.
+
+[Settings](config/FH3_ExtraOptions.ini) · [FH3 wiki](https://github.com/RokkuDayo/ForzaHorizon2_ExtraOptions/wiki/1.2.-Features-%E2%80%90-Forza-Horizon-3)
+
+</details>
+
+### Forza Motorsport 5 and 6
+
+Both games offer unlocked menu and replay frame rates, cockpit motion blur, individual audio sliders, offline VIP, gamerpic badges and cosmetic damage reset in Photo Mode. Body kits preview directly on the car. The gearing graph scales correctly outside 1080p, and the included model fixes restore missing ambient occlusion.
+
+<details>
+<summary><strong>Forza Motorsport 5</strong> · Profile, presentation and vehicle fixes</summary>
+
+- Access Assists from Forza Profile, sort cars by value and choose the E3 start screen.
+- Resize stock rims, restore cut Zender and Lorinser rims and enable enhanced livery MSAA.
+- Corrected lighting on several cars, including the Celica SS-II’s taillights, and restored shading on the Supra RZ’s Trial front bumper.
+
+[Settings](config/FM5_ExtraOptions.ini)
+
+</details>
+
+<details>
+<summary><strong>Forza Motorsport 6</strong> · Career selectors, rims and Photo Mode</summary>
+
+- Start on Home, open Assists from Options and skip presentation videos. My Designs puts the current car’s designs first.
+- Jump through career My Cars and Buy Cars lists without tabs. Changing sort order in the livery selector keeps the active tab visible.
+- Browse restored rims by manufacturer and style. Fixed the Lancia 037’s blurred wheel mesh.
+- Use the wider Photo Mode FOV range, toggle headlights with **LB** and reset cosmetic damage on the focused car with **RB**. Hiding the UI also hides the logo. Saving a photo preserves the sample count.
+- Press **F1** to toggle the driving HUD. Interface volume now controls Accept and Back independently of Forzavista effects and race-end music.
+
+[Settings](config/FM6_ExtraOptions.ini)
+
+</details>
+
+## Mods and troubleshooting
+
+The loader supports up to **1,024 mods** per game. It indexes installed mods and caches merged data for faster launches. In one test with a large mod collection, loading with an empty cache dropped from 8 seconds to 1.5 seconds.
+
+- **Install mods** in the [folder for your game](docs/README.md). See [load order and caching](docs/common/Mods-and-Caching.md) for priorities and troubleshooting. Check the game’s `*_ExtraOptions.log` beside Azimuth for startup errors.
+- **Removing mods** · If your last car or a fitted part is missing in FH2, FH2FF, FM5 or FM6, Extra Options switches to another car at startup and preserves the original garage entry for reinstallation.
+- **Create mods** · Learn how to package [media overrides and XML patches](docs/common/modding/assets.md), [database edits and translations](docs/common/modding/data.md), [localized driver names](docs/common/DRIVER_NAMES.md) and [plugins](docs/common/modding/plugins.md). Loose files are also supported through `mediapc` and `mediaoverride`.
+
+[Mod author guide](docs/common/modding/README.md) · [Build instructions](docs/common/BUILD.md) · [All documentation](docs/README.md)
+
+## Credits
+
+Thanks to @qiangqiang101 for the FH3 port and FH2FF support, @Trinculo54 for help with plugin loading, @byzyn4ik for Promo Quickshot and @pavankumar-dss for Launch Control.
+
+The FM6 integration builds on [Victor Alves’ Forza Motorsport Extra Options](https://github.com/victoralvesf/ForzaMotorsport_ExtraOptions). Keep the [MIT license notice](licenses/FM6-Victor.txt) with redistributed builds.
 
 # AI Usage Disclosure
 Codex was used in this project to create the DLL. The actual research was done manually, mostly based on things I already toyed with in the other titles from the series, but I don't yet have the C language knowledge to code something like this fully from scratch (I was initially editing the raw executable). Leaving this here as I believe people have the right to know.

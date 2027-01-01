@@ -96,6 +96,73 @@
         }
       ],
       "upgrades": []
+    },
+    {
+      "op": "merge",
+      "key": 35,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "fb30774eeea3b54d8b5842ab364a90ca",
+          "value": {
+            "version": 14,
+            "path": "game:\\media\\cars\\toy_suprarz_98\\scene\\exterior\\bumperr\\bumperr_b.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "backfacingGeo",
+                "value": 0
+              },
+              {
+                "name": "blkplastic_mgl",
+                "value": 0
+              },
+              {
+                "name": "carpaint",
+                "value": 1
+              },
+              {
+                "name": "frame",
+                "value": 0
+              },
+              {
+                "name": "grilleplasticFilled_002",
+                "value": 0
+              },
+              {
+                "name": "undercarriage_001",
+                "value": 0
+              }
+            ],
+            "has_hash": 0,
+            "hash_hex": "",
+            "unknown8_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\toy_suprarz_98\\textures\\ao\\bumperr_b_ao.swatchbin",
+                "data_hex": "ffffffffffffffff0000000000000000000000000000000001001f"
+              }
+            ],
+            "unknown10_hex": "00",
+            "unknown11_hex": "010101000000010000000100000001000000",
+            "part_name": "BumperR",
+            "guid": "fb30774eeea3b54d8b5842ab364a90ca",
+            "unknown14_hex": "0000000000000000000000000000000000000000",
+            "unknown15_hex": "",
+            "upgrade_ids": [
+              461001
+            ]
+          }
+        }
+      ],
+      "upgrades": []
     }
   ]
 }

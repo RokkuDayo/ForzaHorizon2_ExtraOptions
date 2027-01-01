@@ -3,7 +3,7 @@
 #define FH2_PATCHES_GENERATED_H
 #include "shared/extra_options.h"
 
-#define FIXED_PATCH_COUNT 91
+#define FIXED_PATCH_COUNT 92
 #define MAX_PATCH_SIZE 177
 extern const PatchDefinition fixed_patches[FIXED_PATCH_COUNT];
 extern const unsigned char game_file_sha256[32];

@@ -1,4 +1,6 @@
 #include "fh2/video_settings.h"
+#include "shared/shutter.h"
+#include "shared/ingame.h"
 #include "fh2/camera_views.h"
 #include "fh2/features.h"
 #include "shared/logging.h"
@@ -13,7 +15,7 @@ typedef struct {
 } SavedVideoSettings;
 
 #define SETTINGS_MAGIC 0x32444846u
-#define SETTINGS_VERSION 21u
+#define SETTINGS_VERSION 27u
 #define DEFAULT_SETTING_VALUES                                                                     \
     {[DRIFT_MODE] = DRIFT_DRIVER_ONLY,                                                             \
      [DRIFT_CHASE_SENSITIVITY] = 35,                                                               \
@@ -29,15 +31,16 @@ typedef struct {
      [FOV_BUMPER] = 96,                                                                            \
      [PHOTO_SAMPLES_PRESET] = 0,                                                                   \
      [MINIMAP_ORIENTATION] = 1,                                                                    \
-     [AUTODRIVE_CINEMATIC] = 1,                                                                    \
+     [RECOMMENDED_CARS] = 1, [AUTODRIVE_MODE] = 1, [AUTODRIVE_CINEMATIC] = 1,                                                                    \
      [SPAWN_LOCATION] = SPAWN_DEFAULT,                                                             \
      [CAR_CHANGE_POSITION] = CAR_POSITION_NEAREST_ROAD,                                            \
      [BEN_PHOTO_DIALOGUE] = 1,                                                                     \
+     [HEAD_TO_HEAD_DIALOGUE] = 1,                                                                  \
      [ASHLEY_GARAGE_DIALOGUE] = 1,                                                                 \
      [WHEELSPIN_NOTIFICATION] = 1,                                                                 \
      [CHECKPOINT_SOUND] = 1,                                                                       \
      [MASTER_VOLUME] = 100,                                                                        \
-     [OPEN_WORLD_DRIVATARS] = 1,                                                                   \
+     [OPEN_WORLD_DRIVATARS] = 1, [LAUNCH_CONTROL_ENABLED] = 0, [HEADLIGHT_SHADOWS] = 1, [MOTION_BLUR_SHUTTER] = 1,                                                                   \
      [SKILL_POINT_NOTIFICATION] = 1, \
      [SKILL_COUNTER_SHAKE] = 1, \
      [SPEED_ZONE_VIGNETTE] = 1, \
@@ -46,7 +49,7 @@ typedef struct {
 static const SavedVideoSettings defaults = {SETTINGS_MAGIC, SETTINGS_VERSION,
                                             DEFAULT_SETTING_VALUES};
 static SavedVideoSettings settings = {SETTINGS_MAGIC, SETTINGS_VERSION, DEFAULT_SETTING_VALUES};
-_Static_assert(sizeof(SavedVideoSettings) == 176, "Saved settings ABI");
+_Static_assert(sizeof(SavedVideoSettings) == 200, "Saved settings ABI");
 
 static wchar_t settings_path[PATH_CAPACITY];
 static int import_legacy, import_placement, import_livery;
@@ -60,6 +63,7 @@ static int valid_value(unsigned index, int value) {
     if (index >= VIDEO_SETTING_COUNT || value < 0) {
         return 0;
     }
+    if (index == AUTODRIVE_MODE) return value <= 2;
     if (index == MASTER_VOLUME) {
         return value <= 100;
     }
@@ -77,6 +81,7 @@ static int valid_value(unsigned index, int value) {
         return value <= 3;
     }
     if (index == PLAYER_CHARACTER) return 1;
+    if (index == MOTION_BLUR_SHUTTER) return value <= 2 || value==250;
     if (index == REALTIME_SHADOWS) {
         return value <= SHADOWS_ON;
     }
@@ -132,36 +137,135 @@ static void migrate_driver_settings(SavedVideoSettings *saved) {
         nearest_driver_setting(DRIFT_DRIVER_RANGE, values[DRIFT_DRIVER_RANGE] * 1.2f);
 }
 
-static void save_settings(void) {
-    if (!settings_path[0]) {
+static const char *const names[VIDEO_SETTING_COUNT]={
+    [DRIFT_MODE]="DriftMode",
+    [DRIFT_CHASE_SENSITIVITY]="DriftChaseSensitivity",
+    [DRIFT_CHASE_SPEED]="DriftChaseSpeed",
+    [DRIFT_CHASE_RANGE]="DriftChaseRange",
+    [DRIFT_DRIVER_SENSITIVITY]="DriftDriverSensitivity",
+    [DRIFT_DRIVER_SPEED]="DriftDriverSpeed",
+    [DRIFT_DRIVER_RANGE]="DriftDriverRange",
+    [FOV_CHASE]="FOVChase",
+    [FOV_FAR_CHASE]="FOVFarChase",
+    [FOV_DRIVER]="FOVDriver",
+    [FOV_HOOD]="FOVHood",
+    [FOV_BUMPER]="FOVBumper",
+    [REALTIME_SHADOWS]="RealtimeShadows",
+    [RESERVED_MOTION_SLOT]="ReservedMotionSlot",
+    [PHOTO_SAMPLES_PRESET]="PhotoSamplesPreset",
+    [RESERVED_FILTERING_SLOT]="ReservedFilteringSlot",
+    [MINIMAP_ORIENTATION]="MinimapOrientation",
+    [AUTODRIVE_CINEMATIC]="AutodriveCinematic",
+    [SKIP_CHAMPIONSHIP_DIALOGUE]="SkipChampionshipDialogue",
+    [SPAWN_LOCATION]="SpawnLocation",
+    [CAR_CHANGE_POSITION]="CarChangePosition",
+    [LIVERY_RESOLUTION]="LiveryResolution",
+    [LIVERY_MSAA]="LiveryMSAA",
+    [LIVERY_SAMPLING]="LiverySampling",
+    [SHOW_ALL_EVENTS]="ShowAllEvents",
+    [LEGACY_AUTODRIVE_EVENTS]="AutodriveEvents",
+    [CUSTOM_SHOWCASES]="CustomShowcases",
+    [BEN_PHOTO_DIALOGUE]="BenPhotoDialogue",
+    [ASHLEY_GARAGE_DIALOGUE]="AshleyGarageDialogue",
+    [WHEELSPIN_NOTIFICATION]="WheelspinNotification",
+    [CHECKPOINT_SOUND]="CheckpointSound",
+    [MASTER_VOLUME]="MasterVolume",
+    [OPEN_WORLD_DRIVATARS]="OpenWorldDrivatars",
+    [SKILL_POINT_NOTIFICATION]="SkillPointNotification",
+    [POWER_UNITS]="PowerUnits",
+    [SPRING_UNITS]="SpringUnits",
+    [SKILL_COUNTER_SHAKE]="SkillCounterShake",
+    [PLAYER_CHARACTER]="PlayerCharacter",
+    [SPEED_ZONE_VIGNETTE]="SpeedZoneVignette",
+    [VIGNETTE_EFFECT]="VignetteEffect",
+    [SWITCH_HAZARDS_PHOTO]="SwitchHazardsPhoto",
+    [SWITCH_RADIO_SIGNALS]="SwitchRadioSignals",
+    [RECOMMENDED_CARS]="RecommendedCars",
+    [HEAD_TO_HEAD_DIALOGUE]="HeadToHeadDialogue",
+    [AUTODRIVE_MODE]="AutodriveMode",
+    [LAUNCH_CONTROL_ENABLED]="LaunchControlEnabled",
+    [HEADLIGHT_SHADOWS]="HeadlightShadows",
+    [MOTION_BLUR_SHUTTER]="MotionBlurShutter",
+};
+
+static wchar_t ini[PATH_CAPACITY];
+static SavedVideoSettings original;
+static unsigned original_size;
+static int pending_save,can_save;
+typedef struct { SavedVideoSettings values; unsigned count; int old_drive; unsigned char seen[VIDEO_SETTING_COUNT]; } Parsed;
+static int setting_row(const char *key,const char *value,void *context){
+    Parsed *parsed=context;
+    if(text_equal_ignore_case(key,"AutodriveEnabled")){
+        if(!value)return 1;
+        unsigned v;
+        if(!ini_number(&value,&v) || *value || v>1)return -1;
+        parsed->old_drive=1+(int)v;
+        ++parsed->count;
+        return 1;
+    }
+    for(unsigned i=0;i<VIDEO_SETTING_COUNT;++i){
+        if(!text_equal_ignore_case(key,names[i]))continue;
+        if(!value)return 1;
+        unsigned v;
+        if(parsed->seen[i] || !ini_number(&value,&v) || *value || v>INT32_MAX)return -1;
+        // Preserve the original INI encoding. Retired Off (1) now inherits the layer.
+        if(i==REALTIME_SHADOWS && v<=2)v=(v==2);
+        if(!valid_value(i,(int)v))return -1;
+        parsed->seen[i]=1;
+        parsed->values.values[i]=(int)v;
+        ++parsed->count;
+        return 1;
+    }
+    return 0;
+}
+static int write_values(IniOutput *out,void *unused){
+    (void)unused;
+    for(unsigned i=0;i<VIDEO_SETTING_COUNT;++i){
+        if(i==LEGACY_AUTODRIVE_EVENTS)continue;
+        if(!ini_string(out,names[i]) || !ini_string(out,"=") ||
+           !ini_uint(out,i==REALTIME_SHADOWS ? 2u*settings.values[i] : (unsigned)settings.values[i]) || !ini_string(out,"\r\n"))return 0;
+    }
+    return 1;
+}
+static void save_settings(void){
+    if(!can_save)return;
+    if(!ingame_section(ini,setting_row,write_values,NULL)){
+        log_append("INI: could not save FH2 menu settings. Original DAT retained if present.\r\n");
         return;
     }
-    HANDLE file = CreateFileW(settings_path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS,
-                              FILE_ATTRIBUTE_NORMAL, NULL);
-    DWORD written = 0;
-    int saved = file != INVALID_HANDLE_VALUE &&
-                WriteFile(file, &settings, sizeof(settings), &written, NULL) &&
-                written == sizeof(settings);
-    if (file != INVALID_HANDLE_VALUE) {
-        CloseHandle(file);
-    }
-    if (!saved) {
-        log_append("VIDEO: could not save Video menu choices; current choices "
-                   "remain active.\r\n");
+    if(original_size){
+        recycle_import(settings_path,&original,original_size,NULL,0);
+        original_size=0;
     }
 }
-
 void video_settings_load(const wchar_t *directory) {
-    memory_copy(&settings, &defaults, sizeof(settings));
+    memory_copy(&settings,&defaults,sizeof(settings));
     display_units_refresh();
-    import_legacy = import_placement = import_livery = 1;
-    settings_path[0] = 0;
-    if (!directory || !path_join(settings_path, directory, L"FH2_ExtraOptions.dat")) {
+    import_legacy=import_placement=import_livery=1;
+    can_save=pending_save=original_size=0;
+    if(!directory || !path_join(ini,directory,MOD_INI_NAME) ||
+       !path_join(settings_path,directory,L"FH2_ExtraOptions.dat"))return;
+    Parsed parsed={0};
+    memory_copy(&parsed.values,&defaults,sizeof(defaults));
+    if(!ingame_section(ini,setting_row,NULL,&parsed)){
+        log_append("INI: invalid or unreadable in-game settings, files retained.\r\n");
         return;
     }
-    HANDLE file = CreateFileW(settings_path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
-                              FILE_ATTRIBUTE_NORMAL, NULL);
-    if (file == INVALID_HANDLE_VALUE) {
+    if(parsed.count){
+        if(!parsed.seen[AUTODRIVE_MODE])
+            parsed.values.values[AUTODRIVE_MODE]=parsed.old_drive==1?0:
+                parsed.values.values[LEGACY_AUTODRIVE_EVENTS]?2:1;
+        parsed.values.values[LEGACY_AUTODRIVE_EVENTS]=0;
+        memory_copy(&settings,&parsed.values,sizeof(settings));
+        import_legacy=import_placement=import_livery=0;
+        can_save=1;
+        pending_save=parsed.old_drive || parsed.seen[LEGACY_AUTODRIVE_EVENTS] || parsed.count<VIDEO_SETTING_COUNT-1;
+        display_units_refresh();
+        return;
+    }
+    HANDLE file=CreateFileW(settings_path,GENERIC_READ,FILE_SHARE_READ,NULL,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,NULL);
+    if(file==INVALID_HANDLE_VALUE){
+        can_save=GetLastError()==ERROR_FILE_NOT_FOUND;
         return;
     }
     SavedVideoSettings saved;
@@ -181,7 +285,7 @@ void video_settings_load(const wchar_t *directory) {
         {92, LIVERY_RESOLUTION},
         {92, LIVERY_RESOLUTION},
         {104, SHOW_ALL_EVENTS},
-        {108, AUTODRIVE_EVENTS},
+        {108, LEGACY_AUTODRIVE_EVENTS},
         {112, CUSTOM_SHOWCASES},
         {116, BEN_PHOTO_DIALOGUE},
         {132, MASTER_VOLUME},
@@ -193,6 +297,12 @@ void video_settings_load(const wchar_t *directory) {
         {160, SPEED_ZONE_VIGNETTE},
         {164, VIGNETTE_EFFECT},
         {168, SWITCH_HAZARDS_PHOTO},
+        {176, RECOMMENDED_CARS},
+        {180, HEAD_TO_HEAD_DIALOGUE},
+        {184, AUTODRIVE_MODE},
+        {188, LAUNCH_CONTROL_ENABLED},
+        {192, HEADLIGHT_SHADOWS},
+        {196, MOTION_BLUR_SHUTTER},
         {sizeof(SavedVideoSettings), VIDEO_SETTING_COUNT},
     };
 
@@ -209,36 +319,36 @@ void video_settings_load(const wchar_t *directory) {
         valid = 0;
     }
     for (unsigned index = 0; valid && index < count; ++index) {
-        valid = valid_value(index, saved.values[index]);
-        if (index == REALTIME_SHADOWS && saved.version < 7) {
-            valid = valid && saved.values[index] <= 1;
-        }
+        valid = index == REALTIME_SHADOWS && saved.version >= 7
+                    ? (unsigned)saved.values[index] <= 2
+                    : valid_value(index, saved.values[index]);
     }
     if (valid) {
+        memory_copy(&original,&saved,sizeof(saved));
+        original_size=read;
+        pending_save=can_save=1;
         import_livery = saved.version < 8;
         import_legacy = saved.version < 4;
         import_placement = saved.version < 5;
         int driver_migration = saved.version < 6;
-        int shadow_migration = saved.version < 7;
-        if (shadow_migration && !import_legacy) {
-            saved.values[REALTIME_SHADOWS] =
-                saved.values[REALTIME_SHADOWS] ? SHADOWS_ON : SHADOWS_OFF;
-        }
+        if (saved.version >= 7)
+            saved.values[REALTIME_SHADOWS] = saved.values[REALTIME_SHADOWS] == 2;
         if (driver_migration) {
             migrate_driver_settings(&saved);
         }
+        if(saved.values[AUTODRIVE_MODE] && saved.values[LEGACY_AUTODRIVE_EVENTS])
+            saved.values[AUTODRIVE_MODE]=2;
+        saved.values[LEGACY_AUTODRIVE_EVENTS]=0;
         saved.version = defaults.version;
         if (import_legacy) {
             for (unsigned index = REALTIME_SHADOWS; index < SPAWN_LOCATION; ++index) {
                 saved.values[index] = defaults.values[index];
             }
         }
-        saved.values[RESERVED_FILTERING_SLOT] = saved.values[RESERVED_MOTION_SLOT] = 0;
         memory_copy(&settings, &saved, sizeof(settings));
         display_units_refresh();
-        if ((driver_migration || shadow_migration) && !import_legacy && !import_placement) {
-            save_settings();
-        }
+    } else {
+        log_append("INI: unrecognized FH2 settings DAT retained. Saving disabled for this session.\r\n");
     }
 }
 
@@ -251,8 +361,9 @@ int video_setting_set(unsigned index, int value) {
         return 0;
     }
     settings.values[index] = value;
+    if(index==MOTION_BLUR_SHUTTER)shutter_set(value);
     if(index==SWITCH_HAZARDS_PHOTO || index==SWITCH_RADIO_SIGNALS)blinkers_cancel_input();
-    if (index >= MINIMAP_ORIENTATION && index <= CAR_CHANGE_POSITION) {
+    if (index == AUTODRIVE_MODE || (index >= MINIMAP_ORIENTATION && index <= CAR_CHANGE_POSITION)) {
         video_settings_refresh_hud();
     }
     if (index == MASTER_VOLUME) {
@@ -287,13 +398,11 @@ static int nearest_preset(const int *presets, unsigned count, int value) {
 }
 
 void video_settings_seed(const ModOptions *legacy) {
-    if (!import_legacy && !import_placement && !import_livery) {
+    if (!pending_save && !import_legacy && !import_placement && !import_livery) {
         return;
     }
     if (import_legacy) {
-        settings.values[REALTIME_SHADOWS] = legacy->smooth_sun_shadows < 0 ? SHADOWS_DEFAULT
-                                            : legacy->smooth_sun_shadows   ? SHADOWS_ON
-                                                                           : SHADOWS_OFF;
+        settings.values[REALTIME_SHADOWS] = legacy->smooth_sun_shadows > 0 ? SHADOWS_ON : SHADOWS_DEFAULT;
         settings.values[PHOTO_SAMPLES_PRESET] =
             nearest_preset(photo_samples, ARRAY_COUNT(photo_samples), legacy->photo_mode_samples);
         settings.values[MINIMAP_ORIENTATION] = legacy->minimap_follows_camera != 0;
@@ -312,8 +421,9 @@ void video_settings_seed(const ModOptions *legacy) {
         settings.values[LIVERY_MSAA] = legacy->livery_msaa == 4;
         settings.values[LIVERY_SAMPLING] = legacy->livery_supersampling != 0;
     }
-    import_legacy = import_placement = import_livery = 0;
+    pending_save = import_legacy = import_placement = import_livery = 0;
     save_settings();
+    original_size=0;
 }
 
 void video_settings_apply(ModOptions *options) {
@@ -321,9 +431,10 @@ void video_settings_apply(ModOptions *options) {
     options->livery_msaa = settings.values[LIVERY_MSAA] ? 4 : 2;
     options->livery_supersampling = settings.values[LIVERY_SAMPLING];
     options->drift_camera = 1;
-    options->smooth_sun_shadows = settings.values[REALTIME_SHADOWS] - 1;
+    options->smooth_sun_shadows = settings.values[REALTIME_SHADOWS] == SHADOWS_ON ? 1 : -1;
     options->photo_mode_samples = photo_samples[settings.values[PHOTO_SAMPLES_PRESET]];
     options->minimap_follows_camera = settings.values[MINIMAP_ORIENTATION];
+    options->autodrive = settings.values[AUTODRIVE_MODE]!=0;
     options->autodrive_cinematic = settings.values[AUTODRIVE_CINEMATIC];
     options->skip_ineligible_car_dialogue = settings.values[SKIP_CHAMPIONSHIP_DIALOGUE];
     options->skip_car_meet_on_startup = settings.values[SPAWN_LOCATION] != SPAWN_DEFAULT;
@@ -334,20 +445,21 @@ void video_settings_apply(ModOptions *options) {
 void video_settings_refresh_hud(void) {
     display_units_refresh();
     minimap_set_follow_camera(settings.values[MINIMAP_ORIENTATION]);
-    autodrive_set_cinematic(settings.values[AUTODRIVE_CINEMATIC]);
+    autodrive_set_options(settings.values[AUTODRIVE_MODE]!=0, settings.values[AUTODRIVE_CINEMATIC]);
     road_set_enabled(settings.values[CAR_CHANGE_POSITION] == CAR_POSITION_NEAREST_ROAD);
 }
 
 unsigned video_setting_page(unsigned index) {
     if(index==SWITCH_HAZARDS_PHOTO || index==SWITCH_RADIO_SIGNALS)return CONTROLS_PAGE;
-    if (index == OPEN_WORLD_DRIVATARS) {
+    if (index == AUTODRIVE_MODE || index == OPEN_WORLD_DRIVATARS || index == LAUNCH_CONTROL_ENABLED) {
         return DIFFICULTY_PAGE;
     }
-    if (index == BEN_PHOTO_DIALOGUE || index == ASHLEY_GARAGE_DIALOGUE ||
+    if (index == SKIP_CHAMPIONSHIP_DIALOGUE || index == BEN_PHOTO_DIALOGUE || index == ASHLEY_GARAGE_DIALOGUE ||
+        index == HEAD_TO_HEAD_DIALOGUE ||
         index == CHECKPOINT_SOUND || index == MASTER_VOLUME) {
         return AUDIO_PAGE;
     }
-    return index == SHOW_ALL_EVENTS || index == AUTODRIVE_EVENTS || index == CUSTOM_SHOWCASES ||
+    return index == RECOMMENDED_CARS || index == SHOW_ALL_EVENTS || index == CUSTOM_SHOWCASES ||
                    index == WHEELSPIN_NOTIFICATION || index == SKILL_POINT_NOTIFICATION ||
                    index == POWER_UNITS || index == SPRING_UNITS || index == SKILL_COUNTER_SHAKE || index == PLAYER_CHARACTER || index == SPEED_ZONE_VIGNETTE ||
                    index == VIGNETTE_EFFECT || index < CAMERA_SETTING_COUNT ||
@@ -356,14 +468,21 @@ unsigned video_setting_page(unsigned index) {
                : VIDEO_PAGE;
 }
 
+void video_shutter_start(unsigned char *game){
+    static const unsigned char shutter_signature[]={0xc4,0xc3,0x79,0x21,0x86,0x00,0x27,0x00,0x00,0x20,0xc4,0xc3,0x79,0x21,0x86,0x04,0x27,0x00,0x00,0x30,0xc4,0xc1,0x78,0x29,0x86,0x20,0x24,0x00,0x00};
+    if(!shutter_install(game+0x10c2507,shutter_signature,sizeof(shutter_signature)-20,video_setting_get(MOTION_BLUR_SHUTTER)))
+        log_append("VIDEO: motion blur shutter unavailable.\r\n");
+}
+
 void video_settings_reset_page(unsigned page) {
+    if(page==VIDEO_PAGE)shutter_set(defaults.values[MOTION_BLUR_SHUTTER]);
     if(page==CONTROLS_PAGE)blinkers_cancel_input();
     for (unsigned index = 0; index < VIDEO_SETTING_COUNT; ++index) {
         if (video_setting_page(index) == page) {
             settings.values[index] = defaults.values[index];
         }
     }
-    if (page == HUD_PAGE) {
+    if (page == HUD_PAGE || page == DIFFICULTY_PAGE) {
         video_settings_refresh_hud();
     } else if (page == AUDIO_PAGE) {
         audio_volume_refresh();

@@ -32,8 +32,7 @@ static int camera_heading(float direction[4]) {
         !memory_read_pointer((unsigned char *)manager + 0x2d0, &views) ||
         !memory_read_pointer(views, &view) ||
         (!has_vtable(view, 0x2c66188) && !has_vtable(view, 0x2e6e890)) ||
-        !memory_read_pointer((unsigned char *)view + 0xc0, &camera) ||
-        !has_vtable(camera, 0x2c6c840) ||
+        !memory_read_pointer((unsigned char *)view + 0xc0, &camera) || !has_vtable(camera, 0x2c6c840) ||
         !memory_read((unsigned char *)camera + 0x260, matrix, sizeof(matrix))) {
         return 0;
     }
@@ -54,8 +53,8 @@ static int camera_heading(float direction[4]) {
     return 1;
 }
 
-static void update_minimap(void *controller, const float *position, const float *direction,
-                           float speed, float zoom) {
+static void update_minimap(void *controller, const float *position, const float *direction, float speed,
+                           float zoom) {
     _Alignas(16) float heading[4];
     if (follow_camera && rotates(controller) && camera_heading(heading)) {
         direction = heading;

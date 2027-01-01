@@ -1,0 +1,66 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "2eabcd8a15ed5c5f9251a7c9c63691927b025b135651dbb44e7e9be64e77ee45",
+  "ordinal": 2244,
+  "media_name": "mer_84_slsamg_14",
+  "parts": [
+    {
+      "op": "merge",
+      "key": 2,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "65b627ba13e90e46a4737fb72213a567",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\mer_84_slsamg_14\\scene\\_library\\scene\\mer_slsamg_race_alt_001\\scene\\exterior\\bumperr\\trunkbay_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 63,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "frame",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\mer_84_slsamg_14\\textures\\ao\\trunkbay_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 1,
+            "receives_splatter_mask": 1,
+            "receives_damage": 0,
+            "receives_dirt": 0,
+            "receives_oil": 0,
+            "receives_rubber": 0,
+            "part_name": "BumperR",
+            "guid": "65b627ba13e90e46a4737fb72213a567",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [],
+            "receives_rain": 0,
+            "proxy_lod_id": 40
+          }
+        }
+      ]
+    }
+  ],
+  "groups": []
+}

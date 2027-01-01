@@ -1,0 +1,217 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "64b151e22e2b45059b5991b6099c89da3ec87d7c1e2d0fe9f0d3177a8116205e",
+  "ordinal": 2364,
+  "media_name": "toy_20_avensis_14",
+  "parts": [
+    {
+      "op": "merge",
+      "key": 2,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "01ec1b2fb712cb43ad757330f247f323",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\toy_20_avensis_14\\scene\\_library\\scene\\toy_avensis_alt_001\\scene\\exterior\\secondarylights\\taillightc_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "backfacingGeo",
+                "value": 0
+              },
+              {
+                "name": "chrome",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "0000003f",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\toy_20_avensis_14\\textures\\ao\\taillightc_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 1,
+            "receives_splatter_mask": 1,
+            "receives_damage": 1,
+            "receives_dirt": 0,
+            "receives_oil": 0,
+            "receives_rubber": 0,
+            "part_name": "secondarylights",
+            "guid": "01ec1b2fb712cb43ad757330f247f323",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [
+              {
+                "guid": "29422cf248c1b74ab4a8d691ae47c7ee"
+              }
+            ],
+            "receives_rain": 0,
+            "proxy_lod_id": 10
+          }
+        },
+        {
+          "op": "upsert",
+          "key": "b5c0d683a8d69842ba41650efa418aaf",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\toy_20_avensis_14\\scene\\_library\\scene\\toy_avensis_alt_001\\scene\\exterior\\secondarylights\\taillightl_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "LBK_smoothChrome_custom_brake",
+                "value": 0
+              },
+              {
+                "name": "LBK_smoothChrome_custom_head",
+                "value": 0
+              },
+              {
+                "name": "LBK_standardCH1_026_custom_turn",
+                "value": 0
+              },
+              {
+                "name": "backfacingGeo",
+                "value": 0
+              },
+              {
+                "name": "chrome",
+                "value": 0
+              },
+              {
+                "name": "chrome_RidgesCapsuleCH1_001_custom_head",
+                "value": 0
+              },
+              {
+                "name": "gls_ridgesCH1_003",
+                "value": 0
+              },
+              {
+                "name": "gls_sealedbeam_014",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "0000003f",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\toy_20_avensis_14\\textures\\ao\\taillightl_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 1,
+            "receives_splatter_mask": 1,
+            "receives_damage": 1,
+            "receives_dirt": 0,
+            "receives_oil": 0,
+            "receives_rubber": 0,
+            "part_name": "secondarylights",
+            "guid": "b5c0d683a8d69842ba41650efa418aaf",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [
+              {
+                "guid": "2b346b783614544f9ad4aed043887718"
+              },
+              {
+                "guid": "58a773e67d4b284db8a119e697c1a8e8"
+              }
+            ],
+            "receives_rain": 0,
+            "proxy_lod_id": 41
+          }
+        },
+        {
+          "op": "upsert",
+          "key": "8a8655a5389dbc459660d65652ce1e79",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\toy_20_avensis_14\\scene\\_library\\scene\\toy_avensis_alt_001\\scene\\exterior\\suspension\\suspension_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 2,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "lbk_custom_ch3illuminationmap_ch2normal_002",
+                "value": 0
+              },
+              {
+                "name": "metalpainted_001",
+                "value": 0
+              },
+              {
+                "name": "metalpainted_metalic_001",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\toy_20_avensis_14\\textures\\ao\\suspension_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 1,
+            "receives_splatter_mask": 1,
+            "receives_damage": 1,
+            "receives_dirt": 1,
+            "receives_oil": 1,
+            "receives_rubber": 1,
+            "part_name": "Suspension",
+            "guid": "8a8655a5389dbc459660d65652ce1e79",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [],
+            "receives_rain": 1,
+            "proxy_lod_id": 52
+          }
+        }
+      ]
+    }
+  ],
+  "groups": []
+}

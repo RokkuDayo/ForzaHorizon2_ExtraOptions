@@ -1,0 +1,74 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "fe5e6b2052b1fb6640109b755fc185885ceda3b2d91e5ba83964c7525b9f3bd3",
+  "ordinal": 353,
+  "media_name": "vw_golfgti16vmk2_92",
+  "parts": [
+    {
+      "op": "merge",
+      "key": 2,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "20259e1c7e681b41b56a1a1a6a8c7871",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\vw_golfgti16vmk2_92\\scene\\exterior\\windows\\glassr_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "defrostline",
+                "value": 0
+              },
+              {
+                "name": "gls_clear",
+                "value": 128
+              },
+              {
+                "name": "gls_tint",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "0000003f",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\vw_golfgti16vmk2_92\\textures\\ao\\glassr_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 1,
+            "receives_splatter_mask": 1,
+            "receives_damage": 1,
+            "receives_dirt": 1,
+            "receives_oil": 1,
+            "receives_rubber": 1,
+            "part_name": "Windows",
+            "guid": "20259e1c7e681b41b56a1a1a6a8c7871",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [],
+            "receives_rain": 1,
+            "proxy_lod_id": 8
+          }
+        }
+      ]
+    }
+  ],
+  "groups": []
+}

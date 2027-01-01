@@ -46,6 +46,9 @@ static const unsigned char *const wheelspin_claim_vip_accepted[] = {wheelspin_cl
 static const unsigned char alternate_claim_vip_bytes_0[] = {0xe8, 0x14, 0x9d, 0x98, 0x00};
 static const unsigned char alternate_claim_vip_bytes_1[] = {0xb8, 0x01, 0x00, 0x00, 0x00};
 static const unsigned char *const alternate_claim_vip_accepted[] = {alternate_claim_vip_bytes_0, alternate_claim_vip_bytes_1};
+static const unsigned char island_festival_skip_car_meet_bytes_0[] = {0x74, 0x4e};
+static const unsigned char island_festival_skip_car_meet_bytes_1[] = {0xeb, 0x4e};
+static const unsigned char *const island_festival_skip_car_meet_accepted[] = {island_festival_skip_car_meet_bytes_0, island_festival_skip_car_meet_bytes_1};
 static const unsigned char mainland_boot_skip_car_meet_bytes_0[] = {0x74, 0x18};
 static const unsigned char mainland_boot_skip_car_meet_bytes_1[] = {0xeb, 0x18};
 static const unsigned char *const mainland_boot_skip_car_meet_accepted[] = {mainland_boot_skip_car_meet_bytes_0, mainland_boot_skip_car_meet_bytes_1};
@@ -293,6 +296,7 @@ const PatchDefinition fixed_patches[FIXED_PATCH_COUNT] = {
     {0x6e8a80, 0x6e8080, 5, GROUP_VIP, "wheelspin_display_vip", wheelspin_display_vip_bytes_0, wheelspin_display_vip_bytes_1, wheelspin_display_vip_bytes_1, wheelspin_display_vip_accepted, 2},
     {0x6e9155, 0x6e8755, 5, GROUP_VIP, "wheelspin_claim_vip", wheelspin_claim_vip_bytes_0, wheelspin_claim_vip_bytes_1, wheelspin_claim_vip_bytes_1, wheelspin_claim_vip_accepted, 2},
     {0x6f54d7, 0x6f4ad7, 5, GROUP_VIP, "alternate_claim_vip", alternate_claim_vip_bytes_0, alternate_claim_vip_bytes_1, alternate_claim_vip_bytes_1, alternate_claim_vip_accepted, 2},
+    {0x87ac30, 0x87a230, 2, GROUP_ISLAND_FESTIVAL, "island_festival_skip_car_meet", island_festival_skip_car_meet_bytes_0, island_festival_skip_car_meet_bytes_1, island_festival_skip_car_meet_bytes_1, island_festival_skip_car_meet_accepted, 2},
     {0x87ac66, 0x87a266, 2, GROUP_BOOT_CAR_MEET, "mainland_boot_skip_car_meet", mainland_boot_skip_car_meet_bytes_0, mainland_boot_skip_car_meet_bytes_1, mainland_boot_skip_car_meet_bytes_1, mainland_boot_skip_car_meet_accepted, 2},
     {0x963703, 0x962d03, 5, GROUP_VEHICLE_CONTROLS, "hazards_photo_hold_ready", hazards_photo_hold_ready_bytes_0, hazards_photo_hold_ready_bytes_1, hazards_photo_hold_ready_bytes_1, hazards_photo_hold_ready_accepted, 2},
     {0x964c00, 0x964200, 5, GROUP_VEHICLE_CONTROLS, "hazards_photo_input", hazards_photo_input_bytes_0, hazards_photo_input_bytes_1, hazards_photo_input_bytes_1, hazards_photo_input_accepted, 2},

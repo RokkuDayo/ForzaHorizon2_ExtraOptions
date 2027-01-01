@@ -1,0 +1,65 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "08a7e3739749566003252b0d3a7a828169a14d4883e63606e1cdcdff5cfa9a68",
+  "ordinal": 568,
+  "media_name": "mer_clkgtr_98",
+  "parts": [],
+  "groups": [
+    {
+      "op": "merge",
+      "key": 34,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "6f68a1a438696141970a51d21267760a",
+          "value": {
+            "version": 14,
+            "path": "game:\\media\\cars\\mer_clkgtr_98\\scene\\exterior\\bumperf\\bumperf_race.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "Carbonfiber_001",
+                "value": 0
+              },
+              {
+                "name": "PaintedMetal",
+                "value": 0
+              },
+              {
+                "name": "SteelCast",
+                "value": 0
+              }
+            ],
+            "has_hash": 0,
+            "hash_hex": "",
+            "unknown8_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\_library\\textures\\genericassetao\\bumperf_race_ao.swatchbin",
+                "data_hex": "ffffffffffffffff0000000000000000000000000000000001001f"
+              }
+            ],
+            "unknown10_hex": "00",
+            "unknown11_hex": "010101000000010000000100000001000000",
+            "part_name": "BumperF",
+            "guid": "6f68a1a438696141970a51d21267760a",
+            "unknown14_hex": "0000000000000000000000000000000000000000",
+            "unknown15_hex": "",
+            "upgrade_ids": [
+              568001
+            ]
+          }
+        }
+      ],
+      "upgrades": []
+    }
+  ]
+}

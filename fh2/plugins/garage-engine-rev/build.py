@@ -11,6 +11,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('zig', type=Path)
     parser.add_argument('--test', action='store_true', help='Add fixture exports; do not distribute this DLL')
+    parser.add_argument('--runtime-diagnostics', action='store_true')
     args = parser.parse_args()
     folder = Path(__file__).resolve().parent
     zig = args.zig.resolve()
@@ -31,6 +32,8 @@ def main():
         '-funwind-tables', '-O2', '-Wall', '-Wextra', '-Werror', '-I', str(folder / 'sdk'),
         '-isystem', str(zig.parent / 'lib/include'), '-isystem',
         str(zig.parent / 'lib/libc/include/any-windows-any')]
+    if args.runtime_diagnostics:
+        command.append('-DEO_RUNTIME_DIAGNOSTICS=1')
     if args.test:
         command.append('-DGARAGE_REV_TEST=1')
     subprocess.run(command + [str(folder / 'EO_GarageEngineRev.c'), '-o', str(obj)], check=True)

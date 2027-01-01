@@ -1,0 +1,82 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "bf89c0c0959ca60dba81c5c0f42833f6f9aa3fcc10df37e9d4f869d950068a53",
+  "ordinal": 2300,
+  "media_name": "bmw_16_lmr_99",
+  "parts": [
+    {
+      "op": "merge",
+      "key": 2,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "08c859a21d8b25478734cb5678d09843",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\bmw_16_lmr_99\\scene\\_library\\scene\\bmw_lmr_alt_001\\scene\\exterior\\secondarylights\\taillightl_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "LBK_BrekLight",
+                "value": 0
+              },
+              {
+                "name": "LBK_HeadLight",
+                "value": 0
+              },
+              {
+                "name": "LBK_LeftTurn",
+                "value": 0
+              },
+              {
+                "name": "carbonFiber_001",
+                "value": 0
+              },
+              {
+                "name": "chrome",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "0000003f",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\bmw_16_lmr_99\\textures\\ao\\taillightl_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 1,
+            "receives_splatter_mask": 1,
+            "receives_damage": 0,
+            "receives_dirt": 0,
+            "receives_oil": 0,
+            "receives_rubber": 0,
+            "part_name": "secondarylights",
+            "guid": "08c859a21d8b25478734cb5678d09843",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [],
+            "receives_rain": 0,
+            "proxy_lod_id": 20
+          }
+        }
+      ]
+    }
+  ],
+  "groups": []
+}

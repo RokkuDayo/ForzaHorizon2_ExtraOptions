@@ -208,7 +208,7 @@ static int number(const JsonValue *v, unsigned size, int sign, unsigned *out) {
         }
         ++at;
     }
-    uint64_t n = 0, max = sign ? (negative ? 0x80000000u : 0x7fffffffu)
+    uint64_t n = 0, max = sign ? ((1u << (size * 8 - 1)) - !negative)
                                : (size == 4 ? 0xffffffffu : (1u << (size * 8)) - 1);
     if (at == v->length) {
         return 0;
@@ -261,8 +261,7 @@ static void jhex(Writer *w, const JsonValue *d, const char *key, size_t size) {
         return;
     }
     for (size_t i = 0; i < size; ++i) {
-        unsigned char b =
-            (unsigned char)(hex_digit(v->text[2 * i]) * 16 + hex_digit(v->text[2 * i + 1]));
+        unsigned char b = (unsigned char)(hex_digit(v->text[2 * i]) * 16 + hex_digit(v->text[2 * i + 1]));
         write(w, &b, 1);
     }
 }
@@ -277,11 +276,11 @@ static const JsonValue *jarray(Writer *w, const JsonValue *d, const char *key) {
     return v->child;
 }
 
-// Bounds checked FH2 v15 model scanner; opaque Bundle/float payloads are retained.
+// Bounds checked CarScene v5 model scanner; opaque Bundle/float payloads are retained.
 static void scan_model(Reader *r, Node *node) {
-    unsigned version=integer(r,2);
-    if (version != 14 && version != 15) {
-        fail(r->context, "unsupported render model version (expected FM5 v14 or FH2 v15)");
+    unsigned version = integer(r, 2);
+    if (version != 14 && version != 15 && version != 17) {
+        fail(r->context, "unsupported render model version (expected FM5 v14, FH2 v15 or FM6 v17)");
         return;
     }
     string(r);
@@ -324,14 +323,17 @@ static void scan_model(Reader *r, Node *node) {
     if (guid.data) {
         memory_copy(node->guid, guid.data, 16);
     }
-    take(r, 20 + (version>=15?4:0));
+    take(r, 20 + (version == 15 ? 4 : 0));
+    if (version == 17) {
+        unsigned damages = count(r);
+        take(r, damages * 16u + 5);
+    }
 }
 
 static Node *read_node(Reader *r, int kind);
 
 static int same_key(const Node *a, const Node *b, int kind) {
-    return (kind == MODEL || kind == SHARED) ? memory_equal(a->guid, b->guid, 16)
-                                             : a->key == b->key;
+    return (kind == MODEL || kind == SHARED) ? memory_equal(a->guid, b->guid, 16) : a->key == b->key;
 }
 
 static Node *read_list(Reader *r, int kind) {
@@ -405,13 +407,14 @@ static Node *read_node(Reader *r, int kind) {
 }
 
 static void encode_model(Writer *w, const JsonValue *d) {
-    fields(w->context, d,
-           "version,path,transform_hex,lod,bone_name,bone_index,flags,draw_groups,material_"
-           "overrides,material_indices,has_hash,hash_hex,unknown8_hex,ao_maps,unknown10_hex,"
-           "unknown11_hex,part_name,guid,unknown14_hex,unknown15_hex,upgrade_ids");
-    unsigned version=jnum(w,d,"version",2,0);
-    if (version!=14 && version!=15) {
-        fail(w->context, "expected FM5 v14 or FH2 v15 render model");
+    fields(
+        w->context, d,
+        "version,path,transform_hex,lod,bone_name,bone_index,flags,draw_groups,material_"
+        "overrides,material_indices,has_hash,hash_hex,unknown8_hex,is_droppable,drop_value_hex,drop_part_id,break_amount_hex,ao_maps,unknown10_hex,"
+        "unknown11_hex,part_name,guid,unknown14_hex,unknown15_hex,upgrade_ids,is_interior_windshield,receives_impact_mask,receives_splatter_mask,receives_damage,receives_dirt,receives_oil,receives_rubber,drop_guid,ao_map_info_id,damage_guids,receives_rain,proxy_lod_id");
+    unsigned version = jnum(w, d, "version", 2, 0);
+    if (version != 14 && version != 15 && version != 17) {
+        fail(w->context, "expected FM5 v14, FH2 v15 or FM6 v17 render model");
     }
     jstr(w, d, "path");
     jhex(w, d, "transform_hex", 64);
@@ -420,8 +423,7 @@ static void encode_model(Writer *w, const JsonValue *d) {
     jnum(w, d, "bone_index", 2, 0);
     jnum(w, d, "flags", 1, 0);
     jnum(w, d, "draw_groups", 4, 1);
-    for (const JsonValue *m = jarray(w, d, "material_overrides"); m && !w->context->error;
-         m = m->next) {
+    for (const JsonValue *m = jarray(w, d, "material_overrides"); m && !w->context->error; m = m->next) {
         fields(w->context, m, "name,data_hex");
         jstr(w, m, "name");
         const JsonValue *v = addon_json_get(m, "data_hex");
@@ -432,33 +434,83 @@ static void encode_model(Writer *w, const JsonValue *d) {
         put(w, (unsigned)(v->length / 2), 4);
         jhex(w, m, "data_hex", v->length / 2);
     }
-    for (const JsonValue *m = jarray(w, d, "material_indices"); m && !w->context->error;
-         m = m->next) {
+    for (const JsonValue *m = jarray(w, d, "material_indices"); m && !w->context->error; m = m->next) {
         fields(w->context, m, "name,value");
         jstr(w, m, "name");
         jnum(w, m, "value", 4, 0);
     }
-    unsigned hash = jnum(w, d, "has_hash", 1, 0);
-    if (hash > 1) {
-        fail(w->context, "has_hash must be 0 or 1");
+    if (addon_json_get(d, "has_hash")) {
+        unsigned hash = jnum(w, d, "has_hash", 1, 0);
+        if (hash > 1 || addon_json_get(d, "is_droppable")) fail(w->context, "invalid legacy drop fields");
+        jhex(w, d, "hash_hex", hash ? 8 : 0);
+        jhex(w, d, "unknown8_hex", 4);
+    } else {
+        unsigned drop = jnum(w, d, "is_droppable", 1, 0);
+        if (drop > 1) fail(w->context, "invalid drop flag");
+        if (drop) {
+            jhex(w, d, "drop_value_hex", 4);
+            jnum(w, d, "drop_part_id", 4, 0);
+        }
+        jhex(w, d, "break_amount_hex", 4);
     }
-    jhex(w, d, "hash_hex", hash ? 8 : 0);
-    jhex(w, d, "unknown8_hex", 4);
     for (const JsonValue *m = jarray(w, d, "ao_maps"); m && !w->context->error; m = m->next) {
-        fields(w->context, m, "version,path,data_hex");
+        fields(
+            w->context, m,
+            addon_json_get(m, "data_hex")
+                ? "version,path,data_hex"
+                : "version,path,part_type,part_id,dropped_model_instance_guid,bone_index,is_dropped,is_default,lod_test,lod_value");
         unsigned v = jnum(w, m, "version", 2, 0);
         if (v < 1 || v > 3) {
             fail(w->context, "unsupported AO map version");
         }
         jstr(w, m, "path");
-        jhex(w, m, "data_hex", 8 + (v >= 2 ? 16 : 3) + 1 + (v >= 3 ? 2 : 0));
+        if (addon_json_get(m, "data_hex")) {
+            jhex(w, m, "data_hex", 8 + (v >= 2 ? 16 : 3) + 1 + (v >= 3 ? 2 : 0));
+            continue;
+        }
+        jnum(w, m, "part_type", 4, 0);
+        jnum(w, m, "part_id", 4, 1);
+        if (v >= 2) {
+            jhex(w, m, "dropped_model_instance_guid", 16);
+        } else {
+            jnum(w, m, "bone_index", 2, 1);
+            jnum(w, m, "is_dropped", 1, 0);
+        }
+        jnum(w, m, "is_default", 1, 0);
+        if (v >= 3) {
+            jnum(w, m, "lod_test", 1, 1);
+            jnum(w, m, "lod_value", 1, 1);
+        }
     }
-    jhex(w, d, "unknown10_hex", 1);
-    jhex(w, d, "unknown11_hex", 18);
+    if (addon_json_get(d, "unknown10_hex")) {
+        jhex(w, d, "unknown10_hex", 1);
+        jhex(w, d, "unknown11_hex", 18);
+    } else {
+        jnum(w, d, "is_interior_windshield", 1, 0);
+        jnum(w, d, "receives_impact_mask", 1, 0);
+        jnum(w, d, "receives_splatter_mask", 1, 0);
+        jnum(w, d, "receives_damage", 4, 0);
+        jnum(w, d, "receives_dirt", 4, 0);
+        jnum(w, d, "receives_oil", 4, 0);
+        jnum(w, d, "receives_rubber", 4, 0);
+    }
     jstr(w, d, "part_name");
     jhex(w, d, "guid", 16);
-    jhex(w, d, "unknown14_hex", 20);
-    jhex(w, d, "unknown15_hex", version>=15?4:0);
+    if (addon_json_get(d, "unknown14_hex")) {
+        jhex(w, d, "unknown14_hex", 20);
+    } else {
+        jhex(w, d, "drop_guid", 16);
+        jnum(w, d, "ao_map_info_id", 4, 0);
+    }
+    jhex(w, d, "unknown15_hex", version == 15 ? 4 : 0);
+    if (version == 17) {
+        for (const JsonValue *g = jarray(w, d, "damage_guids"); g && !w->context->error; g = g->next) {
+            fields(w->context, g, "guid");
+            jhex(w, g, "guid", 16);
+        }
+        jnum(w, d, "receives_rain", 4, 0);
+        jnum(w, d, "proxy_lod_id", 1, 0);
+    }
 }
 
 static void encode_record(Writer *w, const JsonValue *d, int kind);
@@ -469,6 +521,17 @@ static void encode_array(Writer *w, const JsonValue *d, const char *key, int kin
     }
 }
 
+static void encode_bounds(Writer *w, const JsonValue *d, unsigned v) {
+    if (addon_json_get(d, "data_hex")) {
+        if (addon_json_get(d, "bounds_min_hex") || addon_json_get(d, "bounds_max_hex"))
+            fail(w->context, "mixed legacy and named bounds");
+        jhex(w, d, "data_hex", v >= 2 ? 32 : 0);
+    } else {
+        jhex(w, d, "bounds_min_hex", v >= 2 ? 16 : 0);
+        jhex(w, d, "bounds_max_hex", v >= 2 ? 16 : 0);
+    }
+}
+
 static void encode_record(Writer *w, const JsonValue *d, int kind) {
     if (!d || d->kind != JSON_OBJECT) {
         fail(w->context, "expected record object");
@@ -476,7 +539,7 @@ static void encode_record(Writer *w, const JsonValue *d, int kind) {
     }
     if (kind == PART || kind == GROUP) {
         fields(w->context, d,
-               kind == PART ? "dispatch,version,part_type,models,data_hex"
+               kind == PART ? "dispatch,version,part_type,models,data_hex,bounds_min_hex,bounds_max_hex"
                             : "version,part_type,upgrades,models");
         if (kind == PART) {
             jnum(w, d, "dispatch", 1, 0);
@@ -491,10 +554,12 @@ static void encode_record(Writer *w, const JsonValue *d, int kind) {
         }
         encode_array(w, d, "models", kind == PART ? MODEL : SHARED);
         if (kind == PART) {
-            jhex(w, d, "data_hex", v >= 2 ? 32 : 0);
+            encode_bounds(w, d, v);
         }
     } else if (kind == UPGRADE) {
-        fields(w->context, d, "version,level,is_stock,id,car_body_id,parent_is_stock,data_hex");
+        fields(
+            w->context, d,
+            "version,level,is_stock,id,car_body_id,parent_is_stock,data_hex,bounds_min_hex,bounds_max_hex");
         unsigned v = jnum(w, d, "version", 2, 0);
         if (v < 1 || v > 3) {
             fail(w->context, "unsupported upgrade version");
@@ -504,11 +569,10 @@ static void encode_record(Writer *w, const JsonValue *d, int kind) {
         jnum(w, d, "id", 4, 1);
         jnum(w, d, "car_body_id", 4, 1);
         jnum(w, d, "parent_is_stock", 1, 0);
-        jhex(w, d, "data_hex", v >= 2 ? 32 : 0);
+        encode_bounds(w, d, v);
     } else {
         if (kind == SHARED) {
-            for (const JsonValue *p = jarray(w, d, "upgrade_ids"); p && !w->context->error;
-                 p = p->next) {
+            for (const JsonValue *p = jarray(w, d, "upgrade_ids"); p && !w->context->error; p = p->next) {
                 unsigned n;
                 if (!number(p, 4, 0, &n)) {
                     fail(w->context, "invalid shared upgrade ID");
@@ -633,12 +697,9 @@ int carbin_patch_apply(const unsigned char *base, size_t bytes, const JsonValue 
     *output = NULL;
     *output_bytes = 0;
     unsigned format_version = 0;
-    fields(&c, patch,
-           "format,format_version,base_sha256,ordinal,media_name,parts,groups,description");
-    if (!base || bytes > LIMIT ||
-        !addon_json_is(addon_json_get(patch, "format"), "fh2-carbin-patch") ||
-        !addon_json_uint(addon_json_get(patch, "format_version"), &format_version) ||
-        format_version != 1) {
+    fields(&c, patch, "format,format_version,base_sha256,ordinal,media_name,parts,groups,description");
+    if (!base || bytes > LIMIT || !addon_json_is(addon_json_get(patch, "format"), "fh2-carbin-patch") ||
+        !addon_json_uint(addon_json_get(patch, "format_version"), &format_version) || format_version != 1) {
         fail(&c, "unsupported carbin patch format");
     }
     if (integer(&r, 2) != 5) {
@@ -744,9 +805,8 @@ int carbin_remap_ids(unsigned char *data, size_t bytes, CarbinIdMap map, void *c
 }
 
 #ifdef FH2_TWEAKS_TEST
-__declspec(dllexport) int Fh2TestCarbinPatch(const unsigned char *base, size_t bytes,
-                                             const char *json, size_t length,
-                                             unsigned char **output, size_t *output_bytes,
+__declspec(dllexport) int Fh2TestCarbinPatch(const unsigned char *base, size_t bytes, const char *json,
+                                             size_t length, unsigned char **output, size_t *output_bytes,
                                              const char **error) {
     char *source = HeapAlloc(GetProcessHeap(), 0, length + 1);
     if (!source) {

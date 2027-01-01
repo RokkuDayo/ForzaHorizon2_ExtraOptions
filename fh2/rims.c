@@ -42,12 +42,10 @@ static const unsigned char unused_slot[8] = {0xcc, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc,
 static const unsigned char *const accepted_slot[] = {unused_slot, callback_pointer};
 
 static const char category_prefix[] = "SELECT -1 AS id, WheelCategories.Id AS Category,";
-static const char category_source[] =
-    " FROM WheelCategories LEFT JOIN List_CarMake ON List_CarMake.Id = ";
+static const char category_source[] = " FROM WheelCategories LEFT JOIN List_CarMake ON List_CarMake.Id = ";
 static const char category_order[] = " ORDER BY DisplayOrder";
 static const char extra_categories[] =
-    " UNION ALL SELECT -1, 5, 0, 5, (SELECT Name FROM UpgradeTypes WHERE "
-    "PartEnum = 43), "
+    " UNION ALL SELECT -1, 5, 0, 5, 'All Rim Styles', "
     "Description, 0, IconPath, ImagePath, '0', '0', '0' FROM WheelCategories "
     "WHERE Id = 2"
     " UNION ALL SELECT -1, 6, 0, 6, Name, Description, 0, IconPath, ImagePath, "
@@ -83,25 +81,21 @@ static const char stock_join[] =
 static const char manufacturer_source[] =
     "CASE WHEN PartTable.IsStock = 1 THEN List_CarMake.DisplayName ELSE "
     "List_PartManufacturer.PartManufacturer END AS ManufacturerName";
-static const char name_source[] =
-    "CASE WHEN PartTable.IsStock = 1 THEN List_CarMake.DisplayName ELSE "
-    "List_Wheels.DisplayName END AS Name";
-static const char logo_source[] =
-    "CASE WHEN List_PartManufacturer.LogoPath IS NULL OR "
-    "List_PartManufacturer.LogoPath = \"\" "
-    "THEN List_CarMake.IconPath ELSE "
-    "'GAME:\\Media\\UI\\Textures\\Data_Bound\\Aftermarket_Logos\\' "
-    "|| List_PartManufacturer.LogoPath || '.swatchbin' END AS LogoPath";
+static const char name_source[] = "CASE WHEN PartTable.IsStock = 1 THEN List_CarMake.DisplayName ELSE "
+                                  "List_Wheels.DisplayName END AS Name";
+static const char logo_source[] = "CASE WHEN List_PartManufacturer.LogoPath IS NULL OR "
+                                  "List_PartManufacturer.LogoPath = \"\" "
+                                  "THEN List_CarMake.IconPath ELSE "
+                                  "'GAME:\\Media\\UI\\Textures\\Data_Bound\\Aftermarket_Logos\\' "
+                                  "|| List_PartManufacturer.LogoPath || '.swatchbin' END AS LogoPath";
 static const char icon_source[] = "CASE WHEN PartTable.IsStock = 1 THEN List_CarMake.IconPath ELSE "
                                   "'GAME:\\Media\\UI\\Textures\\Data_Bound\\Upgrade_Parts\\Tire_"
                                   "Rims\\Licensed_Rims\\' "
                                   "|| List_Wheels.IconPath || '.swatchbin' END AS IconPath";
-static const char stock_logo[] =
-    "COALESCE(StockMake.IconPath, (SELECT IconPath FROM WheelCategories WHERE "
-    "ID = 1)) AS LogoPath";
-static const char stock_icon[] =
-    "COALESCE(StockMake.IconPath, (SELECT IconPath FROM WheelCategories WHERE "
-    "ID = 1)) AS IconPath";
+static const char stock_logo[] = "COALESCE(StockMake.IconPath, (SELECT IconPath FROM WheelCategories WHERE "
+                                 "ID = 1)) AS LogoPath";
+static const char stock_icon[] = "COALESCE(StockMake.IconPath, (SELECT IconPath FROM WheelCategories WHERE "
+                                 "ID = 1)) AS IconPath";
 /* ManufacturerName is already resolved by the SQL name helper. The native
    LOCALIZED_NOCASE comparator parses references, not literal display names. */
 static const char stock_order[] =
@@ -151,8 +145,7 @@ static GameString *stock_rim_donor(GameString *out, GameString *input, void *con
     const char *text = input->capacity < 16 ? input->storage : *(const char *const *)input;
     const char *donor = stock_wheel_donor_name(text, input->length);
     *out = (GameString){.capacity = 15};
-    ((AssignText)(game + 0x22c300))(out, donor ? donor : text,
-                                    donor ? text_length(donor) : input->length);
+    ((AssignText)(game + 0x22c300))(out, donor ? donor : text, donor ? text_length(donor) : input->length);
     if (input->capacity >= 16) {
         free_query(*(void **)input);
     }
@@ -178,30 +171,7 @@ static int prepare_stock_names(void *database) {
     return 1;
 }
 
-static int add_edit(QueryPlan *plan, size_t offset, size_t removed, const char *replacement) {
-    if (plan->count == ARRAY_COUNT(plan->edits) || offset > plan->source_size ||
-        removed > plan->source_size - offset) {
-        return 0;
-    }
-    unsigned index = plan->count;
-    while (index && plan->edits[index - 1].offset > offset) {
-        plan->edits[index] = plan->edits[index - 1];
-        --index;
-    }
-    if ((index && plan->edits[index - 1].offset + plan->edits[index - 1].removed_size > offset) ||
-        (index < plan->count && offset + removed > plan->edits[index].offset)) {
-        return 0;
-    }
-    plan->edits[index] = (QueryEdit){offset, removed, replacement};
-    ++plan->count;
-    return 1;
-}
-
-static int replace_fragment(const char *query, QueryPlan *plan, const char *source,
-                            const char *replacement) {
-    const char *found = text_find_unique(query, plan->source_size, source);
-    return found && add_edit(plan, (size_t)(found - query), text_length(source), replacement);
-}
+#include "shared/rim_query_edits.inl"
 
 static int plan_stock_query(const char *query, QueryPlan *plan) {
     const char *source = text_find_unique(query, plan->source_size, " FROM Upgrades JOIN ");
@@ -228,82 +198,7 @@ static int plan_stock_query(const char *query, QueryPlan *plan) {
            replace_fragment(query, plan, "0 UseDarkBg", "1 UseDarkBg");
 }
 
-static int plan_query(const char *query, QueryPlan *plan) {
-    if (!query) {
-        return 0;
-    }
-    size_t length = 0;
-    while (length < QUERY_CAPACITY && query[length]) {
-        ++length;
-    }
-    if (length == QUERY_CAPACITY) {
-        return 0;
-    }
-    *plan = (QueryPlan){.source_size = length};
-    size_t prefix = sizeof(category_prefix) - 1;
-    size_t order = sizeof(category_order) - 1;
-    if (length >= prefix + order && memory_equal(query, category_prefix, prefix) &&
-        memory_equal(query + length - order, category_order, order) &&
-        text_find(query, length, category_source) && !text_find(query, length, " UNION ")) {
-        return add_edit(plan, length - order, 0, extra_categories);
-    }
-    prefix = sizeof(rims_prefix) - 1;
-    order = sizeof(rims_order) - 1;
-    if (length < prefix + order || !memory_equal(query, rims_prefix, prefix) ||
-        !memory_equal(query + length - order, rims_order, order)) {
-        return 0;
-    }
-    if (text_find(query, length - order, rims_filter)) {
-        return replace_fragment(query, plan, rims_filter, all_rims_filter) &&
-               replace_fragment(query, plan, rims_order, all_rims_order);
-    }
-    return text_find(query, length - order, stock_join_source) && plan_stock_query(query, plan);
-}
-
-static size_t edit_query(const char *query, const QueryPlan *plan, char *output, size_t capacity) {
-    size_t length = plan->source_size;
-    for (unsigned index = 0; index < plan->count; ++index) {
-        length -= plan->edits[index].removed_size;
-        length += text_length(plan->edits[index].replacement);
-    }
-    if (length >= capacity) {
-        return 0;
-    }
-    size_t read = 0, written = 0;
-    for (unsigned index = 0; index < plan->count; ++index) {
-        const QueryEdit *edit = &plan->edits[index];
-        size_t unchanged = edit->offset - read;
-        memory_copy(output + written, query + read, unchanged);
-        written += unchanged;
-        size_t replacement = text_length(edit->replacement);
-        memory_copy(output + written, edit->replacement, replacement);
-        written += replacement;
-        read = edit->offset + edit->removed_size;
-    }
-    memory_copy(output + written, query + read, plan->source_size - read);
-    output[length] = 0;
-    return length;
-}
-
-static void load_rim_query(void *collection, const char *query, void *database) {
-    QueryPlan edit;
-    if (!plan_query(query, &edit)) {
-        original_load(collection, query, database);
-        return;
-    }
-    char *combined = allocate(QUERY_CAPACITY);
-    if (!combined) {
-        original_load(collection, query, database);
-        return;
-    }
-    int changed = edit_query(query, &edit, combined, QUERY_CAPACITY) != 0;
-    if (changed && edit.stock_names && !prepare_stock_names(database)) {
-        changed = 0;
-    }
-    // The native loader copies the SQL before preparing the statement.
-    original_load(collection, changed ? combined : query, database);
-    free_query(combined);
-}
+#include "shared/rim_query.inl"
 
 static void **selected_stock_rim_name(void *page, void **output) {
     void *original = *(void **)((unsigned char *)page + 0x4f0);
@@ -333,11 +228,10 @@ static void **selected_stock_rim_name(void *page, void **output) {
 
 typedef void **(*PartName)(void *, void **, int);
 static unsigned char original_part_name[8], replacement_part_name[8];
-static const unsigned char *const accepted_part_name[] = {original_part_name,
-                                                          replacement_part_name};
+static const unsigned char *const accepted_part_name[] = {original_part_name, replacement_part_name};
 PatchDefinition rim_part_name_hook_patches[2] = {
-    {0x2d826a0, 0, 8, GROUP_RIMS, "stock_rim_part_name_everyman", original_part_name,
-     replacement_part_name, replacement_part_name, accepted_part_name, 2},
+    {0x2d826a0, 0, 8, GROUP_RIMS, "stock_rim_part_name_everyman", original_part_name, replacement_part_name,
+     replacement_part_name, accepted_part_name, 2},
     {0x2e5ef20, 0, 8, GROUP_RIMS, "stock_rim_part_name", original_part_name, replacement_part_name,
      replacement_part_name, accepted_part_name, 2},
 };
@@ -348,9 +242,8 @@ static void **stock_part_name(void *page, void **output, int index) {
         void *rows = collection ? *(void **)((unsigned char *)collection + 0xa0) : NULL;
         if (rows) {
             GameString field = {.storage = "Name", .length = 4, .capacity = 15};
-            const GameString *value =
-                ((const GameString *(*)(void *, int, const GameString *, int))(
-                    *(void ***)rows)[0x80 / 8])(rows, index, &field, 0);
+            const GameString *value = ((const GameString *(*)(void *, int, const GameString *, int))(
+                *(void ***)rows)[0x80 / 8])(rows, index, &field, 0);
             const char *text = value->capacity < 16 ? value->storage : *(const char *const *)value;
             size_t length = value->length;
             unsigned key = 0;
@@ -365,8 +258,7 @@ static void **stock_part_name(void *page, void **output, int index) {
             void *manager;
             if (valid && memory_read_pointer(game + 0x3662990, &manager)) {
                 unsigned short table = ((LocalizedTable)(game + 0x123d830))(manager, key);
-                const wchar_t *name =
-                    ((LocalizedText)(game + 0x123d780))(manager, table, key & 0xffff);
+                const wchar_t *name = ((LocalizedText)(game + 0x123d780))(manager, table, key & 0xffff);
                 if (name && *name) {
                     return ((void **(*)(void **, unsigned))(game + 0x123a4d0))(output, key);
                 }
@@ -422,9 +314,13 @@ void rims_prepare_hook(unsigned char *image) {
 }
 
 #ifdef FH2_TWEAKS_TEST
-__declspec(dllexport) void *Fh2TestRimNameGetter(void) { return selected_stock_rim_name; }
+__declspec(dllexport) void *Fh2TestRimNameGetter(void) {
+    return selected_stock_rim_name;
+}
 
-__declspec(dllexport) void *Fh2TestRimsHookAddress(void) { return (void *)load_rim_query; }
+__declspec(dllexport) void *Fh2TestRimsHookAddress(void) {
+    return (void *)load_rim_query;
+}
 
 __declspec(dllexport) size_t Fh2TestRimsQuery(const char *query, char *output, size_t capacity) {
     QueryPlan edit;

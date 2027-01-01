@@ -1,0 +1,120 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "4b5173e3edcd2172bcf2c588e1c4227261980b17453103dfd41e124fc165de6a",
+  "ordinal": 1570,
+  "media_name": "fer_f12_13",
+  "parts": [],
+  "groups": [
+    {
+      "op": "merge",
+      "key": 9,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "4de36f96fbc91042a1595a79b03886f0",
+          "value": {
+            "version": 14,
+            "path": "game:\\media\\cars\\fer_f12_13\\scene\\exterior\\trunk\\wing_race.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 7,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "AlumPolished",
+                "value": 0
+              },
+              {
+                "name": "CarPaint",
+                "value": 16
+              },
+              {
+                "name": "CarbonFiber",
+                "value": 0
+              }
+            ],
+            "has_hash": 1,
+            "hash_hex": "0000803f82246255",
+            "unknown8_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\_library\\textures\\genericassetao\\wing_race_ao.swatchbin",
+                "data_hex": "ffffffffffffffff0000000000000000000000000000000001001f"
+              }
+            ],
+            "unknown10_hex": "00",
+            "unknown11_hex": "010101000000010000000100000001000000",
+            "part_name": "Trunk",
+            "guid": "4de36f96fbc91042a1595a79b03886f0",
+            "unknown14_hex": "0000000000000000000000000000000000000000",
+            "unknown15_hex": "",
+            "upgrade_ids": [
+              1570001
+            ]
+          }
+        }
+      ],
+      "upgrades": []
+    },
+    {
+      "op": "merge",
+      "key": 34,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "8f4a5a7d2b0c154eb01c9e6c9ae7f637",
+          "value": {
+            "version": 14,
+            "path": "game:\\media\\cars\\fer_f12_13\\scene\\exterior\\bumperf\\bumperf_race.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "Carbonfiber_001",
+                "value": 0
+              },
+              {
+                "name": "SteelCast",
+                "value": 0
+              },
+              {
+                "name": "towhook",
+                "value": 0
+              }
+            ],
+            "has_hash": 0,
+            "hash_hex": "",
+            "unknown8_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\fer_f12_13\\textures\\ao\\bumperf_race_ao.swatchbin",
+                "data_hex": "ffffffffffffffff0000000000000000000000000000000001001f"
+              }
+            ],
+            "unknown10_hex": "00",
+            "unknown11_hex": "010101000000010000000100000001000000",
+            "part_name": "BumperF",
+            "guid": "8f4a5a7d2b0c154eb01c9e6c9ae7f637",
+            "unknown14_hex": "fba7bdc1cfc2c945999ab19b72a9766000000000",
+            "unknown15_hex": "",
+            "upgrade_ids": [
+              1570001
+            ]
+          }
+        }
+      ],
+      "upgrades": []
+    }
+  ]
+}

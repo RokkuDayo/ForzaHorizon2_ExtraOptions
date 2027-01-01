@@ -1,0 +1,152 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "c3034a9c473fb70e1afd7f8462e0566fe7b1808146acb06114380738ae847185",
+  "ordinal": 2233,
+  "media_name": "hon_2_civic_14",
+  "parts": [
+    {
+      "op": "merge",
+      "key": 2,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "56a6bb8f47b7e349a7bafcbbe556c235",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\hon_2_civic_14\\scene\\_library\\scene\\hon_civic_alt_001\\scene\\exterior\\secondarylights\\taillightl_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "LBK_Brakelight",
+                "value": 0
+              },
+              {
+                "name": "LBK_Headlight_Brakelight",
+                "value": 0
+              },
+              {
+                "name": "LBK_LeftTurn",
+                "value": 0
+              },
+              {
+                "name": "backfacinggeo",
+                "value": 0
+              },
+              {
+                "name": "chrome_divets_001",
+                "value": 0
+              },
+              {
+                "name": "chrome_satin",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "0000003f",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\hon_2_civic_14\\textures\\ao\\taillightl_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 1,
+            "receives_splatter_mask": 1,
+            "receives_damage": 0,
+            "receives_dirt": 0,
+            "receives_oil": 0,
+            "receives_rubber": 0,
+            "part_name": "secondarylights",
+            "guid": "56a6bb8f47b7e349a7bafcbbe556c235",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [],
+            "receives_rain": 0,
+            "proxy_lod_id": 46
+          }
+        },
+        {
+          "op": "upsert",
+          "key": "827553a330bfca40b9bdf3e83b6cf7c1",
+          "value": {
+            "version": 17,
+            "path": "game:\\media\\cars\\hon_2_civic_14\\scene\\_library\\scene\\hon_civic_alt_001\\scene\\exterior\\secondarylights\\taillightc_a.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "LBK_Unlit",
+                "value": 0
+              },
+              {
+                "name": "backfacinggeo",
+                "value": 0
+              },
+              {
+                "name": "chrome_divets_001",
+                "value": 0
+              },
+              {
+                "name": "chrome_satin",
+                "value": 0
+              },
+              {
+                "name": "chrome_textured_002",
+                "value": 0
+              }
+            ],
+            "is_droppable": 0,
+            "break_amount_hex": "0000003f",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\hon_2_civic_14\\textures\\ao\\taillightc_a_ao.swatchbin",
+                "part_type": 4294967295,
+                "part_id": -1,
+                "dropped_model_instance_guid": "00000000000000000000000000000000",
+                "is_default": 1,
+                "lod_test": 0,
+                "lod_value": 15
+              }
+            ],
+            "is_interior_windshield": 0,
+            "receives_impact_mask": 1,
+            "receives_splatter_mask": 1,
+            "receives_damage": 0,
+            "receives_dirt": 0,
+            "receives_oil": 0,
+            "receives_rubber": 0,
+            "part_name": "secondarylights",
+            "guid": "827553a330bfca40b9bdf3e83b6cf7c1",
+            "drop_guid": "00000000000000000000000000000000",
+            "ao_map_info_id": 0,
+            "unknown15_hex": "",
+            "damage_guids": [],
+            "receives_rain": 0,
+            "proxy_lod_id": 52
+          }
+        }
+      ]
+    }
+  ],
+  "groups": []
+}

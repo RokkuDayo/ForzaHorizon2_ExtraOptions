@@ -1,0 +1,61 @@
+{
+  "format": "fh2-carbin-patch",
+  "format_version": 1,
+  "base_sha256": "972591268be7e8a42d189bc067616ef3ffd5619cb72911127f40956f8bf70b48",
+  "ordinal": 1040,
+  "media_name": "bmw_m1_81",
+  "parts": [],
+  "groups": [
+    {
+      "op": "merge",
+      "key": 34,
+      "models": [
+        {
+          "op": "upsert",
+          "key": "3cb4f7f35a017a489e31b672358cd7e5",
+          "value": {
+            "version": 14,
+            "path": "game:\\media\\cars\\bmw_m1_81\\scene\\exterior\\bumperf\\bumperf_race.modelbin",
+            "transform_hex": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f",
+            "lod": 127,
+            "bone_name": "<root>",
+            "bone_index": 0,
+            "flags": 0,
+            "draw_groups": 5,
+            "material_overrides": [],
+            "material_indices": [
+              {
+                "name": "blkplastic_mgl",
+                "value": 0
+              },
+              {
+                "name": "chrome",
+                "value": 0
+              }
+            ],
+            "has_hash": 1,
+            "hash_hex": "0000803f3b0520e1",
+            "unknown8_hex": "000080bf",
+            "ao_maps": [
+              {
+                "version": 3,
+                "path": "game:\\media\\cars\\bmw_m1_81\\textures\\ao\\bumperf_race_ao.swatchbin",
+                "data_hex": "ffffffffffffffff0000000000000000000000000000000001001f"
+              }
+            ],
+            "unknown10_hex": "00",
+            "unknown11_hex": "010101000000010000000100000001000000",
+            "part_name": "BumperF",
+            "guid": "3cb4f7f35a017a489e31b672358cd7e5",
+            "unknown14_hex": "0000000000000000000000000000000000000000",
+            "unknown15_hex": "",
+            "upgrade_ids": [
+              1040001
+            ]
+          }
+        }
+      ],
+      "upgrades": []
+    }
+  ]
+}

@@ -80,12 +80,16 @@ static unsigned char *held_tod;   // clock whose update delta we suppress, or NU
 static float held_time;           // its TOD_TIME right after we set it
 static long applied_version = -1;
 static unsigned char *last_tod;
-static unsigned blocked_logs, hold_logs;  // capped: the game may stop and restart the clock often
+static unsigned blocked_logs;
+#ifdef EO_RUNTIME_DIAGNOSTICS
+static unsigned hold_logs;
+#endif  // capped: the game may stop and restart the clock often
 
 static void log_line(const char *text) {
     if (log_message) log_message(text);
 }
 
+#ifdef EO_RUNTIME_DIAGNOSTICS
 static void clock_text(char *out, size_t size, float seconds) {
     if (!(seconds >= 0.0f && seconds < 86400.0f)) { snprintf(out, size, "?"); return; }
     int total = (int)(seconds / 60.0f + 0.5f) % (24 * 60);
@@ -96,20 +100,26 @@ static float nominal_time(unsigned char *tod) {
     return ((GetTimeFn)(game + TOD_GET_TIME))(tod, 1);
 }
 
+#endif
 static void hold(unsigned char *tod, int moving) {
-    char line[256], before[16], after[16];
+    (void)moving;
     float seconds = config_hour() * 3600.0f;
     if (seconds >= 86399.0f) seconds = 86399.0f;
+#ifdef EO_RUNTIME_DIAGNOSTICS
+    char line[256], before[16], after[16];
     clock_text(before, sizeof before, nominal_time(tod));
+#endif
     ((SetTimeFn)(game + TOD_SET_TIME))(tod, seconds, 1);
     held_tod = tod;
     memcpy(&held_time, tod + TOD_TIME, sizeof held_time);
+#ifdef EO_RUNTIME_DIAGNOSTICS
     clock_text(after, sizeof after, nominal_time(tod));
     snprintf(line, sizeof line,
              moving ? "TIME LOCK: hour changed; clock moved %s -> %s and kept held for this session.\r\n"
                     : "TIME LOCK: free-roam clock was running at %s; set to %s and held for this session.\r\n",
              before, after);
     if (++hold_logs <= 30) log_line(line);
+#endif
 }
 
 static int still_ours(unsigned char *tod) {
@@ -136,7 +146,9 @@ static unsigned char update_hook(unsigned char *tod, float dt, void *out, void *
         } else {
             if (held_tod == tod) {
                 held_tod = NULL;
-                log_line("TIME LOCK: clock hold released; native timing retained.\r\n");
+#ifdef EO_RUNTIME_DIAGNOSTICS
+                log_line("TIME LOCK: released.\r\n");
+#endif
             }
             if (config_enabled() && (tod[TOD_FIXED] || tod[TOD_STOP_LOCKED]) &&
                 blocked_logs++ < 3)
@@ -184,7 +196,10 @@ int clock_hold_install(unsigned char *image, size_t image_size, LogFn log) {
 #ifdef WEATHER_CONTROL_TEST
 __declspec(dllexport) void WeatherTestClockBind(unsigned char *base, void *update) {
     game=base; original_update=(UpdateFn)update; last_tod=held_tod=NULL;
-    applied_version=-1; hold_logs=blocked_logs=0;
+    applied_version=-1; blocked_logs=0;
+#ifdef EO_RUNTIME_DIAGNOSTICS
+    hold_logs=0;
+#endif
 }
 __declspec(dllexport) unsigned char WeatherTestClockUpdate(unsigned char *tod, float dt,
                                                          void *out, void *unused) {

@@ -1,0 +1,28 @@
+{
+  "format_version": 1,
+  "drivers": {
+    "stig": {
+      "localized_name": {
+        "AR": "ذا ستيغ",
+        "BR": "THE STIG",
+        "CHS": "斯蒂格",
+        "CHT": "史提格",
+        "CZ": "THE STIG",
+        "DE": "THE STIG",
+        "EN": "THE STIG",
+        "ES": "THE STIG",
+        "FR": "THE STIG",
+        "GB": "THE STIG",
+        "HE": "הסטיג",
+        "HU": "THE STIG",
+        "IT": "THE STIG",
+        "JP": "ザ・スティグ",
+        "KO": "스티그",
+        "MX": "THE STIG",
+        "NL": "THE STIG",
+        "PL": "THE STIG",
+        "RU": "СТИГ"
+      }
+    }
+  }
+}

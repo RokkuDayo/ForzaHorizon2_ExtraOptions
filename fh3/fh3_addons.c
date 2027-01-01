@@ -1,4 +1,7 @@
 #include "fh3.h"
+#include "shared/addon_cache.h"
+#include "shared/addon_cache_io.h"
+#include "shared/mod_limits.h"
 #include "fh3_internal.h"
 #include "shared/addon_json.h"
 #include "shared/addon_database.h"
@@ -29,7 +32,7 @@
    mod car zips (FH3 opens only those in its zipmanifest.xml). */
 
 enum {
-    MAX_PACKS = 64, MAX_CARS = 512, MAX_COLUMNS = 512, MAX_VOTES = 256, MAX_HASHES = 64,
+    MAX_PACKS = MAX_ADDONS, MAX_CARS = MAX_ADDONS, MAX_COLUMNS = 512, MAX_VOTES = 256, MAX_HASHES = 64,
     MAX_STRINGS = 8192, SQL_CAPACITY = 16384, SQLITE_ROW = 100,
     STREAM_CALL = 0x1cb1e8b, MEMORY_STREAM = 0x1c40750,
 };
@@ -41,7 +44,7 @@ typedef struct {
     int fh2, valid, applied;
 } Pack;
 
-static Pack packs[MAX_PACKS];
+static Pack *packs;
 static unsigned pack_count;
 static const wchar_t *mods_root;
 static const wchar_t (*mod_folders)[MAX_PATH];
@@ -202,6 +205,12 @@ static void open_pack(const wchar_t *root, const wchar_t *name) {
 static void install_strings_hook(void);
 
 void fh3_addons_configure(const wchar_t *root, const wchar_t (*names)[MAX_PATH], unsigned count) {
+    if (!count || count > MAX_PACKS || packs) return;
+    packs = HeapAlloc(GetProcessHeap(),HEAP_ZERO_MEMORY,count*sizeof(*packs));
+    if (!packs) {
+        log_append("MODS: cannot allocate package records.\r\n");
+        return;
+    }
     mods_root = root, mod_folders = names, mod_folder_count = count;
     for (unsigned i = 0; i < count; ++i) open_pack(root, names[i]);
     for (unsigned i = 0; i < pack_count; ++i)
@@ -808,14 +817,85 @@ static void record_cars(void) {
     report(NULL, line);
 }
 
-int fh3_addons_database(void *database) {
+static wchar_t database_cache[PATH_CAPACITY];
+
+// FH3 uses FH2's SQLite layout shifted by 0x7410. Verify both private
+// VFS entry points before using them. Never change the default game VFS.
+static int cache_key(void *database, unsigned char key[32]) {
+    static const unsigned char reg[] = {0x89,0x54,0x24,0x10,0x48,0x89,0x4c,0x24,8,0x48,0x83,0xec,0x38,
+                                        0x48,0xc7,0x44,0x24,0x28,0,0,0,0,0xe8};
+    static const unsigned char open[] = {0x4c,0x89,0x4c,0x24,0x20,0x44,0x89,0x44,0x24,0x18,0x48,0x89,
+                                         0x54,0x24,0x10,0x48,0x89,0x4c,0x24,8,0x48,0x83,0xec,0x68};
+    if (!GetPrivateProfileIntW(L"Mods", L"DatabaseCache", 1, fh3_ini_path())) return 0;
+#ifdef FH2_TWEAKS_TEST
+    if (fh3_image())
+#endif
+    {
+        unsigned char *base = fh3_image() + 0x7410;
+        if (!memory_equal(base + 0x9ff0, reg, sizeof(reg)) || !memory_equal(base + 0x7d700, open, sizeof(open))) {
+            report(NULL, "SQLite cache entry points unavailable; using in-memory merge");
+            return 0;
+        }
+        addon_cache_io_bind(base, 0);
+    }
+    static wchar_t parent[PATH_CAPACITY];
+    int n = lstrlenW(mods_root);
+    while (n && mods_root[n-1] != L'\\') --n;
+    if (!n || n + 6 >= PATH_CAPACITY) return 0;
+    memory_copy(parent, mods_root, n * sizeof(wchar_t));
+    memory_copy(parent+n, L"Cache", sizeof(L"Cache"));
+    if ((!CreateDirectoryW(parent,NULL) && GetLastError()!=ERROR_ALREADY_EXISTS) ||
+        !path_join(database_cache,parent,L"fh3-db")) return 0;
+
+    // The incoming copy already includes the user's unlock settings.
+    Sha256Context hash;
+    if (!addon_cache_base(database,NULL,database_cache,0x46483301,&hash)) return 0;
+    for (unsigned i=0; i<pack_count; ++i) {
+        Pack *p = packs+i;
+        unsigned char flags[] = {!!p->valid, !!p->fh2};
+        sha256_update(&hash,flags,sizeof(flags));
+        sha256_update(&hash,(const unsigned char *)p->folder,text_length(p->folder)+1);
+        addon_cache_hash_json(&hash,p->manifest.root);
+        addon_cache_hash_json(&hash,p->database.root);
+        addon_cache_hash_json(&hash,p->strings.root);
+    }
+    sha256_finalize(&hash,key);
+    return 1;
+}
+
+int fh3_addons_database(void **connection) {
+    void *database = *connection;
     if (!fh3_addons_pending()) return 0;
-    static AddonSqlite api;
-    static const unsigned offsets[] = {0x84ad0, 0x82330, 0x44b20, 0x262f0, 0x21f50, 0x277c0,
-                                       0x27aa0, 0x27af0, 0x15b50, 0x16040, 0x1fc20};
-    for (unsigned i = 0; i < ARRAY_COUNT(offsets); ++i) ((void **)&api)[i] = fh3_image() + offsets[i];
-    addon_database_bind_profile(&api, "media/stripped/gamedbRC.slt");
+#ifdef FH2_TWEAKS_TEST
+    if (fh3_image())
+#endif
+    {
+        static AddonSqlite api;
+        static const unsigned offsets[] = {0x84ad0, 0x82330, 0x44b20, 0x262f0, 0x21f50, 0x277c0,
+                                           0x27aa0, 0x27af0, 0x15b50, 0x16040, 0x1fc20};
+        for (unsigned i = 0; i < ARRAY_COUNT(offsets); ++i) ((void **)&api)[i] = fh3_image() + offsets[i];
+        addon_database_bind_profile(&api, "media/stripped/gamedbRC.slt");
+    }
     sql = addon_database_api();
+    unsigned char key[32], active[MAX_ADDONS], excluded[MAX_ADDONS];
+    for (unsigned i=0; i<MAX_ADDONS; ++i) active[i]=excluded[i]=0;
+    unsigned expected = 0;
+    for (unsigned i=0; i<pack_count; ++i)
+        expected += packs[i].valid && packs[i].database.root;
+    int cache = cache_key(database,key);
+    if (cache) {
+        void *hit = addon_cache_load(database_cache,key,pack_count,active,excluded);
+        if (hit) {
+            if (!sql->close(database)) {
+                *connection = hit;
+                for (unsigned i=0; i<pack_count; ++i) packs[i].applied = active[i];
+                report(NULL,"merged database cache hit");
+                record_cars();
+                return (int)expected;
+            }
+            sql->close(hit);
+        }
+    }
     learn_fh2_tables();
     int applied = 0;
     for (unsigned i = 0; i < pack_count; ++i) {
@@ -852,9 +932,18 @@ int fh3_addons_database(void *database) {
         for (unsigned i = 0; i < pack_count; ++i) packs[i].applied = 0;
         return -1;
     }
+    // Never persist partial merges or transient dependency failures.
+    if (cache && applied > 0 && (unsigned)applied == expected) {
+        for (unsigned i=0; i<pack_count; ++i) active[i] = !!packs[i].applied;
+        addon_cache_store(database_cache,key,database,pack_count,active,excluded);
+    }
     if (applied) record_cars();
     return applied;
 }
+
+#ifdef FH2_TWEAKS_TEST
+__declspec(dllexport) int Fh3TestMerge(void **connection) { return fh3_addons_database(connection); }
+#endif
 
 /* --- String tables. ---
    FH3 reads a .str file whole and wraps it in a memory stream

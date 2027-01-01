@@ -179,6 +179,7 @@ static int has_fog_preset(unsigned char *table, int mode) {
 }
 
 static int apply(unsigned char *weather, void *table, int mode, const char *why) {
+    (void)why;
     const char *preset = modes[mode].preset;
     NativeWeatherOption option = {0};
     if (modes[mode].native_option) {
@@ -196,10 +197,12 @@ static int apply(unsigned char *weather, void *table, int mode, const char *why)
     set_control(weather, control);
     memcpy(ours, weather + CONTROL, CONTROL_SIZE);
     have_ours = 1;
+#ifdef EO_RUNTIME_DIAGNOSTICS
     char line[200];
     snprintf(line, sizeof line, "TIME LOCK: %s; weather set to %s (preset %s #%d, road wetness %.2f, rain %.2f).\r\n", why,
              config_weather_name(mode), preset, option.preset, (double)option.environmental, (double)option.precipitation);
     log_line(line);
+#endif
     return 1;
 }
 
@@ -282,7 +285,9 @@ void weather_hold_frame(unsigned char *tod) {
         if (still_ours(weather)) {
             release(weather);
             have_ours = 0;
-            log_line("TIME LOCK: weather set to Dynamic; the game's own weather cycle is back.\r\n");
+#ifdef EO_RUNTIME_DIAGNOSTICS
+            log_line("TIME LOCK: dynamic weather.\r\n");
+#endif
         }
         return;
     }
@@ -379,7 +384,7 @@ int weather_hold_init(unsigned char *image, size_t image_size, LogFn log) {
     InterlockedExchangePointer(&recovery_tod, NULL);
     InterlockedExchange(&recovery_pending, 1);
     ready = 1;
-    if (log) log("TIME LOCK: weather hold ready (WeatherManager::SetControl at game+0x1981860).\r\n");
+    if (log) log("TIME LOCK: weather hook ready.\r\n");
     return 1;
 }
 

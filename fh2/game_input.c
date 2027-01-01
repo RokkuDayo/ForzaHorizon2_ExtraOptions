@@ -25,10 +25,8 @@ static int initialize_input(void) {
         HMODULE module = LoadLibraryExW(L"user32.dll", 0, LOAD_LIBRARY_SEARCH_SYSTEM32);
         if (module) {
             key_state = (KeyState)(uintptr_t)GetProcAddress(module, "GetAsyncKeyState");
-            foreground_window =
-                (ForegroundWindow)(uintptr_t)GetProcAddress(module, "GetForegroundWindow");
-            window_process =
-                (WindowProcess)(uintptr_t)GetProcAddress(module, "GetWindowThreadProcessId");
+            foreground_window = (ForegroundWindow)(uintptr_t)GetProcAddress(module, "GetForegroundWindow");
+            window_process = (WindowProcess)(uintptr_t)GetProcAddress(module, "GetWindowThreadProcessId");
         }
         if (!key_state || !foreground_window || !window_process) {
             log_append("INPUT: keyboard API unavailable; keyboard bindings are inactive.\r\n");
@@ -59,7 +57,7 @@ int game_key_down(unsigned key) {
 #ifdef FH2_TWEAKS_TEST
     if (use_test_input) return test_input.focused && test_keys[key];
 #endif
-    return initialize_input() && autodrive_game_window_focused() && (key_state((int)key)&0x8000)!=0;
+    return initialize_input() && autodrive_game_window_focused() && (key_state((int)key) & 0x8000) != 0;
 }
 
 int game_triggers_down(unsigned triggers) {
@@ -73,13 +71,14 @@ int game_triggers_down(unsigned triggers) {
 }
 
 KeyboardInput game_input_read(void) {
-    KeyboardInput input={0};
-    input.focused=autodrive_game_window_focused();
-    input.toggle=binding_key_down(BIND_AUTODRIVE);
-    input.cancel=binding_key_down(BIND_CANCEL_AUTODRIVE);
-    void *controller;unsigned short buttons;
-    if (input.focused && autodrive_game_buttons(&controller,&buttons)==0)
-        input.cancel|=binding_pad_down(BIND_CANCEL_AUTODRIVE,buttons);
+    KeyboardInput input = {0};
+    input.focused = autodrive_game_window_focused();
+    input.toggle = binding_key_down(BIND_AUTODRIVE);
+    input.cancel = binding_key_down(BIND_CANCEL_AUTODRIVE);
+    void *controller;
+    unsigned short buttons;
+    if (input.focused && autodrive_game_buttons(&controller, &buttons) == 0)
+        input.cancel |= binding_pad_down(BIND_CANCEL_AUTODRIVE, buttons);
     return input;
 }
 
@@ -87,14 +86,15 @@ KeyboardInput game_input_read(void) {
 __declspec(dllexport) void Fh2TestAutodriveInput(int f2, int escape, int focus) {
     use_test_input = 1;
     test_input = (KeyboardInput){f2, escape, focus};
-    test_keys[VK_F2]=f2!=0;
-    test_keys[VK_ESCAPE]=escape!=0;
+    test_keys[VK_F2] = f2 != 0;
+    test_keys[VK_ESCAPE] = escape != 0;
 }
 #endif
 
 #ifdef FH2_TWEAKS_TEST
-__declspec(dllexport) void Fh2TestKeyboardKey(unsigned key,int down,int focused) {
-    use_test_input=1;test_input.focused=focused;
-    if(key<256)test_keys[key]=down!=0;
+__declspec(dllexport) void Fh2TestKeyboardKey(unsigned key, int down, int focused) {
+    use_test_input = 1;
+    test_input.focused = focused;
+    if (key < 256) test_keys[key] = down != 0;
 }
 #endif
